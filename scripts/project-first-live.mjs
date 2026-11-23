@@ -51,6 +51,13 @@ try {
       'Controlled contract answer: clarify requirements, implement with tests and verify persisted results.');
     // The idempotent submit endpoint explicitly returns HTTP 200, not Nest's POST default.
     assert.equal((await call(key, `/recruitment/me/interviews/${interview.session.id}/submit`, "POST", {}, 200)).result.decision, "passed");
+    const orientation = await call(key, "/orientation/me");
+    const completed = await call(key, "/orientation/me", "POST", {
+      version: orientation.version,
+      acknowledged: true,
+      answers: [0, 1, 0, 2, 0],
+    }, 201);
+    assert.equal(completed.passed, true);
   }
   const definition = {
     name: "Project-first CI Store", description: "Real database template for the reviewed Project-first browser contract.", difficulty: "intermediate", techStack: ["React", "NestJS", "SQL Server"], roles: ["frontend", "backend"], modules: ["Catalog", "Cart"],
