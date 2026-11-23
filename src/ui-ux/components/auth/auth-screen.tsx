@@ -63,6 +63,7 @@ type ChangeCtx = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REMEMBER_KEY = "v-intern-remembered-email";
+const CHANGE_PASSWORD_MIN_LENGTH = 12;
 
 const INPUT_CLS =
   "w-full rounded-[10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-3 text-sm text-[var(--ink)] transition-all placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-60";
@@ -115,9 +116,7 @@ function loginErrorMessage(error: unknown): string {
   return "Không hoàn tất được thao tác. Thử lại nhé.";
 }
 
-/** Lỗi POST /auth/change-password — 401/400 giữ nguyên câu chữ cũ (không
- * dấu chấm cuối, đúng máy chủ cũ); 401 do phiên (UNAUTHORIZED) thì hiển thị
- * đúng câu adapter trả về. */
+/** Chỉ đổi thông báo 401 khi mật khẩu hiện tại không hợp lệ. */
 function changePasswordErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.statusCode === 401) {
@@ -125,7 +124,6 @@ function changePasswordErrorMessage(error: unknown): string {
         ? "Mật khẩu hiện tại không đúng"
         : error.message;
     }
-    if (error.statusCode === 400) return "Mật khẩu mới cần tối thiểu 8 ký tự";
     return error.message;
   }
   return error instanceof Error ? error.message : "Không đổi được mật khẩu. Thử lại nhé.";
@@ -560,8 +558,8 @@ export default function AuthScreen() {
       triggerCpShake();
       return;
     }
-    if (cpNew.length < 12) {
-      setCpError("Mật khẩu mới cần tối thiểu 12 ký tự (yêu cầu máy chủ).");
+    if (cpNew.length < CHANGE_PASSWORD_MIN_LENGTH) {
+      setCpError(`Mật khẩu mới cần tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự.`);
       triggerCpShake();
       return;
     }
@@ -608,7 +606,7 @@ export default function AuthScreen() {
   }
 
   /* --- kiểm tra hợp lệ phía form đổi mật khẩu --- */
-  const cpNewOk = cpNew.length >= 8;
+  const cpNewOk = cpNew.length >= CHANGE_PASSWORD_MIN_LENGTH;
   const cpConfirmMismatch = cpConfirm.length > 0 && cpConfirm !== cpNew;
 
   const submittingLogin = loginStatus === "submitting";
@@ -832,8 +830,8 @@ export default function AuthScreen() {
                         icon={<VKey size={14} />}
                         hint={
                           cpNew.length > 0 && !cpNewOk
-                            ? "Mật khẩu mới cần tối thiểu 8 ký tự."
-                            : "Tối thiểu 8 ký tự — nên trộn chữ hoa, số và ký tự đặc biệt."
+                            ? `Mật khẩu mới cần tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự.`
+                            : `Tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự. Nên dùng cả chữ hoa, số và ký tự đặc biệt.`
                         }
                         hintDanger={cpNew.length > 0 && !cpNewOk}
                       >
@@ -884,7 +882,7 @@ export default function AuthScreen() {
                           <span className="confetti-pop play relative inline-flex">
                             <VCircleCheck size={24} className="draw-check" />
                           </span>
-                          Đã đổi mật khẩu — đang mở sổ tay…
+                          Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.
                         </div>
                       ) : (
                         <InkButton
@@ -902,7 +900,7 @@ export default function AuthScreen() {
                             </>
                           ) : (
                             <>
-                              Đổi mật khẩu &amp; vào sổ tay
+                              Đổi mật khẩu
                               <VKey size={17} />
                             </>
                           )}
