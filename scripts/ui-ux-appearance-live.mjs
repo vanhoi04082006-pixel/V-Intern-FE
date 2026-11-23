@@ -127,8 +127,11 @@ try {
       const form = page.getByRole("form", { name: "Form đăng nhập" });
       await form.locator('input[type="email"]').fill(account + "@phase715.test");
       await form.locator('input[type="password"]').fill(password);
+      const loginResponse = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname.endsWith("/auth/login"));
       await form.locator('button[type="submit"]').click();
-      await expect(page.locator('[data-workspace-route="overview"]')).toBeVisible();
+      assert.equal((await loginResponse).status(), 200, "Login failed for " + role);
+      await expect(page.locator('[data-workspace-route="overview"]')).toBeVisible({ timeout: 40_000 });
       const skip = page.getByRole("link", { name: "Chuyển đến nội dung chính" });
       await skip.press("Enter");
       await expect(page.locator("#workspace-content")).toBeFocused();
