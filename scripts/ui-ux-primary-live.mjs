@@ -17,6 +17,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      const authStatuses = [];
+      page.on("response", response => {
+        const endpoint = new URL(response.url()).pathname;
+        if (endpoint.startsWith("/api/v1/auth/")) authStatuses.push(`${response.request().method()} ${endpoint} ${response.status()}`);
+      });
       await page.goto(`${root}#/auth`);
       const form = page.getByRole("form", { name: "Form đăng nhập" });
       await form.locator('input[type="email"]').fill(`${account}@phase715.test`);
@@ -24,10 +29,18 @@ try {
       await form.locator('button[type="submit"]').click();
       await page.waitForURL(`**/#/${role}/overview`);
 
-      await page.goto(`${root}#/${role}/overview`);
-      await page.reload();
       const signout = page.getByRole("button", { name: "Đăng xuất", exact: true }).first();
-      await signout.waitFor();
+      const expectWorkspace = async () => {
+        try {
+          await signout.waitFor();
+        } catch (error) {
+          throw new Error(`${role} workspace did not restore after ${authStatuses.join(", ")}`, { cause: error });
+        }
+      };
+      await page.goto(`${root}#/${role}/overview`);
+      await expectWorkspace();
+      await page.reload();
+      await expectWorkspace();
       if (role === "instructor") {
         await page.goto(`${root}#/instructor/projects`);
         const library = page.getByRole("button", { name: "Thư viện mẫu", exact: true });
@@ -55,7 +68,6 @@ try {
       assert.equal((await response).status(), 204);
 
       await page.goto(`${root}#/${role}/overview`);
-      await page.reload();
       await form.waitFor();
       assert.deepEqual(errors, []);
       console.log(`UI-UX ${role}: login, restore and logout passed`);
