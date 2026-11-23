@@ -54,3 +54,25 @@ jobs:
 
       - name: Build
         run: npm run build
+  production-image:
+    name: Production frontend image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and start same-origin production frontend
+        run: |
+          set -euo pipefail
+          docker build --build-arg NEXT_PUBLIC_API_BASE_URL=/api/v1 -t vintern-web:ci .
+          docker run -d --name vintern-web-ci -p 127.0.0.1:3001:3001 vintern-web:ci
+          trap 'docker logs vintern-web-ci; docker rm -f vintern-web-ci' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3001/; then
+              curl -fsS -o /dev/null http://127.0.0.1:3001/instructor/projects
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1

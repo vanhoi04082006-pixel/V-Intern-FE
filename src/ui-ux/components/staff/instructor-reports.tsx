@@ -21,7 +21,8 @@ import {
 } from "@/ui-ux/components/icons/v-icons";
 import { FadeIn, InkButton } from "@/ui-ux/components/notebook/reveal";
 import { createReport, reportLabels, type ReportKind } from "@/lib/api/reports";
-import { listProjects } from "@/ui-ux/lib/api/projects";
+import { listProjects, listProjectSessions } from "@/ui-ux/lib/api/projects";
+import { listMemberOptions, listSprints } from "@/lib/api/delivery";
 import { SketchInput, SectionError } from "@/ui-ux/components/staff/staff-kit";
 import { ActionError, selectStyle, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import {
@@ -59,13 +60,32 @@ function formatDate(iso: string): string {
 function CreateReportDialog({ requestId, onClose, onCreated }: { requestId: string; onClose: () => void; onCreated: (id: string) => void }) {
   const [page, setPage] = useState(1);
   const [project, setProject] = useState("");
+  const [session, setSession] = useState("");
+  const [sprintPage, setSprintPage] = useState(1);
+  const [memberPage, setMemberPage] = useState(1);
+  const [sprint, setSprint] = useState("");
+  const [student, setStudent] = useState("");
   const projects = useApi(() => listProjects({ page, pageSize: 15 }), [page]);
+  const sessions = useApi(() => project ? listProjectSessions(project) : Promise.resolve([]), [project]);
+  const sprints = useApi(() => project ? listSprints({ projectId: project, sessionId: session || undefined, page: sprintPage, pageSize: 10 }) : Promise.resolve(null), [project, session, sprintPage]);
+  const members = useApi(() => project ? listMemberOptions({ projectId: project, sessionId: session || undefined, page: memberPage }) : Promise.resolve(null), [project, session, memberPage]);
   const action = useLiveAction();
+  function selectSession(id: string) {
+    setSession(id);
+    setSprint("");
+    setStudent("");
+    setSprintPage(1);
+    setMemberPage(1);
+  }
+  function selectProject(id: string) {
+    setProject(id);
+    selectSession("");
+  }
   return <Dialog open onOpenChange={open => !open && !action.busy && onClose()}>
     <DialogContent className="max-h-[85vh] overflow-auto">
       <DialogHeader>
         <DialogTitle>Tạo báo cáo</DialogTitle>
-        <DialogDescription>Lưu ảnh chụp dữ liệu thực tập của một dự án để xem và xuất tệp.</DialogDescription>
+        <DialogDescription>Chọn phạm vi có sinh viên được phân công để lưu và xuất báo cáo.</DialogDescription>
       </DialogHeader>
       <form className="grid gap-3" onSubmit={event => {
         event.preventDefault();
@@ -75,6 +95,7 @@ function CreateReportDialog({ requestId, onClose, onCreated }: { requestId: stri
         void action.run(async () => {
           const result = await createReport({
             title: String(form.get("title")).trim(), projectId: project, kind: form.get("kind") as ReportKind, requestId,
+            ...(session && { sessionId: session }), ...(sprint && { sprintId: sprint }), ...(student && { studentId: student }),
             ...(from && { from }), ...(to && { to }),
           });
           onCreated(result.id);
@@ -82,14 +103,24 @@ function CreateReportDialog({ requestId, onClose, onCreated }: { requestId: stri
       }}>
         <label className="grid gap-1">Tên báo cáo<SketchInput name="title" required maxLength={200} /></label>
         <label className="grid gap-1">Loại báo cáo<select name="kind" className={selectStyle}>{Object.entries(reportLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
-        <label className="grid gap-1">Dự án<select required className={selectStyle} value={project} onChange={event => setProject(event.target.value)}>
+        <label className="grid gap-1">Dự án<select aria-label="Dự án" required className={selectStyle} value={project} onChange={event => selectProject(event.target.value)}>
           <option value="">Chọn dự án</option>{projects.data?.items.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
         </select></label>
         {projects.error && <SectionError message={projects.error} onRetry={projects.reload} />}
-        {(projects.data?.totalPages ?? 0) > 1 && <div className="flex items-center gap-2">
-          <InkButton type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => { setPage(page - 1); setProject(""); }}>Trước</InkButton><span>Trang {page}</span>
-          <InkButton type="button" variant="outline" size="sm" disabled={page >= (projects.data?.totalPages ?? 1)} onClick={() => { setPage(page + 1); setProject(""); }}>Sau</InkButton>
-        </div>}
+        {(projects.data?.totalPages ?? 0) > 1 && <nav aria-label="Trang dự án" className="flex items-center gap-2">
+          <InkButton type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => { setPage(page - 1); selectProject(""); }}>Trước</InkButton><span>Trang {page}</span>
+          <InkButton type="button" variant="outline" size="sm" disabled={page >= (projects.data?.totalPages ?? 1)} onClick={() => { setPage(page + 1); selectProject(""); }}>Sau</InkButton>
+        </nav>}
+        {project && <>
+          <label className="grid gap-1">Phiên<select aria-label="Phiên" className={selectStyle} value={session} onChange={event => selectSession(event.target.value)}>
+            <option value="">Tất cả phiên</option>{sessions.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          {sessions.error && <SectionError message={sessions.error} onRetry={sessions.reload} />}
+          <ScopeOption name="Sprint" allLabel="Tất cả Sprint" value={sprint} onChange={setSprint} data={sprints.data?.items.map(item => ({ id: item.id, label: item.name })) ?? []}
+            page={sprintPage} totalPages={sprints.data?.totalPages ?? 1} onPage={setSprintPage} error={sprints.error} retry={sprints.reload} />
+          <ScopeOption name="Sinh viên" allLabel="Tất cả sinh viên" value={student} onChange={setStudent} data={members.data?.items.map(item => ({ id: item.userId, label: item.displayName })) ?? []}
+            page={memberPage} totalPages={members.data?.totalPages ?? 1} onPage={setMemberPage} error={members.error} retry={members.reload} />
+        </>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">Từ ngày<SketchInput name="from" type="date" /></label>
           <label className="grid gap-1">Đến ngày (không gồm)<SketchInput name="to" type="date" /></label>
@@ -99,6 +130,23 @@ function CreateReportDialog({ requestId, onClose, onCreated }: { requestId: stri
       </form>
     </DialogContent>
   </Dialog>;
+}
+
+function ScopeOption({ name, allLabel, value, onChange, data, page, totalPages, onPage, error, retry }: {
+  name: string; allLabel: string; value: string; onChange: (id: string) => void; data: { id: string; label: string }[];
+  page: number; totalPages: number; onPage: (page: number) => void; error?: string; retry: () => void;
+}) {
+  return <div className="space-y-2">
+    <label className="grid gap-1">{name}<select aria-label={name} className={selectStyle} value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">{allLabel}</option>{data.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    </select></label>
+    {error && <SectionError message={error} onRetry={retry} />}
+    {totalPages > 1 && <nav aria-label={`Trang lựa chọn ${name}`} className="flex items-center gap-2">
+      <InkButton type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => { onChange(""); onPage(page - 1); }}>Trước</InkButton>
+      <span>Trang {page}/{totalPages}</span>
+      <InkButton type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => { onChange(""); onPage(page + 1); }}>Sau</InkButton>
+    </nav>}
+  </div>;
 }
 
 export default function InstructorReports() {

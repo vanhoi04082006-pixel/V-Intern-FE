@@ -364,48 +364,6 @@ export async function retireQuestion(id: string, version: number): Promise<void>
   );
 }
 
-/* ------------------------------- templates ------------------------------ */
-
-export interface AdminTemplateRow {
-  id: string;
-  code: string;
-  name: string;
-  category: string;
-  difficulty: string;
-  status: string;
-  version: number;
-  techStack: string[];
-  roles: string[];
-  teamSize: number;
-  sprintCount: number;
-  createdAt: string;
-}
-
-function parseTemplate(value: unknown): AdminTemplateRow {
-  const v = record(value);
-  return {
-    id: nullable(v.id, string) ?? "",
-    code: nullable(v.code, string) ?? "",
-    name: nullable(v.name, string) ?? "",
-    category: nullable(v.category, string) ?? nullable(v.domain, string) ?? "",
-    difficulty: nullable(v.difficulty, string) ?? "",
-    status: nullable(v.status, string) ?? "",
-    version: nullable(v.version, number) ?? 1,
-    techStack: array(v.techStack ?? [], (x) => String(x)),
-    roles: array(v.roles ?? [], (x) => String(x)),
-    teamSize: nullable(v.teamSize, number) ?? 0,
-    sprintCount: nullable(v.sprintCount, number) ?? nullable(v.tasks, number) ?? 0,
-    createdAt: nullable(v.createdAt, string) ?? "",
-  };
-}
-
-export async function listTemplates(): Promise<AdminTemplateRow[]> {
-  const body = await request("/project-templates?page=1&pageSize=50", (value) =>
-    parsePage(value, parseTemplate),
-  );
-  return body.items;
-}
-
 /* ------------------------------ API mismatch guard --------------------- */
 
 export function adminErrorMessage(error: unknown, fallback: string): string {

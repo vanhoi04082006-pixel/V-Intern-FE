@@ -40,9 +40,6 @@ function pickNum(...values: unknown[]): number | null {
   }
   return null;
 }
-function isRec(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 /** Envelope {items} của nhóm intern/* — parse thủ công, thiếu items → []. */
 function parseItems<T>(value: unknown, item: (raw: unknown) => T): T[] {
   const v = record(value);

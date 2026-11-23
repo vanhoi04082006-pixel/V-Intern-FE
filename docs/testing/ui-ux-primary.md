@@ -17,3 +17,7 @@ KPI lấy điểm từ danh sách kỳ và mở nguồn điểm bằng API chi t
 Chạy tại repo frontend với Node 22 và cài qua `npm ci`. Trên máy Windows dùng `manual-runtime/Use-ProjectStorage.ps1` từ workspace gốc trước khi chạy npm. `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1` chọn NestJS local. Đặt biến trước khi build production. `npm run build` kiểm TypeScript. `npm run start` phục vụ mặc định ở cổng 3001.
 
 `VINTERN_CLASSIC_ROUTES=1` lúc build cho phép chạy bộ kiểm thử nghiệp vụ hiện có với bộ URL và selector cũ. Bản build mặc định dùng UI-UX. Trang `/interface` phục vụ các kiểm tra trình duyệt UI-UX trong cùng CI full stack. CI tiếp tục chạy toàn bộ các bước đã có và bổ sung `scripts/ui-ux-primary-live.mjs` để kiểm đăng nhập, khôi phục và thu hồi phiên của cả ba vai trò với database QA.
+
+## Bản phát hành
+
+CI full stack checkout đúng SHA backend trong `COMPATIBLE_BE_SHA`. Kiểm tra thư viện trên UI-UX mở mẫu và giải nén ZIP để đối chiếu tệp công khai. Trên server dùng bản build mặc định với `NEXT_PUBLIC_API_BASE_URL=/api/v1` sau reverse proxy HTTPS cùng origin. Hướng dẫn image, migration và các biến môi trường nằm trong thư mục `deploy` của repo backend.
