@@ -59,8 +59,6 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem("v-intern-theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -72,15 +70,10 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${beVietnam.variable} ${patrickHand.variable} ${jetbrains.variable}`}
     >
-      <head>
-        {/* Áp theme trước lần vẽ đầu — tránh chớp nhầm palette. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
-      </head>
       <body className="antialiased bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
           storageKey="v-intern-theme"
           disableTransitionOnChange
         >

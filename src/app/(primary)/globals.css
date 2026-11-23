@@ -49,6 +49,7 @@
   --color-ink-faint: var(--ink-faint);
   --color-royal: var(--royal);
   --color-royal-deep: var(--royal-deep);
+  --color-royal-foreground: var(--primary-foreground);
   --color-royal-mist: var(--blue-mist);
   --color-coal: var(--coal);
   --color-chalk: var(--chalk);
@@ -135,7 +136,7 @@
   --paper-raised: #ffffff;
   --ink: #17171c;
   --ink-soft: #5a5a64;
-  --ink-faint: #9c9ca6;
+  --ink-faint: #666670;
   --blue: #2060f0;
   --blue-deep: #1743c4;
   --blue-mist: #e9f0fe;
@@ -145,6 +146,7 @@
   --royal-deep: #1743c4;
   --coal: #141419;
   --coal-soft: #1f1f28;
+  /* Foregrounds for the fixed dark coal surfaces in either theme. */
   --chalk: #f2f1e9;
   --chalk-soft: #a8a8b2;
   --note-yellow: #fdf3b8;
@@ -202,7 +204,7 @@
   --paper-raised: #1c1c24;
   --ink: #f2f1e9;
   --ink-soft: #a8a8b2;
-  --ink-faint: #70707b;
+  --ink-faint: #8b8b96;
   --blue: #7d97ff;
   --blue-deep: #99adff;
   --blue-mist: rgba(125, 151, 255, 0.16);
@@ -212,8 +214,6 @@
   --royal-deep: #99adff;
   --coal: #101018;
   --coal-soft: #1c1c24;
-  --chalk: #131318;
-  --chalk-soft: #70707b;
   --note-yellow: #5d5531;
   --note-yellow-ink: #f7f0c9;
   --stamp-red: #ff7d7d;

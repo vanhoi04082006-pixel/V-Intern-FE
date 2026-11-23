@@ -38,6 +38,7 @@ import {
   VUser,
 } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { ThemeToggle } from "@/ui-ux/components/shared/theme-toggle";
 import {
   InkBadge,
   MarginNote,
@@ -405,8 +406,8 @@ export default function ApplyPortal() {
     <div className="flex min-h-screen flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* ------------------------------ topbar ------------------------------ */}
       <header className="sticky top-0 z-40 border-b-2 border-[color-mix(in_srgb,var(--ink)_15%,transparent)] bg-[var(--paper)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 basis-full items-center gap-2.5 sm:flex-1">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]">
               <VSparkles size={18} />
             </span>
@@ -417,7 +418,8 @@ export default function ApplyPortal() {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <InkBadge tone="mint" className="!text-[0.65rem]">
                 <VUser size={12} /> Đã đăng nhập: {user.name}
@@ -725,7 +727,7 @@ export default function ApplyPortal() {
                     rows={3}
                     spellCheck={false}
                     placeholder="Dán nguyên liên kết (https://…) hoặc mã xác thực dài từ email…"
-                    className="focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-[0.78rem] leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[color-mix(in_srgb,var(--ink-soft)_70%,transparent)]"
+                    className="focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-[0.78rem] leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:font-sans placeholder:text-ink-faint"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2.5">

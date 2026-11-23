@@ -8,8 +8,7 @@ import { VMoon, VSun } from "@/ui-ux/components/icons/v-icons";
 /* =====================================================================
  * ThemeToggle — cụm radio "Sáng / Tối" (theme giấy kem ↔ bảng đen).
  *
- * Provider của app (layout.tsx) bật enableSystem={false} nên hệ thống
- * chỉ có 2 preference thật — nhóm radio đúng nghĩa với 2 mục này.
+ * Lần đầu dùng giao diện theo thiết bị. Chọn một nút sẽ lưu chế độ tương ứng.
  *
  * Điều hướng bàn phím theo mẫu radiogroup (fix a11y codex):
  *   ArrowRight / ArrowDown → mục kế tiếp  (index + 1) % length (vòng lặp)
@@ -94,7 +93,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`focus-ink grid h-8 w-8 place-items-center rounded-full border-2 transition-all ${
               checked
-                ? "animate-pop-in border-[var(--ink)] bg-[var(--royal)] text-white shadow-ink-2 dark:text-[#101018]"
+                ? "animate-pop-in border-[var(--ink)] bg-royal text-royal-foreground shadow-ink-2"
                 : "border-transparent text-[var(--ink-soft)] hover:-translate-y-0.5 hover:border-[var(--ink)] hover:text-[var(--ink)]"
             }`}
           >

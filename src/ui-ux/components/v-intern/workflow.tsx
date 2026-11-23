@@ -329,7 +329,7 @@ export function Workflow() {
                           <span
                             className={
                               isActive
-                                ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-royal text-white ring-4 ring-blue-mist transition-all"
+                                ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-royal text-royal-foreground ring-4 ring-blue-mist transition-all"
                                 : isDone
                                   ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-ink text-paper transition-colors"
                                   : "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink/25 bg-raised text-ink-soft transition-all group-hover:-rotate-6 group-hover:border-blue group-hover:text-blue"

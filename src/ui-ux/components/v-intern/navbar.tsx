@@ -55,7 +55,7 @@ export function Navbar() {
             <Logo />
           </a>
 
-          <ul className="hidden items-center gap-1.5 lg:flex">
+          <ul className="hidden items-center gap-1.5 xl:flex">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <a
@@ -69,7 +69,7 @@ export function Navbar() {
           </ul>
         </div>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-3 xl:flex">
           <ThemeToggle />
           {/* Hai nút hành chính công khai — ứng tuyển & tra cứu chứng chỉ */}
           <button
@@ -91,7 +91,7 @@ export function Navbar() {
           <LiquidButton
             delay="0.35s"
             onClick={enterAuth}
-            className="group inline-flex h-11 items-center gap-2 rounded-xl border-2 border-ink bg-royal px-5 text-sm font-bold text-white shadow-ink-4 hover:shadow-ink-6 active:shadow-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--royal)] [--liquid-button-color:var(--ink)] hover:text-white"
+            className="group inline-flex h-11 items-center gap-2 rounded-xl border-2 border-ink bg-royal px-5 text-sm font-bold text-royal-foreground shadow-ink-4 hover:shadow-ink-6 active:shadow-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--royal)] [--liquid-button-color:var(--ink)] hover:text-paper"
           >
             Bắt đầu
             <IconArrowRight
@@ -101,7 +101,7 @@ export function Navbar() {
           </LiquidButton>
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           <ThemeToggle />
           <button
             ref={menuButtonRef}
@@ -124,7 +124,7 @@ export function Navbar() {
       {open ? (
         <div
           id="mobile-menu"
-          className="border-t-2 border-dashed border-ink/15 bg-paper/95 backdrop-blur-md lg:hidden"
+          className="border-t-2 border-dashed border-ink/15 bg-paper/95 backdrop-blur-md xl:hidden"
         >
           <ul className="mx-auto max-w-7xl space-y-1 px-4 py-4 md:px-6">
             {NAV_LINKS.map((link) => (
@@ -171,7 +171,7 @@ export function Navbar() {
               setOpen(false);
               enterAuth();
             }}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-ink bg-royal text-sm font-bold text-white shadow-ink-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-ink bg-royal text-sm font-bold text-royal-foreground shadow-ink-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
           >
             Bắt đầu
             <IconArrowRight className="h-4 w-4" aria-hidden="true" />

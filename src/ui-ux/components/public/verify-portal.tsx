@@ -23,6 +23,7 @@ import {
   VHome,
 } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { ThemeToggle } from "@/ui-ux/components/shared/theme-toggle";
 import {
   InkBadge,
   MarginNote,
@@ -150,8 +151,8 @@ export default function VerifyPortal() {
     <div className="flex min-h-screen flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* ------------------------------ topbar ------------------------------ */}
       <header className="sticky top-0 z-40 border-b-2 border-[color-mix(in_srgb,var(--ink)_15%,transparent)] bg-[var(--paper)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 basis-full items-center gap-2.5 sm:flex-1">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--note-mint)] text-[var(--success)]">
               <VCertificate size={18} />
             </span>
@@ -162,7 +163,8 @@ export default function VerifyPortal() {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <InkBadge tone="mint" className="!text-[0.65rem]">
                 Đã đăng nhập: {user.name}

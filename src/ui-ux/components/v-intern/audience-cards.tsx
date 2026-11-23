@@ -138,7 +138,7 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
           className={
             "inline-flex -rotate-1 items-center rounded-full border-2 px-4 py-1.5 text-xs font-bold " +
             (dark
-              ? "border-chalk/40 bg-royal text-white"
+              ? "border-chalk/40 bg-royal text-royal-foreground"
               : "border-ink bg-raised text-blue")
           }
         >
@@ -169,8 +169,8 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
                 className={
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 " +
                   (dark
-                    ? "border-royal bg-royal text-white"
-                    : "border-ink bg-royal text-white")
+                    ? "border-royal bg-royal text-royal-foreground"
+                    : "border-ink bg-royal text-royal-foreground")
                 }
               >
                 <IconCheck className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden="true" />
@@ -194,7 +194,7 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
               "group mt-8 inline-flex h-12 items-center gap-2 rounded-xl border-2 px-6 text-sm font-bold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 " +
               (dark
                 ? "border-coal bg-chalk text-coal shadow-marker-4 hover:shadow-marker-6 focus-visible:ring-[#7d97ff] focus-visible:ring-offset-coal"
-                : "border-ink bg-royal text-white shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
+                : "border-ink bg-royal text-royal-foreground shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
             }
           >
             {audience.cta}
@@ -211,7 +211,7 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
               "group mt-8 inline-flex h-12 items-center gap-2 rounded-xl border-2 px-6 text-sm font-bold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 " +
               (dark
                 ? "border-coal bg-chalk text-coal shadow-marker-4 hover:shadow-marker-6 focus-visible:ring-[#7d97ff] focus-visible:ring-offset-coal"
-                : "border-ink bg-royal text-white shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
+                : "border-ink bg-royal text-royal-foreground shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
             }
           >
             {audience.cta}
