@@ -243,7 +243,7 @@ export default function InstructorReports() {
         </SketchCard>
       ) : (
         <FadeIn className="min-w-0">
-          <div className="sketch-card focus-ink min-w-0 max-w-full overflow-x-auto" role="region" aria-label="Bảng báo cáo" tabIndex={0}>
+          <div className="sketch-card focus-ink relative min-w-0 max-w-full overflow-x-auto" role="region" aria-label="Bảng báo cáo" tabIndex={0}>
             <table className="ink-table min-w-[46rem]">
               <caption className="sr-only">Bảng báo cáo đã tổng hợp</caption>
               <thead>
