@@ -1,6 +1,6 @@
 # Frontend chính dùng repo UI-UX
 
-V-INTERN lấy giao diện từ commit `d143e0931d48b8d7501bd07ed62e04673ec5d338` của repo UI-UX. Trong bản mặc định, Next.js dùng giao diện này cho trang chủ, đăng nhập, đăng ký, ứng tuyển, xác minh chứng nhận và các màn workspace của ba vai trò. Source giao diện nằm trong `src/ui-ux` và `src/app/(primary)`. Đường dẫn ảnh bắt đầu bằng `/ui-ux`.
+V-INTERN lấy giao diện từ commit `d143e0931d48b8d7501bd07ed62e04673ec5d338` của repo UI-UX. Trong bản mặc định, Next.js dùng giao diện này cho trang chủ, đăng nhập, ứng tuyển, xác minh chứng nhận và các màn workspace của ba vai trò. Source giao diện nằm trong `src/ui-ux` và `src/app/(primary)`. Đường dẫn ảnh bắt đầu bằng `/ui-ux`.
 
 Các địa chỉ phục vụ email, bookmark và callback GitHub tiếp tục dùng địa chỉ V-INTERN. Khi mở email dạng `/apply#verify=…`, cổng ứng tuyển dùng token xác minh và dọn fragment trước khi tải hồ sơ. Quản lý access token trong bộ nhớ, đồng bộ giữa tab, refresh cookie, đăng xuất và bắt buộc đổi mật khẩu dùng cơ chế phiên của V-INTERN.
 

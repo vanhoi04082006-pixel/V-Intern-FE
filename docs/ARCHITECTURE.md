@@ -36,7 +36,7 @@ Frontend dùng **Next.js 16 App Router**. Mỗi thư mục dưới `src/app` là
 
 ```text
 src/app/
-├─ (auth)/                 # login, register, forgot/change password
+├─ (auth)/                 # login, forgot/change password
 ├─ admin/                  # 31 route quản trị
 ├─ instructor/             # 18 route giảng viên
 ├─ intern/                 # 23 route sinh viên
@@ -55,7 +55,7 @@ Nguyên tắc:
 - **Layout giữ thứ ổn định.** Shell, sidebar, context và guard không dựng lại sau mỗi lần đổi tab.
 - **Page mỏng.** Page chọn component và truyền params; logic nghiệp vụ nằm trong component/adapter.
 - **Không lặp shell.** Route con không tự bọc thêm `ProductShell` khi layout đã có.
-- **Route công khai tách biệt.** Landing, login, register, apply, verify và GitHub invitation không đi qua guard nội bộ.
+- **Route công khai tách biệt.** Landing, login, apply, verify và GitHub invitation không đi qua guard nội bộ. Ứng viên nhận tài khoản qua quy trình tuyển dụng.
 - **`/instructor/classes` chỉ là redirect** tương thích sang `/instructor/projects`; không có màn quản lý lớp hay chia sẻ dữ liệu.
 
 ## 3. Guard, shell và vòng đời sinh viên
