@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 const primaryPaths = [
-  "/", "/login", "/register", "/forgot-password", "/change-password", "/apply", "/verify",
+  "/", "/login", "/forgot-password", "/change-password", "/apply", "/verify",
   "/github/invitation", "/admin/:path*", "/instructor/:path*", "/intern/:path*",
 ];
 

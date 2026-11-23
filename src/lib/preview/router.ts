@@ -591,11 +591,6 @@ const NOTIFICATION_CATEGORIES = [
 const routes: RouteHandler[] = [
   // ---- auth
   { method: "POST", test: (p) => p === "/auth/login", handle: login },
-  {
-    method: "POST",
-    test: (p) => p === "/auth/register",
-    handle: () => ({ registered: true }),
-  },
   { method: "POST", test: (p) => p === "/auth/refresh", handle: refresh },
   {
     method: "POST",

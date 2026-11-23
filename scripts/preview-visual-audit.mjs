@@ -26,7 +26,7 @@ const OUT_DIR = path.resolve("docs/preview-evidence");
 const SCREENS = path.join(OUT_DIR, "screens");
 
 /** Route inventory — trích từ source (find src/app -name page.tsx). */
-const PUBLIC_ROUTES = ["/login", "/register", "/forgot-password", "/verify", "/apply", "/github/invitation"];
+const PUBLIC_ROUTES = ["/login", "/forgot-password", "/verify", "/apply", "/github/invitation"];
 const ADMIN_ROUTES = [
   "/admin", "/admin/users", "/admin/roles", "/admin/groups", "/admin/sessions",
   "/admin/sprints", "/admin/tasks", "/admin/templates", "/admin/questions",

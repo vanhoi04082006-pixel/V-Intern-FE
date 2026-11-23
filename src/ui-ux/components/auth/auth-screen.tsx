@@ -23,7 +23,6 @@ import {
   VQuote,
   VRainbow,
   VTrend,
-  VUser,
 } from "@/ui-ux/components/icons/v-icons";
 import {
   InkBadge,
@@ -37,25 +36,23 @@ import {
   InkSplat,
   PaperclipDoodle,
   SparkleDoodle,
-  SquiggleUnderline,
   StarDoodle,
 } from "@/ui-ux/components/notebook/doodles";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { ThemeToggle } from "@/ui-ux/components/shared/theme-toggle";
 import { ApiError } from "@/ui-ux/lib/api/api-client";
-import { changePassword, login as apiLogin, register } from "@/ui-ux/lib/api/auth";
+import { changePassword, login as apiLogin } from "@/ui-ux/lib/api/auth";
 import { useApp } from "@/ui-ux/lib/store";
 import type { Role, SessionUser } from "@/ui-ux/lib/types";
 import { cn } from "@/ui-ux/lib/utils";
 
 /* =====================================================================
- * AUTH SCREEN — trang "Đăng nhập / Đăng ký" theo thiết kế Sổ tay hành
+ * AUTH SCREEN — trang "Đăng nhập" theo thiết kế Sổ tay hành
  * trình: giấy kẻ ô, lề đỏ, băng dính washi, tab gạch nguệch ngoằn.
  * Bao gồm dải tài khoản demo 12 nick (kèm 403 khóa) và luồng đổi mật
  * khẩu bắt buộc lần đầu (mustChangePassword).
  * ===================================================================== */
 
-type TabKey = "login" | "register";
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
 /** Phiên "chờ đổi mật khẩu": đăng nhập đúng nhưng còn mật khẩu mặc định. */
@@ -443,7 +440,6 @@ export default function AuthScreen() {
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
 
-  const [tab, setTab] = useState<TabKey>(() => window.location.pathname === "/register" ? "register" : "login");
 
   /* --- đăng nhập --- */
   const [email, setEmail] = useState("");
@@ -469,19 +465,6 @@ export default function AuthScreen() {
   const [cpError, setCpError] = useState<string | null>(null);
   const [cpErrNonce, setCpErrNonce] = useState(0);
   const [cpShake, setCpShake] = useState(false);
-
-  /* --- đăng ký --- */
-  const [regName, setRegName] = useState("");
-  const [regEmail, setRegEmail] = useState("");
-  const [regPass, setRegPass] = useState("");
-  const [regConfirm, setRegConfirm] = useState("");
-  const [showRegPass, setShowRegPass] = useState(false);
-  const [showRegConfirm, setShowRegConfirm] = useState(false);
-  const [agree, setAgree] = useState(false);
-  const [regStatus, setRegStatus] = useState<FormStatus>("idle");
-  const [regError, setRegError] = useState<string | null>(null);
-  const [regSuccess, setRegSuccess] = useState<string | null>(null);
-  const [regErrNonce, setRegErrNonce] = useState(0);
 
   /* --- câu nói chân trang xoay vòng --- */
   const [tIdx, setTIdx] = useState(0);
@@ -597,23 +580,6 @@ export default function AuthScreen() {
     await runLogin(nextEmail, password);
   }
 
-  async function handleRegisterSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!regValid || regStatus === "submitting") return;
-    setRegStatus("submitting");
-    setRegError(null);
-    try {
-      /* Adapter trả sẵn câu chào mừng của máy chủ (giữ nguyên như chữ cũ). */
-      const message = await register(regName.trim(), regEmail.trim(), regPass);
-      setRegStatus("success");
-      setRegSuccess(message);
-    } catch (err) {
-      setRegStatus("error");
-      setRegError(err instanceof Error ? err.message : "Đăng ký không thành công. Thử lại nhé.");
-      setRegErrNonce((n) => n + 1);
-    }
-  }
-
   /** Lắc mực toàn bộ form đổi mật khẩu khi có lỗi. */
   function triggerCpShake() {
     setCpErrNonce((n) => n + 1);
@@ -653,7 +619,10 @@ export default function AuthScreen() {
       setCpCurrent("");
       setCpNew("");
       setCpConfirm("");
-      switchTab("login", cpCtx.email);
+      setEmail(cpCtx.email);
+      setPassword("");
+      setLoginError(null);
+      setLockedMsg(null);
       setLoginNotice("Mật khẩu đã được đổi — đăng nhập lại bằng mật khẩu mới nhé!");
     } catch (err) {
       setCpStatus("error");
@@ -673,31 +642,11 @@ export default function AuthScreen() {
     goLanding();
   }
 
-  function switchTab(next: TabKey, prefillEmail?: string) {
-    setTab(next);
-    if (next === "login" && prefillEmail) {
-      setEmail(prefillEmail);
-      setPassword("");
-    }
-    if (next === "register") setRegSuccess(null);
-    setLoginError(null);
-    setLoginNotice(null);
-    setLockedMsg(null);
-  }
-
-  /* --- kiểm tra hợp lệ phía client (nút đăng ký chỉ bật khi đủ) --- */
-  const regNameOk = regName.trim().length >= 2;
-  const regEmailOk = EMAIL_RE.test(regEmail.trim());
-  const regPassOk = regPass.length >= 8;
-  const confirmMismatch = regConfirm.length > 0 && regPass !== regConfirm;
-  const regValid = regNameOk && regEmailOk && regPassOk && regConfirm === regPass && agree;
-
   /* --- kiểm tra hợp lệ phía form đổi mật khẩu --- */
   const cpNewOk = cpNew.length >= 8;
   const cpConfirmMismatch = cpConfirm.length > 0 && cpConfirm !== cpNew;
 
   const submittingLogin = loginStatus === "submitting";
-  const submittingRegister = regStatus === "submitting";
   const t = TESTIMONIALS[tIdx];
 
   return (
@@ -859,7 +808,7 @@ export default function AuthScreen() {
             </div>
           </section>
 
-          {/* ---- Cột phải: thẻ đăng nhập/đăng ký + dải tài khoản demo ---- */}
+          {/* ---- Cột phải: thẻ đăng nhập + dải tài khoản demo ---- */}
           <div>
             <div className="relative">
               <SketchCard hover={false} className="p-6 pb-7 sm:p-8">
@@ -1038,40 +987,6 @@ export default function AuthScreen() {
                   </div>
                 ) : (
                   <>
-                    {/* Tab vẽ tay — gạch chân nguệch ngoằn khi đang chọn */}
-                    <div
-                      role="tablist"
-                      aria-label="Chọn chế độ truy cập"
-                      className="mb-6 flex gap-1.5 border-b-2 border-[var(--ink)] sm:gap-5"
-                    >
-                      {(["login", "register"] as const).map((key) => {
-                        const active = tab === key;
-                        return (
-                          <button
-                            key={key}
-                            role="tab"
-                            type="button"
-                            aria-selected={active}
-                            onClick={() => switchTab(key)}
-                            className={cn(
-                              "focus-ink relative rounded-t-[8px] px-3 pb-3 pt-1.5 text-[0.95rem] font-bold transition-colors sm:px-4",
-                              active
-                                ? "text-[var(--ink)]"
-                                : "text-[var(--ink-soft)] hover:text-[var(--ink)]",
-                            )}
-                          >
-                            {key === "login" ? "Đăng nhập" : "Đăng ký"}
-                            {active && (
-                              <SquiggleUnderline className="absolute inset-x-2 -bottom-[3px] h-2.5 text-[var(--royal)]" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div key={tab} role="tabpanel" className="page-curl-enter" aria-label={tab === "login" ? "Đăng nhập" : "Đăng ký"}>
-                      {tab === "login" ? (
-                        /* ------------------------- ĐĂNG NHẬP ------------------------- */
                         <form
                           onSubmit={handleLoginSubmit}
                           noValidate
@@ -1191,181 +1106,6 @@ export default function AuthScreen() {
                             </InkButton>
                           </div>
                         </form>
-                      ) : regSuccess ? (
-                        /* --------------------- ĐĂNG KÝ THÀNH CÔNG --------------------- */
-                        <div className="flex flex-col items-center py-6 text-center">
-                          <motion.span
-                            initial={{ scale: 0, rotate: -24 }}
-                            animate={{ scale: 1, rotate: 0 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 16 }}
-                            className="confetti-pop play relative inline-flex text-[var(--royal)]"
-                          >
-                            <VCircleCheck size={56} />
-                          </motion.span>
-                          <h2 className="nb-rise mt-4 text-2xl font-extrabold">Đăng ký thành công!</h2>
-                          <p className="nb-rise mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[var(--ink-soft)]">
-                            {regSuccess}
-                          </p>
-                          <p className="nb-rise mt-2 max-w-sm font-hand text-[0.95rem] text-[var(--pencil)]">
-                            email của bạn đã được điền sẵn ở tab đăng nhập ✎
-                          </p>
-                          <InkButton
-                            type="button"
-                            variant="royal"
-                            size="lg"
-                            className="mt-6"
-                            onClick={() => switchTab("login", regEmail.trim())}
-                          >
-                            Đăng nhập ngay
-                            <VArrowRight size={17} />
-                          </InkButton>
-                        </div>
-                      ) : (
-                        /* --------------------------- ĐĂNG KÝ --------------------------- */
-                        <form
-                          onSubmit={handleRegisterSubmit}
-                          noValidate
-                          className="space-y-5"
-                          aria-label="Form đăng ký"
-                        >
-                          <div>
-                            <h1 className="text-[1.55rem] font-extrabold leading-tight sm:text-[1.7rem]">
-                              Tạo tài khoản mới
-                            </h1>
-                            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-soft)]">
-                              Bắt đầu hành trình thực tập của bạn ngay hôm nay.
-                            </p>
-                          </div>
-
-                          <div className="grid gap-5 sm:grid-cols-2">
-                            <Field id="reg-name" label="Họ và tên" icon={<VUser size={14} />}>
-                              <div className="relative">
-                                <VUser
-                                  size={17}
-                                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]"
-                                />
-                                <input
-                                  id="reg-name"
-                                  name="name"
-                                  type="text"
-                                  value={regName}
-                                  onChange={(e) => setRegName(e.target.value)}
-                                  placeholder="Ví dụ: Nguyễn Văn A"
-                                  autoComplete="name"
-                                  className={cn(INPUT_CLS, "pl-10")}
-                                />
-                              </div>
-                            </Field>
-
-                            <Field id="reg-email" label="Email" icon={<VMail size={14} />}>
-                              <div className="relative">
-                                <VMail
-                                  size={17}
-                                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]"
-                                />
-                                <input
-                                  id="reg-email"
-                                  name="email"
-                                  type="email"
-                                  value={regEmail}
-                                  onChange={(e) => setRegEmail(e.target.value)}
-                                  placeholder="ten.ban@student.edu.vn"
-                                  autoComplete="email"
-                                  className={cn(INPUT_CLS, "pl-10")}
-                                />
-                              </div>
-                            </Field>
-
-                            <Field
-                              id="reg-password"
-                              label="Mật khẩu"
-                              icon={<VLock size={14} />}
-                              hint={
-                                regPass.length > 0 && !regPassOk
-                                  ? "Mật khẩu cần tối thiểu 8 ký tự."
-                                  : "Tối thiểu 8 ký tự."
-                              }
-                              hintDanger={regPass.length > 0 && !regPassOk}
-                            >
-                              <PasswordInput
-                                id="reg-password"
-                                value={regPass}
-                                onChange={setRegPass}
-                                show={showRegPass}
-                                onToggle={() => setShowRegPass((v) => !v)}
-                                placeholder="Chọn một mật khẩu"
-                                autoComplete="new-password"
-                              />
-                              {regPass.length > 0 ? <PasswordStrength password={regPass} /> : null}
-                            </Field>
-
-                            <Field
-                              id="reg-confirm"
-                              label="Xác nhận mật khẩu"
-                              icon={<VLock size={14} />}
-                              error={confirmMismatch ? "Mật khẩu xác nhận chưa khớp." : null}
-                            >
-                              <PasswordInput
-                                id="reg-confirm"
-                                value={regConfirm}
-                                onChange={setRegConfirm}
-                                show={showRegConfirm}
-                                onToggle={() => setShowRegConfirm((v) => !v)}
-                                placeholder="Nhập lại mật khẩu"
-                                autoComplete="new-password"
-                              />
-                            </Field>
-                          </div>
-
-                          <InkCheckbox id="agree" checked={agree} onChange={setAgree}>
-                            Tôi đồng ý với <b>Điều khoản sử dụng</b> và{" "}
-                            <b>Chính sách bảo mật</b> của V-Intern.
-                          </InkCheckbox>
-
-                          {regError ? (
-                            <div
-                              key={`reg-err-${regErrNonce}`}
-                              className="animate-shake-ink"
-                              aria-live="assertive"
-                            >
-                              <InlineAlert tone="danger">{regError}</InlineAlert>
-                            </div>
-                          ) : null}
-
-                          <InkButton
-                            type="submit"
-                            variant="royal"
-                            size="lg"
-                            className="shine-sweep w-full"
-                            disabled={!regValid || submittingRegister}
-                            aria-busy={submittingRegister}
-                          >
-                            {submittingRegister ? (
-                              <>
-                                <Spinner />
-                                Đang đăng ký...
-                              </>
-                            ) : (
-                              <>
-                                Đăng ký
-                                <VArrowRight size={17} />
-                              </>
-                            )}
-                          </InkButton>
-
-                          <p className="pt-1 text-center text-sm text-[var(--ink-soft)]">
-                            Đã có tài khoản?{" "}
-                            <button
-                              type="button"
-                              onClick={() => switchTab("login")}
-                              className="focus-ink rounded-[6px] font-bold text-[var(--royal)] underline decoration-2 underline-offset-4 transition-colors hover:text-[var(--royal-deep)]"
-                            >
-                              Đăng nhập ngay
-                            </button>
-                          </p>
-                        </form>
-                      )}
-                    </div>
                   </>
                 )}
               </SketchCard>

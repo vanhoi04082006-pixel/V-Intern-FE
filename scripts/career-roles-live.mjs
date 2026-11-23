@@ -83,7 +83,10 @@ try {
   const [bank] = await ds.query('SELECT COUNT(*) count FROM interview_questions WHERE roleCode=@0 AND isActive=1', [code]);
   assert.equal(bank.count, 10);
   const email = `${code}@phase715.test`;
-  const registered = await fetch(`${api}/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fullName: `Career student ${code}`, email, password: process.env.LIVE_PASSWORD, acceptedTerms: true }) });
+  const staff = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@phase715.test', password: process.env.LIVE_PASSWORD }) });
+  assert.equal(staff.status, 200);
+  const { accessToken } = await staff.json();
+  const registered = await fetch(`${api}/users`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ displayName: `Career student ${code}`, username: code, email, password: process.env.LIVE_PASSWORD, roleCodes: ['intern'] }) });
   assert.equal(registered.status, 201);
   const studentContext = await browser.newContext({ reducedMotion: "reduce",  viewport: { width: 1440, height: 1000 } }), student = await studentContext.newPage();
   student.on('pageerror', error => errors.push(error.message));

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AuthCard } from "@/components/auth/auth-card";
-import { AuthTabs } from "@/components/auth/auth-tabs";
 import { LoginForm } from "@/components/auth/login-form";
 import type { LoginFormPreviewState } from "@/components/auth/login-form";
 
@@ -37,7 +36,7 @@ export default async function LoginPage({
   }
 
   return (
-    <AuthCard tabs={<AuthTabs active="login" />}>
+    <AuthCard>
       <LoginForm previewState={previewState} />
     </AuthCard>
   );

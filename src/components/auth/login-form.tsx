@@ -75,7 +75,7 @@ export function LoginForm({ previewState }: LoginFormProps) {
     previewState ? PREVIEW_MESSAGES[previewState] : "",
   );
   const [googleNotice, setGoogleNotice] = useState(false);
-  /* Điền sẵn email từ /register (sandbox: switchTab("login", email)) và ghi
+  /* Điền sẵn email từ liên kết đăng nhập và ghi
    * chú nhỏ khi vừa đổi mật khẩu xong (/login?password=changed). Đọc query
    * sau mount — SSR an toàn (server render luôn rỗng, không lệch hydrat).
    * Không dùng useSearchParams để không cần Suspense quanh trang tĩnh. */
@@ -437,10 +437,10 @@ export function LoginForm({ previewState }: LoginFormProps) {
       <p className="mt-6 text-center text-body text-muted-foreground">
         Chưa có tài khoản?{" "}
         <Link
-          href="/register"
+          href="/apply"
           className="rounded-sm font-semibold text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          Đăng ký ngay
+          Nộp hồ sơ ứng tuyển
         </Link>
       </p>
     </section>

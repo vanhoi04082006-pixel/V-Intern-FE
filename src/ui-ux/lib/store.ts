@@ -192,7 +192,7 @@ function parseLocation(): { view: AppView; route: string; role?: Role } | null {
   if (path === "/forgot-password") return { view: "forgot", route: "overview" };
   if (path === "/change-password") return { view: "change", route: "overview" };
   if (path === "/github/invitation") return { view: "invitation", route: "overview" };
-  if (path === "/login" || path === "/register") return { view: "auth", route: "overview" };
+  if (path === "/login") return { view: "auth", route: "overview" };
   const requestedRole = path.slice(1).split("/")[0];
   const section = workspaceEntryRoute(path);
   if (requestedRole === "admin" || requestedRole === "instructor" || requestedRole === "intern") {
