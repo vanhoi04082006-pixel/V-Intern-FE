@@ -51,6 +51,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui-ux/components/ui/dialog";
+import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
@@ -948,6 +949,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
       {/* ============================= TAB: CẤU HÌNH ========================= */}
       {sysTab === "config" && (
         <div className="space-y-4">
+          <AdminOrientation />
           {/* Cấu hình AI */}
           <SketchCard hover={false} className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">

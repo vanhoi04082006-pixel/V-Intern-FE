@@ -82,6 +82,7 @@ import {
   DropdownMenuTrigger,
 } from "@/ui-ux/components/ui/dropdown-menu";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
+import { CvRubric } from "@/ui-ux/components/workspace/cv-rubric";
 import { cvExtension } from "@/ui-ux/lib/api/applications";
 import {
   cancelRoundApplication,
@@ -132,6 +133,7 @@ const APP_STATUS_META: Record<string, { label: string; tone: string }> = {
   verified: { label: "Đã xác thực", tone: "green" },
   analysing: { label: "Đang phân tích CV", tone: "blue" },
   analyzed: { label: "Đã phân tích CV", tone: "blue" },
+  cv_rejected: { label: "CV chưa đạt yêu cầu", tone: "red" },
   booked: { label: "Đã đặt lịch", tone: "mint" },
   interviewing: { label: "Đang phỏng vấn", tone: "blue" },
   passed: { label: "Đạt", tone: "green" },
@@ -685,6 +687,7 @@ export default function AdminRecruitment() {
       {/* ========================= CHI TIẾT ĐỢT ========================= */}
       {selectedRoundId && (
         <section aria-label="Chi tiết đợt tuyển" className="space-y-6">
+          <CvRubric key={selectedRoundId} roundId={selectedRoundId} />
           {detail.error ? (
             <SectionError message={detail.error} onRetry={detail.reload} />
           ) : detail.loading && !detail.data ? (
@@ -1237,6 +1240,12 @@ export default function AdminRecruitment() {
                 </div>
               </dl>
 
+              {appDetail.quality && <section aria-label="Báo cáo chất lượng CV" className="rounded-xl border border-dashed p-3 text-sm">
+                <h3 className="font-bold">Chất lượng CV · Quy chuẩn {appDetail.quality.rubricVersion}</h3>
+                <p>{appDetail.quality.score === null ? "Chưa đủ dữ liệu" : `Điểm ${appDetail.quality.score}/100`}</p>
+                <ul className="list-disc pl-5">{appDetail.quality.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
+                {appDetail.quality.emailStatus && <p>Email thông báo: {appDetail.quality.emailStatus}</p>}
+              </section>}
               {appDetail.booking && (
                 <div className="rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
                   <p className="eyebrow !text-[0.62rem]">Lịch phỏng vấn hiện tại</p>
