@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   VCheck,
@@ -50,7 +50,9 @@ import {
   getUserDetail,
   listUsers,
   setUserStatus,
+  updateUser,
 } from "@/ui-ux/lib/api/admin";
+import { useApp } from "@/ui-ux/lib/store";
 import { cn } from "@/ui-ux/lib/utils";
 import {
   ChipGroup,
@@ -63,12 +65,6 @@ import {
   initialsOf,
   relativeVN,
 } from "./staff-kit";
-
-/* =====================================================================
- * NGƯỜI DÙNG — danh sách tài khoản, duyệt / khóa / mở khóa (BE thật).
- * GET /users (lọc roleCode phía máy chủ) · POST /users
- * · PATCH /users/{id}/status · GET /users/{id} qua adapter admin.
- * ===================================================================== */
 
 const PAGE_SIZE = 8;
 
@@ -87,6 +83,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: "active", label: "Đang hoạt động" },
   { value: "pending", label: "Chờ duyệt" },
   { value: "locked", label: "Bị khóa" },
+  { value: "deleted", label: "Đã xóa" },
 ] as const;
 
 const ROLE_CREATE_OPTIONS = [
@@ -104,6 +101,9 @@ const ROLE_CREATE_ICON: Record<Role, VIconComponent> = {
 
 /** Chi tiết một người dùng — GET /users/{id} (có thêm username). */
 type UserDetail = AdminUserRow & { username: string };
+const STATUS_LABELS: Record<AdminUserRow["status"], string> = {
+  active: "Đang hoạt động", pending: "Chờ duyệt", locked: "Bị khóa", deleted: "Đã xóa",
+};
 
 /** Spinner nhỏ dùng chung cho các nút đang xử lý. */
 function BusySpinner() {
@@ -116,21 +116,30 @@ function BusySpinner() {
 }
 
 export default function AdminUsers() {
+  const canEdit = useApp((s) => s.user?.permissions?.includes("users.update") ?? false);
   const [roleFilter, setRoleFilter] = useState<"all" | Role>("all");
-
-  /* Lọc vai trò chuyển thành query roleCode — đổi chip sẽ refetch từ BE. */
-  const { data, loading, error, reload } = useApi<AdminUserRow[]>(
-    () => listUsers(roleFilter === "all" ? undefined : roleFilter),
-    [roleFilter],
-  );
-
-  /* Ghi đè cục bộ cho các dòng vừa đổi trạng thái qua PATCH thật. */
-  const [overrides, setOverrides] = useState<Record<string, Partial<AdminUserRow>>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "pending" | "locked">("all");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | AdminUserRow["status"]>("all");
   const [page, setPage] = useState(1);
+  const { data, loading, error, reload } = useApi(
+    () => listUsers({
+      page, pageSize: PAGE_SIZE, q: search,
+      roleCode: roleFilter === "all" ? undefined : roleFilter,
+      status: statusFilter === "all" ? undefined : statusFilter,
+    }),
+    [page, roleFilter, search, statusFilter],
+  );
+  useEffect(() => {
+    if (query.trim() === search) return;
+    const timer = window.setTimeout(() => {
+      setSearch(query.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query, search]);
 
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   const [confetti, setConfetti] = useState(false);
@@ -143,6 +152,9 @@ export default function AdminUsers() {
     role: Role;
   }>({ displayName: "", email: "", username: "", password: "", role: "intern" });
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ displayName: string; username: string } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   /* Hồ sơ người dùng — GET /users/{id} theo profileId. */
   const {
@@ -155,27 +167,9 @@ export default function AdminUsers() {
     [profileId],
   );
 
-  const rows = useMemo(
-    () => (data ?? []).map((r) => (overrides[r.id] ? { ...r, ...overrides[r.id] } : r)),
-    [data, overrides],
-  );
-
-  const applyOverride = (id: string, patch: Partial<AdminUserRow>) =>
-    setOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
-
-  /* Bộ lọc trạng thái + tìm kiếm client-side (vai trò đã lọc phía máy chủ). */
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (statusFilter !== "all" && r.status !== statusFilter) return false;
-      if (q && !r.name.toLowerCase().includes(q) && !r.email.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [rows, query, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const current = Math.min(page, totalPages);
-  const pageRows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const current = data?.page ?? page;
+  const pageRows = data?.items ?? [];
 
   /* Chip số trang: < 7 trang liệt kê hết, ngoài ra rút gọn bằng dấu … */
   const pageChips = useMemo<(number | "gap")[]>(() => {
@@ -190,21 +184,23 @@ export default function AdminUsers() {
       totalPages,
     ]);
     const chips: (number | "gap")[] = [];
-    for (let p = 1; p <= totalPages; p++) {
-      if (wanted.has(p)) chips.push(p);
-      else if (chips[chips.length - 1] !== "gap") chips.push("gap");
+    let previous = 0;
+    for (const p of [...wanted].filter(n => n >= 1 && n <= totalPages).sort((a, b) => a - b)) {
+      if (p > previous + 1) chips.push("gap");
+      chips.push(p);
+      previous = p;
     }
     return chips;
   }, [current, totalPages]);
 
   /* Hành động quản trị — gọi thật PATCH /users/{id}/status. */
   const toggleLock = async (row: AdminUserRow) => {
-    if (busyId === row.id) return;
+    if (busyId || row.status === "deleted") return;
     const locking = row.status !== "locked";
     setBusyId(row.id);
     try {
       const updated = await setUserStatus(row.id, locking ? "locked" : "active");
-      applyOverride(updated.id, updated);
+      reload();
       if (profileId === updated.id) reloadProfile();
       toast.success(
         locking ? `Đã khóa tài khoản ${row.email}` : `Đã mở khóa tài khoản ${row.email}`,
@@ -217,11 +213,12 @@ export default function AdminUsers() {
   };
 
   const approveUser = async (row: AdminUserRow) => {
-    if (busyId === row.id) return;
+    if (busyId) return;
     setBusyId(row.id);
     try {
       const updated = await setUserStatus(row.id, "active");
-      applyOverride(updated.id, updated);
+      reload();
+      if (profileId === updated.id) reloadProfile();
       setFlashApproved(row.id);
       window.setTimeout(() => setFlashApproved(null), 1800);
       toast.success(`Đã duyệt tài khoản ${row.email}`);
@@ -229,6 +226,30 @@ export default function AdminUsers() {
       toast.error(adminErrorMessage(e, "Không cập nhật được trạng thái."));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const submitEdit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!profileId || !edit || !canEdit || editBusy) return;
+    const displayName = edit.displayName.trim();
+    const username = edit.username.trim();
+    if (displayName.length < 1 || displayName.length > 128 || !USERNAME_RE.test(username)) {
+      setEditError("Nhập họ tên từ 1 đến 128 ký tự và tên đăng nhập hợp lệ.");
+      return;
+    }
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      await updateUser(profileId, { displayName, username });
+      setEdit(null);
+      reloadProfile();
+      reload();
+      toast.success("Đã cập nhật hồ sơ người dùng.");
+    } catch (e) {
+      setEditError(adminErrorMessage(e, "Không cập nhật được hồ sơ."));
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -278,33 +299,15 @@ export default function AdminUsers() {
     }
   };
 
-  /* Trạng thái chờ */
-  if (loading && !data) {
-    return (
-      <div>
-        <StaffPageHeader eyebrow="Quản trị · tài khoản" title="Người dùng" />
-        <SketchCard hover={false} className="p-5">
-          <PencilLines rows={8} />
-        </SketchCard>
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return <SectionError message={error ?? "Chưa tải được danh sách người dùng."} onRetry={reload} />;
-  }
-
   return (
     <div>
       <StaffPageHeader
         eyebrow="Quản trị · tài khoản"
         title="Người dùng"
-        note="Vai trò từng dòng không có trong API /users — lọc theo vai trò ở phía máy chủ."
+        note="Tìm kiếm và lọc tài khoản theo vai trò hoặc trạng thái."
         actions={
           <>
-            <InkBadge tone="neutral" className="tabular">
-              {rows.length} tài khoản
-            </InkBadge>
+            {data && <InkBadge tone="neutral" className="tabular">{data.total} tài khoản</InkBadge>}
             <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
               <VPlus size={15} /> Thêm người dùng
             </InkButton>
@@ -323,11 +326,9 @@ export default function AdminUsers() {
             <input
               type="search"
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Tìm theo tên hoặc email..."
+              onChange={(e) => setQuery(e.target.value)}
+              maxLength={128}
+              placeholder="Tìm tên, email hoặc tên đăng nhập…"
               aria-label="Tìm người dùng theo tên hoặc email"
               className="focus-ink w-full rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] outline-none transition-colors"
             />
@@ -363,7 +364,9 @@ export default function AdminUsers() {
 
       {/* Bảng người dùng */}
       <SketchCard hover={false} className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {error ? <SectionError message={error} onRetry={reload} /> : loading ? (
+          <div role="status" className="p-4"><span className="sr-only">Đang tải danh sách người dùng…</span><PencilLines rows={8} /></div>
+        ) : <div className="overflow-x-auto">
           <table className="ink-table min-w-[920px]">
             <thead>
               <tr>
@@ -376,14 +379,17 @@ export default function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.length === 0 ? (
+              {!pageRows.length ? (
                 <tr>
                   <td colSpan={6} className="p-0">
-                    <EmptyState
+                    {current > totalPages ? <div className="p-5 text-center">
+                      <p>Trang này không còn bản ghi.</p>
+                      <InkButton type="button" variant="outline" className="mt-3" onClick={() => setPage(totalPages)}>Về trang cuối</InkButton>
+                    </div> : <EmptyState
                       icon={VUserSearch}
                       title="Không tìm thấy người dùng nào khớp bộ lọc ✎"
                       note="Thử bỏ lọc vai trò / trạng thái, hoặc đổi từ khóa tìm kiếm."
-                    />
+                    />}
                   </td>
                 </tr>
               ) : (
@@ -442,6 +448,8 @@ export default function AdminUsers() {
                           <StampMoc tone="red" rotate={-8} className="!px-2 !py-0.5 !text-[0.56rem]">
                             Bị khóa
                           </StampMoc>
+                        ) : row.status === "deleted" ? (
+                          <InkBadge tone="neutral" className="!text-[0.65rem]">Đã xóa</InkBadge>
                         ) : row.status === "pending" ? (
                           <InkBadge tone="amber" className="!text-[0.65rem]">
                             <VClock size={12} aria-hidden="true" /> Chờ duyệt
@@ -473,7 +481,7 @@ export default function AdminUsers() {
                           {row.status === "pending" && (
                             <button
                               type="button"
-                              disabled={rowBusy}
+                              disabled={Boolean(busyId)}
                               onClick={() => approveUser(row)}
                               className="focus-ink inline-flex items-center gap-1 rounded-full border-2 border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] px-2.5 py-1 text-xs font-bold text-[var(--success)] transition-all hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-40"
                               aria-label={`Duyệt tài khoản ${row.name}`}
@@ -496,8 +504,8 @@ export default function AdminUsers() {
                               align="end"
                               className="rounded-[10px_12px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-1.5 shadow-ink-3"
                             >
-                              <DropdownMenuItem
-                                disabled={rowBusy}
+                              {row.status !== "deleted" && <DropdownMenuItem
+                                disabled={Boolean(busyId)}
                                 onClick={() => toggleLock(row)}
                                 variant={row.status === "locked" ? "default" : "destructive"}
                                 className="cursor-pointer gap-2 rounded-[7px] px-2.5 py-2 text-[0.8rem] font-semibold focus:bg-[var(--blue-mist)] focus:text-[var(--ink)]"
@@ -514,7 +522,7 @@ export default function AdminUsers() {
                                   : row.status === "locked"
                                     ? "Mở khóa tài khoản"
                                     : "Khóa tài khoản"}
-                              </DropdownMenuItem>
+                              </DropdownMenuItem>}
                               <DropdownMenuSeparator className="my-1 border-t border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)]" />
                               <DropdownMenuItem
                                 onClick={() => setProfileId(row.id)}
@@ -532,14 +540,14 @@ export default function AdminUsers() {
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
 
         {/* Chân trang: số bản ghi + chuyển trang */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] px-4 py-3">
-          <p className="tabular text-xs text-[var(--ink-soft)]">
-            {filtered.length} bản ghi · Trang {current}/{totalPages}
+        {data && <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] px-4 py-3">
+          <p className="tabular text-xs text-[var(--ink-soft)]" aria-live="polite">
+            {data.total} bản ghi · Trang {Math.min(current, totalPages)}/{totalPages}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={current <= 1}
@@ -584,14 +592,12 @@ export default function AdminUsers() {
               Sau <VChevronRight size={14} />
             </button>
           </div>
-        </div>
+        </div>}
       </SketchCard>
 
-      {/* Ghi chú biện pháp cuối cùng */}
       <div className="mt-5 max-w-md">
         <NoteCard tone="pink" title="Trước khi khóa tài khoản">
-          Khóa tài khoản là biện pháp cuối cùng — luôn ghi rõ lý do vào <b>audit log</b> để đối
-          chiếu về sau.
+          Tài khoản bị khóa không thể đăng nhập. Hệ thống ghi lại thao tác trong nhật ký kiểm toán.
         </NoteCard>
       </div>
 
@@ -733,9 +739,35 @@ export default function AdminUsers() {
       </Dialog>
 
       {/* Hộp thoại: xem hồ sơ — dữ liệu thật từ GET /users/{id} */}
-      <Dialog open={!!profileId} onOpenChange={(open) => !open && setProfileId(null)}>
-        <DialogContent className="rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
-          {profileId && !profileDetail ? (
+      <Dialog open={!!profileId} onOpenChange={(open) => {
+        if (open || editBusy) return;
+        setProfileId(null);
+        setEdit(null);
+        setEditError(null);
+      }}>
+        <DialogContent showCloseButton={!editBusy} className="max-h-[85dvh] overflow-y-auto rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-extrabold text-[var(--ink)]">{edit ? "Chỉnh sửa hồ sơ" : "Hồ sơ người dùng"}</DialogTitle>
+            <DialogDescription className="text-[var(--ink-soft)]">{edit ? "Cập nhật họ tên và tên đăng nhập." : "Thông tin tài khoản lấy từ máy chủ."}</DialogDescription>
+          </DialogHeader>
+          {edit && profileDetail ? (
+            <form className="space-y-4" onSubmit={submitEdit} noValidate>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Họ và tên
+                <SketchInput value={edit.displayName} maxLength={128} disabled={editBusy} required onChange={(e) => setEdit({ ...edit, displayName: e.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Tên đăng nhập
+                <SketchInput value={edit.username} maxLength={64} disabled={editBusy} required onChange={(e) => setEdit({ ...edit, username: e.target.value })} />
+              </label>
+              <p className="text-xs text-[var(--ink-soft)]">Tên đăng nhập gồm 3–64 ký tự, dùng chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang.</p>
+              {editError && <p role="alert" className="text-sm font-semibold text-[var(--danger)]">{editError}</p>}
+              <DialogFooter>
+                <InkButton type="button" variant="ghost" size="sm" disabled={editBusy} onClick={() => { setEdit(null); setEditError(null); }}>Hủy</InkButton>
+                <InkButton type="submit" size="sm" disabled={editBusy}>{editBusy ? "Đang lưu…" : "Lưu hồ sơ"}</InkButton>
+              </DialogFooter>
+            </form>
+          ) : profileId && !profileDetail ? (
             profileError ? (
               <SectionError message={profileError} onRetry={reloadProfile} />
             ) : (
@@ -745,18 +777,8 @@ export default function AdminUsers() {
                 </div>
               )
             )
-          ) : null}
-          {profileDetail && (
+          ) : profileDetail && (
             <>
-              <DialogHeader>
-                <DialogTitle className="font-extrabold text-[var(--ink)]">
-                  Hồ sơ người dùng
-                </DialogTitle>
-                <DialogDescription className="text-[var(--ink-soft)]">
-                  Thông tin tài khoản lấy từ máy chủ.
-                </DialogDescription>
-              </DialogHeader>
-
               <div className="flex items-center gap-3.5 rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-sm font-extrabold text-[var(--royal)]">
                   {initialsOf(profileDetail.name)}
@@ -802,11 +824,7 @@ export default function AdminUsers() {
                     Trạng thái
                   </dt>
                   <dd className="text-sm font-semibold text-[var(--ink)]">
-                    {profileDetail.status === "active"
-                      ? "Đang hoạt động"
-                      : profileDetail.status === "pending"
-                        ? "Chờ duyệt"
-                        : "Bị khóa"}
+                    {STATUS_LABELS[profileDetail.status]}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-2.5">
@@ -838,7 +856,8 @@ export default function AdminUsers() {
               </dl>
 
               <DialogFooter>
-                <InkButton
+                {canEdit && profileDetail.status !== "deleted" && <InkButton type="button" variant="outline" size="sm" onClick={() => setEdit({ displayName: profileDetail.name, username: profileDetail.username })}>Chỉnh sửa hồ sơ</InkButton>}
+                {profileDetail.status !== "deleted" && <InkButton
                   variant={profileDetail.status === "locked" ? "outline" : "royal"}
                   size="sm"
                   disabled={busyId === profileDetail.id}
@@ -856,7 +875,7 @@ export default function AdminUsers() {
                     : profileDetail.status === "locked"
                       ? "Mở khóa tài khoản"
                       : "Khóa tài khoản"}
-                </InkButton>
+                </InkButton>}
               </DialogFooter>
             </>
           )}

@@ -10,6 +10,7 @@
  *      lọc role bằng query roleCode (server-side)
  *  · POST /users            → CreateUserDto {email,username,displayName,
  *      password,roleCodes[]} (mật khẩu 10–72 ký tự)
+ *  · PATCH /users/{id} → UpdateUserDto {displayName,username}
  *  · PATCH /users/{id}/status → SetUserStatusDto {status}
  *  · GET /activity-events   → {data:[{id,actorId,module,action,targetType,
  *      targetId,summary,createdAt}], meta}
@@ -22,9 +23,9 @@
  * Map phòng thủ (nullable) sang view-model legacy — màn hình cũ vẫn chạy.
  * ===================================================================== */
 import { request } from "./client";
-import { array, nullable, number, parsePage, record, string } from "./parse";
+import { array, nullable, number, oneOf, parsePage, record, string } from "./parse";
 import { ApiError } from "./api-client";
-import type { AccountStatus, ActivityItem, AdminUserRow, Role } from "@/ui-ux/lib/types";
+import type { ActivityItem, AdminUserRow, Role } from "@/ui-ux/lib/types";
 
 /* ------------------------------ dashboard ------------------------------ */
 
@@ -67,6 +68,8 @@ export interface AdminDashboardView {
 
 /* ------------------------------- users ---------------------------------- */
 
+const USER_STATUSES = ["active", "locked", "pending", "deleted"] as const;
+
 function parseUser(value: unknown): AdminUserRow {
   const v = record(value);
   const displayName = nullable(v.displayName, string) ?? nullable(v.name, string) ?? "";
@@ -75,21 +78,27 @@ function parseUser(value: unknown): AdminUserRow {
     name: displayName,
     email: nullable(v.email, string) ?? "",
     /* BE thật không trả role trong danh sách — lọc server-side bằng roleCode. */
-    role: (nullable(v.role, string) as Role | null) ?? null,
-    status: (nullable(v.status, string) ?? "active") as AdminUserRow["status"],
+    role: v.role === "admin" || v.role === "instructor" || v.role === "intern" ? v.role : null,
+    status: oneOf(v.status, USER_STATUSES),
     createdAt: nullable(v.createdAt, string) ?? "",
     lastActive: nullable(v.lastLoginAt, string) ?? nullable(v.lastActive, string) ?? "",
   };
 }
 
-export async function listUsers(roleCode?: string, q?: string): Promise<AdminUserRow[]> {
-  const params = new URLSearchParams({ page: "1", pageSize: "100" });
-  if (roleCode && roleCode !== "all") params.set("roleCode", roleCode);
+export function listUsers({ page, pageSize, roleCode, q, status }: {
+  page: number;
+  pageSize: number;
+  roleCode?: Role;
+  q?: string;
+  status?: AdminUserRow["status"];
+}) {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (roleCode) params.set("roleCode", roleCode);
   if (q && q.trim()) params.set("q", q.trim());
-  const body = await request(`/users?${params.toString()}`, (value) =>
+  if (status) params.set("status", status);
+  return request(`/users?${params.toString()}`, (value) =>
     parsePage(value, parseUser),
   );
-  return body.items;
 }
 
 export async function createUser(input: {
@@ -112,12 +121,19 @@ export async function setUserStatus(
   });
 }
 
-/** Chi tiết một người dùng — GET /users/{id} (kèm roleCodes nếu BE trả về). */
-export async function getUserDetail(id: string): Promise<AdminUserRow & { username: string }> {
-  return request(`/users/${encodeURIComponent(id)}`, (value) => {
-    const v = record(value);
-    const base = parseUser(value);
-    return { ...base, username: nullable(v.username, string) ?? "" };
+function parseUserDetail(value: unknown) {
+  const v = record(value);
+  return { ...parseUser(value), username: string(v.username) };
+}
+
+export function getUserDetail(id: string) {
+  return request(`/users/${encodeURIComponent(id)}`, parseUserDetail);
+}
+
+export function updateUser(id: string, input: { displayName: string; username: string }) {
+  return request(`/users/${encodeURIComponent(id)}`, parseUserDetail, {
+    method: "PATCH",
+    body: input,
   });
 }
 

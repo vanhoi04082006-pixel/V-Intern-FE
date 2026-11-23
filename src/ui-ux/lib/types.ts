@@ -222,7 +222,7 @@ export interface AdminUserRow {
   email: string;
   /** BE thật không trả role trong danh sách — null khi không xác định. */
   role: Role | null;
-  status: AccountStatus | "pending";
+  status: AccountStatus | "pending" | "deleted";
   createdAt: string;
   lastActive: string;
 }
