@@ -114,6 +114,17 @@ try {
           "POST",
         );
     }
+    if (key === "waiting") {
+      const orientation = await call(user.accessToken, "/orientation/me");
+      if (orientation) {
+        const completion = await call(user.accessToken, "/orientation/me", "POST", {
+          version: orientation.version,
+          acknowledged: true,
+          answers: [0, 1, 0, 2, 0],
+        });
+        if (!completion.passed) throw new Error("Default orientation fixture did not pass.");
+      }
+    }
     records[key] = {
       userId: user.user.id,
       workspace: await call(user.accessToken, "/intern/me/workspace"),

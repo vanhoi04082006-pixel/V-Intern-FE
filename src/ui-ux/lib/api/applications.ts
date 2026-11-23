@@ -136,7 +136,7 @@ export interface CandidateTimelineEntry {
 }
 
 export interface CandidateBooking {
-  slotId: string | null;
+  status: string | null;
   roleCode: string | null;
   startsAt: string | null;
   endsAt: string | null;
@@ -151,6 +151,8 @@ export interface CandidateApplication {
   matchedRole: string | null;
   revision: number | null;
   hasCv: boolean;
+  credentialMailStatus: string | null;
+  credentialCanResend: boolean;
   roundId: string | null;
   roundName: string | null;
   timeline: CandidateTimelineEntry[];
@@ -172,7 +174,7 @@ export async function getMyApplication(): Promise<CandidateApplication> {
       : (() => {
           const b = record(v.booking);
           return {
-            slotId: nullable(b.slotId, string),
+            status: nullable(b.status, string),
             roleCode: nullable(b.roleCode, string),
             startsAt: nullable(b.startsAt, string),
             endsAt: nullable(b.endsAt, string),
@@ -187,6 +189,8 @@ export async function getMyApplication(): Promise<CandidateApplication> {
     matchedRole: nullable(v.matchedRole, string) ?? nullable(v.role, string),
     revision: nullable(v.revision, number),
     hasCv: v.hasCv === undefined ? false : boolean(v.hasCv),
+    credentialMailStatus: nullable(v.credentialMailStatus, string),
+    credentialCanResend: nullable(v.credentialCanResend, boolean) ?? false,
     roundId: nullable(v.roundId, string) ?? (round ? nullable(round.id, string) : null),
     roundName: round ? nullable(round.name, string) : nullable(v.roundName, string),
     timeline: v.timeline === null || v.timeline === undefined
@@ -203,6 +207,9 @@ export async function getMyApplication(): Promise<CandidateApplication> {
   };
 }
 
+export const requestCandidateCredentialResend = () =>
+  apiFetch("/applications/me/resend-credentials", { method: "POST", body: {} });
+
 /** GET /applications/me/cv — tải CV về (blob octet-stream). */
 export async function downloadMyCv(): Promise<Blob> {
   const blob = await apiFetch("/applications/me/cv", { responseType: "cv" });
@@ -217,7 +224,7 @@ export async function supplementMyCv(file: File): Promise<void> {
   await apiFetch("/applications/me/cv", { method: "POST", formData: form });
 }
 
-/** POST /applications/leave → {cleared:true} — rút hồ sơ, xoá cookie candidate. */
+/** POST /applications/leave → {cleared:true} — đóng phiên truy cập hồ sơ. */
 export async function leaveApplication(): Promise<boolean> {
   const body = await apiFetch("/applications/leave", { method: "POST", body: {} });
   if (body === null || body === undefined) return true;

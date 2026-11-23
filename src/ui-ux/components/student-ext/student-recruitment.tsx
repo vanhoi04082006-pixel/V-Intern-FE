@@ -205,13 +205,6 @@ function StatusHero({
   const wait = countdownVN(me.nextEligibleAt);
   return (
     <SketchCard as="section" className="relative p-5 pt-8">
-      <StampMoc
-        tone={passed ? "blue" : "red"}
-        rotate={-8}
-        className="!text-[0.7rem] absolute right-5 top-5 hidden sm:block"
-      >
-        {passed ? "TRÚNG TUYỂN" : meta.label.toUpperCase()}
-      </StampMoc>
       <div className="flex flex-wrap items-start gap-4">
         <span
           className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]"
