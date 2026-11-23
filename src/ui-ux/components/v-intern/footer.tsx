@@ -9,7 +9,6 @@ import {
 } from "@/ui-ux/components/v-intern/icons";
 import { Logo } from "@/ui-ux/components/v-intern/logo";
 import { FadeIn } from "@/ui-ux/components/v-intern/reveal";
-import { NewsletterForm } from "@/ui-ux/components/v-intern/newsletter-form";
 import { SparkleDoodle } from "@/ui-ux/components/v-intern/doodles";
 import { StampMoc } from "@/ui-ux/components/workspace/notebook";
 
@@ -130,13 +129,12 @@ export function Footer() {
 
             <div className="mt-8">
               <h2 className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-chalk">
-                Nhận bản tin
+                Bản tin V-Intern
                 <SparkleDoodle className="h-3 w-3 text-[#7d97ff]/80" />
               </h2>
               <p className="mt-2 max-w-xs text-xs leading-relaxed text-chalk-soft">
-                Nhập email nghề nghiệp và nhận bản tin ngành mới mỗi tuần.
+                Bản tin chưa mở đăng ký.
               </p>
-              <NewsletterForm />
             </div>
 
             <ul className="mt-6 flex gap-3">
