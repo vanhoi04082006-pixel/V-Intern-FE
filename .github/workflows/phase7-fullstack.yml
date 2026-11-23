@@ -20,7 +20,7 @@ jobs:
     env:
       LIVE_BE_ROOT: ${{ github.workspace }}/V-INTERN-BE
       # Update only through a reviewed compatibility PR; see docs/testing/project-first-fullstack-gate.md.
-      COMPATIBLE_BE_SHA: a81de95e3eb9602450abc428f37bdf3f1188aada
+      COMPATIBLE_BE_SHA: be4f45e5a9531e503b2c00299cb635ed0f089c14
       NODE_ENV: test
       DB_HOST: localhost
       DB_PORT: "1433"
@@ -32,6 +32,8 @@ jobs:
       JWT_EXPIRES_IN: 20s
       CORS_ORIGINS: http://localhost:3001
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8080/api/v1
+      # Existing business journeys exercise the detail screens and their original entrypoints.
+      VINTERN_CLASSIC_ROUTES: "1"
       THROTTLE_AUTH_PER_MIN: "10000"
       THROTTLE_LIMIT_PER_MIN: "10000"
       THROTTLE_INTERVIEW_START_PER_MIN: "10000"
@@ -165,6 +167,11 @@ jobs:
       - name: G2 mini-project authoring and pinned learner package
         working-directory: V-INTERN-FE
         run: node scripts/mini-project-library-live.mjs
+      - name: UI-UX primary sessions and teaching package download
+        working-directory: V-INTERN-FE
+        env:
+          VINTERN_CHROMIUM_CHANNEL: chrome
+        run: node scripts/ui-ux-primary-live.mjs
       - name: 09 - Role navigation and routes
         working-directory: V-INTERN-FE
         run: node scripts/phase7-navigation-live.mjs
