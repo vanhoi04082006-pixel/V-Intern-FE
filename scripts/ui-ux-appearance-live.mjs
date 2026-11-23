@@ -41,7 +41,11 @@ function observeErrors(page, area) {
 }
 
 function luminance(hex) {
-  const rgb = hex.match(/[\da-f]{2}/gi).map((component) => parseInt(component, 16) / 255);
+  const match = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(hex);
+  assert.ok(match, "Expected a solid sRGB token: " + hex);
+  const value = match[1];
+  const channels = value.length === 3 ? Array.from(value, (digit) => digit.repeat(2)) : value.match(/../g);
+  const rgb = channels.map((component) => parseInt(component, 16) / 255);
   const [r, g, b] = rgb.map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
