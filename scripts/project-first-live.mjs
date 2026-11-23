@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { readDelivery, assertUnpublished, assertPublishedDelivery, assertReplayDelivery } from "./project-first-delivery.mjs";
 import { createRequire } from "node:module";
 import { chromium, expect } from "@playwright/test";
-import { answerTestInterview } from "./project-first-provider.mjs";
+import { answerTestInterview, completeTestOrientation } from "./project-first-provider.mjs";
 const be = path.resolve(process.env.LIVE_BE_ROOT), req = createRequire(path.join(be, "package.json"));
 assert.equal(process.env.NODE_ENV, "test");
 assert.match(process.env.DB_NAME ?? "", /^VIntern_Phase715_[A-Za-z0-9_]+$/);
@@ -51,13 +51,7 @@ try {
       'Controlled contract answer: clarify requirements, implement with tests and verify persisted results.');
     // The idempotent submit endpoint explicitly returns HTTP 200, not Nest's POST default.
     assert.equal((await call(key, `/recruitment/me/interviews/${interview.session.id}/submit`, "POST", {}, 200)).result.decision, "passed");
-    const orientation = await call(key, "/orientation/me");
-    const completed = await call(key, "/orientation/me", "POST", {
-      version: orientation.version,
-      acknowledged: true,
-      answers: [0, 1, 0, 2, 0],
-    }, 201);
-    assert.equal(completed.passed, true);
+    await completeTestOrientation((endpoint, method, body) => call(key, endpoint, method, body, method === "POST" ? 201 : 200));
   }
   const definition = {
     name: "Project-first CI Store", description: "Real database template for the reviewed Project-first browser contract.", difficulty: "intermediate", techStack: ["React", "NestJS", "SQL Server"], roles: ["frontend", "backend"], modules: ["Catalog", "Cart"],

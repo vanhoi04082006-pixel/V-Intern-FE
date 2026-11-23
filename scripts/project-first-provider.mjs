@@ -61,3 +61,15 @@ export function buildTestSprintPlan(input) {
     })),
   })) };
 }
+export async function completeTestOrientation(call) {
+  const orientation = await call("/orientation/me", "GET");
+  if (!orientation || !Number.isInteger(orientation.version)) {
+    throw new Error("A newly recruited fixture must have an orientation version.");
+  }
+  const result = await call("/orientation/me", "POST", {
+    version: orientation.version,
+    acknowledged: true,
+    answers: [0, 1, 0, 2, 0],
+  });
+  if (!result?.passed) throw new Error("The default recruitment orientation fixture did not pass.");
+}

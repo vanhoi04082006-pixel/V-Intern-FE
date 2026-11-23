@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { answerTestInterview } from './project-first-provider.mjs';
+import { answerTestInterview, completeTestOrientation } from './project-first-provider.mjs';
 const be = path.resolve(process.env.LIVE_BE_ROOT || "../V-INTERN-BE"),
   req = createRequire(path.join(be, "package.json"));
 req("dotenv").config({ path: path.join(be, ".env.local"), quiet: true });
@@ -66,6 +66,7 @@ const recruitment = await call(
   "POST",
 );
 assert.equal(recruitment.result.decision, "passed");
+await completeTestOrientation((endpoint, method, body) => call("graduate", endpoint, method, body));
 const startDate = new Date(Date.now() - 86400000).toISOString(),
   endDate = new Date(Date.now() + 2 * 86400000).toISOString();
 const project = await call("instructor", "/projects", "POST", {
