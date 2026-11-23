@@ -191,8 +191,8 @@ function AmountText({ amount, className }: { amount: number; className?: string 
 
 /* ================================== SCREEN ================================ */
 
-export default function AdminKpi() {
-  const [tab, setTab] = useState<"periods" | "salary">("periods");
+export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "periods" | "salary" } = {}) {
+  const [tab, setTab] = useState(initialTab);
 
   /* ------------------------------ dữ liệu chung --------------------------- */
   const periodsApi = useApi(() => listKpiPeriods({ pageSize: 100 }), []);

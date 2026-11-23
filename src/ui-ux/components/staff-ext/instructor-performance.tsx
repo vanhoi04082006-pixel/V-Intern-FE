@@ -10,7 +10,7 @@
  *     có snapshot — AI_RECOMMENDATION_NOT_AVAILABLE đã có message map)
  * ===================================================================== */
 import { useState } from "react";
-import { toast } from "sonner";
+import { ApiError } from "@/ui-ux/lib/api/api-client";
 import {
   VAlert,
   VBot,
@@ -174,24 +174,18 @@ export default function InstructorPerformance() {
 function InternDetailPanel({ userId }: { userId: string }) {
   const overview = useApi(() => getInternPerformance(userId), [userId]);
   const detail = useApi(() => getInternPerformanceDetail(userId, 1, 20), [userId]);
-  const recommendations = useApi(() => getInternAiRecommendations(userId), [userId]);
-  const [busy, setBusy] = useState(false);
+  const recommendations = useApi(async () => {
+    try {
+      return await getInternAiRecommendations(userId);
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) return null;
+      throw error;
+    }
+  }, [userId]);
 
   const profile = detail.data?.profile;
   const metrics = detail.data?.metrics ?? overview.data?.metrics ?? null;
   const trendMax = Math.max(1, ...(detail.data?.trend ?? []).map((t) => Math.max(t.created, t.completed)));
-
-  async function refreshRecommendations() {
-    setBusy(true);
-    try {
-      /* Endpoint refresh là của riêng sinh viên (intern/me) — ở phía giảng viên
-       * chỉ đọc snapshot mới nhất, nên nút này chỉ tải lại. */
-      recommendations.reload();
-      toast.info("Đã tải lại khuyến nghị mới nhất.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -338,7 +332,7 @@ function InternDetailPanel({ userId }: { userId: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <p className="eyebrow flex items-center gap-1.5"><VBot size={14} /> Khuyến nghị AI</p>
           <span className="ml-auto">
-            <InkButton variant="outline" size="sm" disabled={busy} onClick={refreshRecommendations}>
+            <InkButton variant="outline" size="sm" onClick={recommendations.reload}>
               Tải lại
             </InkButton>
           </span>
@@ -347,11 +341,7 @@ function InternDetailPanel({ userId }: { userId: string }) {
         {recommendations.loading ? (
           <PencilLines rows={2} />
         ) : recommendations.error ? (
-          <EmptyState
-            icon={VLightbulb}
-            title="Chưa có khuyến nghị AI cho sinh viên này"
-            note={recommendations.error}
-          />
+          <SectionError message={recommendations.error} onRetry={recommendations.reload} />
         ) : !recommendations.data || recommendations.data.items.length === 0 ? (
           <EmptyState icon={VLightbulb} title="Chưa có khuyến nghị" note="Snapshot khuyến nghị sẽ xuất hiện sau khi hệ thống làm mới." />
         ) : (

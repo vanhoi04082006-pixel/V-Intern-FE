@@ -109,8 +109,8 @@ function Pager({
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminAudit() {
-  const [tab, setTab] = useState<"logs" | "activity">("logs");
+export default function AdminAudit({ initialTab = "logs" }: { initialTab?: "logs" | "activity" } = {}) {
+  const [tab, setTab] = useState(initialTab);
 
   /* ============================= TAB 1: AUDIT LOG ========================= */
 

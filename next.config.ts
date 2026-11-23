@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
-import { workspaceEntryRoutes } from "./src/ui-ux/lib/entry-routes";
-
 const primaryPaths = [
-  "/", "/login", "/register", "/apply", "/verify",
-  ...Object.keys(workspaceEntryRoutes),
+  "/", "/login", "/register", "/forgot-password", "/change-password", "/apply", "/verify",
+  "/github/invitation", "/admin/:path*", "/instructor/:path*", "/intern/:path*",
 ];
 
 const nextConfig: NextConfig = {
@@ -23,6 +21,7 @@ const nextConfig: NextConfig = {
     // Resolve the legacy alias before the client workspace guard renders.
     return [
       { source: "/admin/logs", destination: "/admin/audit", permanent: false },
+      ...(process.env.VINTERN_CLASSIC_ROUTES === "1" ? [] : [{ source: "/classic", destination: "/", permanent: false }]),
     ];
   },
 };

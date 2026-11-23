@@ -6,7 +6,8 @@
  * ===================================================================== */
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { getTask, updateOwnTask } from "@/lib/api/work";
+import { ActionError, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
 import { getInternOverview } from "@/ui-ux/lib/api/work";
 import { useApi } from "@/ui-ux/lib/use-api";
@@ -317,7 +318,7 @@ function NextTaskQueue({ tasks }: { tasks: Task[] }) {
               <li key={t.id}>
                 <button
                   type="button"
-                  onClick={() => navigate("work")}
+                  onClick={() => navigate(`work/${t.id}`)}
                   className="sketch-card sketch-card-hover focus-ink flex w-full flex-col gap-2 p-3.5 text-left"
                   aria-label={`Mở danh sách công việc — ${t.code}: ${t.title}`}
                 >
@@ -355,13 +356,15 @@ function FocusedTaskCard({ task }: { task: Task }) {
   const [pct, setPct] = useState(task.progress);
   const due = dueInfo(task.dueDate);
 
+  const action = useLiveAction();
   const bump = (delta: number) => {
-    const next = Math.max(0, Math.min(100, pct + delta));
-    if (next === pct) return;
-    setPct(next);
-    toast.success(`Tiến độ ${task.code} cập nhật: ${next}%`);
+    void action.run(async () => {
+      const current = await getTask(task.id);
+      const progress = Math.max(0, Math.min(100, current.progress + delta));
+      const saved = await updateOwnTask(task.id, { progress, expectedVersion: current.version });
+      setPct(saved.progress);
+    }, `Đã lưu tiến độ ${task.code}.`);
   };
-
   const metaRows: { label: string; node: React.ReactNode }[] = [
     { label: "Sprint", node: <span className="font-semibold">{task.sprint}</span> },
     { label: "Điểm", node: <PointsChip points={task.points} /> },
@@ -379,6 +382,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
   return (
     <section aria-label="Tiếp tục từ đây" className="sketch-card sketch-card-hover glow-ring relative p-5">
       <Tape variant="blue" rotate={-3} className="-top-2.5 left-6 !h-5 !w-20" />
+      <ActionError message={action.error} />
       <div className="flex items-center justify-between gap-3">
         <Eyebrow>TIẾP TỤC TỪ ĐÂY</Eyebrow>
         <RibbonBookmark className="h-9 w-5 shrink-0 text-[var(--royal)]" />
@@ -395,7 +399,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
             <button
               type="button"
               className="link-chip focus-ink"
-              onClick={() => navigate("work")}
+              onClick={() => navigate(`work/${task.id}`)}
               title="Mở trang Công việc để nộp pull request"
             >
               <VTerminal size={12} aria-hidden="true" /> PR-{task.code}
@@ -410,7 +414,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
               <div className="flex gap-1.5">
                 <button
                   type="button"
-                  onClick={() => bump(-25)}
+                  disabled={action.busy || task.status !== "doing" || pct <= 0} onClick={() => bump(-25)}
                   className="focus-ink tabular rounded-[7px_9px_7px_9px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 py-0.5 text-[0.72rem] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--blue-mist)]"
                   aria-label="Giảm tiến độ 25 phần trăm"
                 >
@@ -418,7 +422,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => bump(25)}
+                  disabled={action.busy || task.status !== "doing" || pct >= 100} onClick={() => bump(25)}
                   className="focus-ink tabular rounded-[7px_9px_7px_9px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 py-0.5 text-[0.72rem] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--blue-mist)]"
                   aria-label="Tăng tiến độ 25 phần trăm"
                 >

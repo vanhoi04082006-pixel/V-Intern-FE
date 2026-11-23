@@ -84,6 +84,7 @@ export function principalToSessionUser(p: Principal): SessionUser {
     title: ROLE_TITLE[role],
     initials: initialsOf(p.displayName),
     mustChangePassword: p.mustChangePassword,
+    permissions: p.permissions,
   };
 }
 

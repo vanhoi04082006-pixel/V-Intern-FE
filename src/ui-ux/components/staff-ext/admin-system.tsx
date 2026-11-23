@@ -179,8 +179,8 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminSystem() {
-  const [sysTab, setSysTab] = useState<"status" | "infra" | "config" | "mail">("status");
+export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" } = {}) {
+  const [sysTab, setSysTab] = useState(initialTab);
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
 

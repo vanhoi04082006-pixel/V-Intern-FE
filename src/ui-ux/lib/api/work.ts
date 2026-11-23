@@ -83,8 +83,9 @@ function parsePreviewTask(value: unknown): Task {
 
 /* ----------------------------- /tasks ----------------------------- */
 
-export async function listMyTasks(): Promise<Task[]> {
-  const body = await request("/tasks?mine=true&page=1&pageSize=50", (value) =>
+export async function listMyTasks(sprintId?: string): Promise<Task[]> {
+  const params = new URLSearchParams({ mine: "true", page: "1", pageSize: "50", ...(sprintId && { sprintId }) });
+  const body = await request(`/tasks?${params}`, (value) =>
     parsePage(value, parsePreviewTask),
   );
   return body.items;
@@ -231,11 +232,11 @@ async function getWorkspace(): Promise<WorkspaceView | null> {
 
 /** Compose InternOverview từ các endpoint contract — như màn /intern của FE thật. */
 export async function getInternOverview(userName: string): Promise<InternOverview> {
-  const [workspace, placement, tasks] = await Promise.all([
+  const [workspace, tasks] = await Promise.all([
     getWorkspace(),
-    getPlacement(),
-    listMyTasks().catch(() => [] as Task[]),
+    listMyTasks(),
   ]);
+  const placement = workspace?.hasAssignment ? await getPlacement() : null;
 
   /* Trạng thái intern: có assignment → active; hết mà từng có → finished;
    * còn lại (đang tuyển dụng/in_progress…) → waiting. */

@@ -19,7 +19,11 @@ import {
   VTrend,
   VUsers,
 } from "@/ui-ux/components/icons/v-icons";
-import { FadeIn } from "@/ui-ux/components/notebook/reveal";
+import { FadeIn, InkButton } from "@/ui-ux/components/notebook/reveal";
+import { createReport, reportLabels, type ReportKind } from "@/lib/api/reports";
+import { listProjects } from "@/ui-ux/lib/api/projects";
+import { SketchInput, SectionError } from "@/ui-ux/components/staff/staff-kit";
+import { ActionError, selectStyle, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import {
   ErrorState,
   MetricTile,
@@ -52,12 +56,58 @@ function formatDate(iso: string): string {
     : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+function CreateReportDialog({ requestId, onClose, onCreated }: { requestId: string; onClose: () => void; onCreated: (id: string) => void }) {
+  const [page, setPage] = useState(1);
+  const [project, setProject] = useState("");
+  const projects = useApi(() => listProjects({ page, pageSize: 15 }), [page]);
+  const action = useLiveAction();
+  return <Dialog open onOpenChange={open => !open && !action.busy && onClose()}>
+    <DialogContent className="max-h-[85vh] overflow-auto">
+      <DialogHeader>
+        <DialogTitle>Tạo báo cáo</DialogTitle>
+        <DialogDescription>Lưu ảnh chụp dữ liệu thực tập của một dự án để xem và xuất tệp.</DialogDescription>
+      </DialogHeader>
+      <form className="grid gap-3" onSubmit={event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const from = String(form.get("from"));
+        const to = String(form.get("to"));
+        void action.run(async () => {
+          const result = await createReport({
+            title: String(form.get("title")).trim(), projectId: project, kind: form.get("kind") as ReportKind, requestId,
+            ...(from && { from }), ...(to && { to }),
+          });
+          onCreated(result.id);
+        }, "Đã tạo báo cáo.");
+      }}>
+        <label className="grid gap-1">Tên báo cáo<SketchInput name="title" required maxLength={200} /></label>
+        <label className="grid gap-1">Loại báo cáo<select name="kind" className={selectStyle}>{Object.entries(reportLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
+        <label className="grid gap-1">Dự án<select required className={selectStyle} value={project} onChange={event => setProject(event.target.value)}>
+          <option value="">Chọn dự án</option>{projects.data?.items.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
+        </select></label>
+        {projects.error && <SectionError message={projects.error} onRetry={projects.reload} />}
+        {(projects.data?.totalPages ?? 0) > 1 && <div className="flex items-center gap-2">
+          <InkButton type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => { setPage(page - 1); setProject(""); }}>Trước</InkButton><span>Trang {page}</span>
+          <InkButton type="button" variant="outline" size="sm" disabled={page >= (projects.data?.totalPages ?? 1)} onClick={() => { setPage(page + 1); setProject(""); }}>Sau</InkButton>
+        </div>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1">Từ ngày<SketchInput name="from" type="date" /></label>
+          <label className="grid gap-1">Đến ngày (không gồm)<SketchInput name="to" type="date" /></label>
+        </div>
+        <ActionError message={action.error} />
+        <InkButton type="submit" variant="royal" className="w-fit" disabled={action.busy || !project}>Tạo báo cáo</InkButton>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
 export default function InstructorReports() {
   const { data, loading, error, reload } = useApi<ReportRow[]>(listReports);
   const reduced = useReducedMotion();
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [createId, setCreateId] = useState("");
 
   const detail = useApi<ReportDetail | null>(
     () => (detailId ? getReport(detailId) : Promise.resolve(null)),
@@ -127,6 +177,12 @@ export default function InstructorReports() {
         title="Báo cáo"
         sub="Báo cáo tiến độ từ hệ thống — xem chi tiết và tải PDF/Excel."
       />
+      <InkButton variant="royal" onClick={() => setCreateId(crypto.randomUUID())}>Tạo báo cáo</InkButton>
+      {createId && <CreateReportDialog requestId={createId} onClose={() => setCreateId("")} onCreated={id => {
+        setCreateId("");
+        setDetailId(id);
+        reload();
+      }} />}
 
       {loading && !data ? (
         <SkeletonBlock className="h-64" />

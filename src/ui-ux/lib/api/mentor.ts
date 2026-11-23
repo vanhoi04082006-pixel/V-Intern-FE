@@ -30,7 +30,7 @@ function parseConversationDto(value: unknown): ConversationDto {
   const v = record(value);
   return {
     id: string(v.id),
-    title: string(v.title),
+    title: nullable(v.title, string) ?? "Hội thoại chưa có tiêu đề",
     status: nullable(v.status, string) ?? "active",
     createdAt: nullable(v.createdAt, string) ?? "",
     updatedAt: nullable(v.updatedAt, string) ?? "",

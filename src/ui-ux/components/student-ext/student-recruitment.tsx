@@ -200,16 +200,17 @@ function StatusHero({
   onRoleChange: (code: string) => void;
   roleBusy: boolean;
 }) {
-  const meta = recruitStatusMeta(me.status);
+  const passed = me.status === "passed" || me.status === "recruited";
+  const meta = recruitStatusMeta(passed ? "recruited" : me.status);
   const wait = countdownVN(me.nextEligibleAt);
   return (
     <SketchCard as="section" className="relative p-5 pt-8">
       <StampMoc
-        tone={me.status === "recruited" ? "blue" : "red"}
+        tone={passed ? "blue" : "red"}
         rotate={-8}
         className="!text-[0.7rem] absolute right-5 top-5 hidden sm:block"
       >
-        {me.status === "recruited" ? "TRÚNG TUYỂN" : meta.label.toUpperCase()}
+        {passed ? "TRÚNG TUYỂN" : meta.label.toUpperCase()}
       </StampMoc>
       <div className="flex flex-wrap items-start gap-4">
         <span
@@ -263,14 +264,14 @@ function StatusHero({
             {wait ? (
               <span className="text-[var(--warning)]">{wait}</span>
             ) : (
-              <span className="text-[var(--success)]">có thể thi ngay</span>
+              <span>{passed ? "Đã hoàn tất" : "Xem trạng thái lịch"}</span>
             )}
           </dd>
         </div>
       </dl>
 
       {/* Đổi vai trò ứng tuyển */}
-      {me.status !== "recruited" && (
+      {!passed && roles.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)] bg-[var(--paper-raised)] p-3">
           <div className="min-w-0 flex-1">
             <p className="text-[0.8rem] font-bold">Đổi vai trò ứng tuyển</p>
@@ -1024,11 +1025,17 @@ export default function StudentRecruitment() {
   }
 
   /* ------------------------------ Màn hub ------------------------------ */
-  const canStart =
-    me == null ||
-    (me.status !== "recruited" &&
-      (me.attemptsRemaining == null || me.attemptsRemaining > 0) &&
-      !me.nextEligibleAt);
+  const schedule = me?.interviewSchedule;
+  const managed = schedule?.managed === true;
+  const phase = typeof schedule?.phase === "string" ? schedule.phase : null;
+  const begins = typeof schedule?.startsAt === "string" ? schedule.startsAt : null;
+  const deadline = typeof schedule?.deadlineAt === "string" ? schedule.deadlineAt : null;
+  const scheduleLabels: Record<string, string> = { waiting: "Chờ đến giờ", ready: "Có thể vào phỏng vấn", started: "Đã bắt đầu", cancelled: "Lịch đã hủy", no_show: "Đã quá giờ vào phòng" };
+  const passed = me?.status === "recruited" || me?.status === "passed";
+  const retryWait = me?.nextEligibleAt && countdownVN(me.nextEligibleAt);
+  const canStart = Boolean(me && !passed &&
+    (me.attemptsRemaining == null || me.attemptsRemaining > 0) &&
+    !retryWait && (managed ? phase === "ready" : me.selectedRole));
 
   return (
     <div className="space-y-5">
@@ -1039,10 +1046,19 @@ export default function StudentRecruitment() {
         margin="trả lời tự nhiên như đang trò chuyện — AI chấm cả cách diễn đạt"
       />
 
+      {managed && <SketchCard hover={false} className="space-y-2 p-5">
+        <h2 className="text-lg font-bold">Lịch phỏng vấn</h2>
+        {phase && <InkBadge tone={phase === "ready" ? "green" : "blue"}>{scheduleLabels[phase] ?? phase}</InkBadge>}
+        {begins && <p>Bắt đầu {formatDateTimeVN(begins)}</p>}
+        {deadline && <p>Hạn vào phòng {formatDateTimeVN(deadline)}</p>}
+        {typeof schedule?.roleName === "string" && <p>Vị trí {schedule.roleName}</p>}
+        <InkButton variant="outline" size="sm" onClick={meQ.reload}>Kiểm tra lại lịch</InkButton>
+      </SketchCard>}
+
       {meQ.loading && <LoadingPanel rows={2} label="Đang mở hồ sơ ứng tuyển..." />}
       {!meQ.loading && meQ.error && <ErrorPanel message={meQ.error} onRetry={meQ.reload} />}
       {!meQ.loading && !meQ.error && me && (
-        <StatusHero me={me} roles={roles} onRoleChange={changeRole} roleBusy={roleBusy} />
+        <StatusHero me={me} roles={managed ? [] : roles} onRoleChange={changeRole} roleBusy={roleBusy} />
       )}
 
       {/* CTA vào phiên đang mở / bắt đầu phiên mới */}
@@ -1069,7 +1085,7 @@ export default function StudentRecruitment() {
               <VHourglass size={13} /> chờ {countdownVN(me.nextEligibleAt)} trước khi thi lại
             </InkBadge>
           )}
-          {me.status === "recruited" && (
+          {passed && (
             <span className="inline-flex rotate-[-4deg]">
               <StampMoc tone="blue" rotate={-4} className="!text-[0.8rem]">
                 <VMedal size={13} className="mr-1 inline" /> TRÚNG TUYỂN

@@ -314,7 +314,7 @@ export default function StudentCertificates() {
                   {preview.verifyCode}
                 </code>
                 <p className="mt-4 text-[0.62rem] text-[#9c9ca6]">
-                  Bản demo — mọi con dấu đều đóng bằng cả trái tim ✎
+                  V-Intern · Xác minh chứng nhận trực tuyến
                 </p>
               </div>
             </div>
@@ -325,7 +325,7 @@ export default function StudentCertificates() {
                 <VX size={14} /> Đóng
               </InkButton>
               <InkButton variant="outline" size="sm" onClick={() => download(preview)}>
-                <VDownload size={15} /> Tải PDF (demo)
+                <VDownload size={15} /> Tải PDF
               </InkButton>
               <InkButton variant="royal" size="sm" onClick={() => printCert(preview)}>
                 <VExternal size={15} /> In / Lưu PDF

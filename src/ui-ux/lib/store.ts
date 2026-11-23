@@ -19,7 +19,7 @@ import { ApiError } from "@/lib/auth/api-client";
  *    nút Back/Forward của trình duyệt hoạt động, chia sẻ được đường dẫn sâu.
  * ===================================================================== */
 
-export type AppView = "landing" | "auth" | "app" | "apply" | "verify";
+export type AppView = "landing" | "auth" | "app" | "apply" | "verify" | "forgot" | "change" | "invitation";
 
 export const NAV_CONFIG: Record<
   Role,
@@ -33,6 +33,8 @@ export const NAV_CONFIG: Record<
           { key: "overview", label: "Tổng quan" },
           { key: "work", label: "Công việc của tôi" },
           { key: "sprint", label: "Sprint Board" },
+          { key: "project", label: "Dự án thực tập" },
+          { key: "participation", label: "Thời hạn & kỷ luật" },
           { key: "mentor", label: "AI Mentor" },
           { key: "github", label: "GitHub" },
         ],
@@ -67,6 +69,7 @@ export const NAV_CONFIG: Record<
           { key: "overview", label: "Tổng quan" },
           { key: "sessions", label: "Phiên thực tập" },
           { key: "operations", label: "Điều phối phiên" },
+          { key: "recruitment", label: "Hồ sơ CV & lịch tuyển" },
           { key: "sprints", label: "Sprint & Task" },
           { key: "projects", label: "Dự án & Mẫu" },
         ],
@@ -112,6 +115,11 @@ export const NAV_CONFIG: Record<
           { key: "questions", label: "Ngân hàng câu hỏi" },
           { key: "templates", label: "Mẫu dự án" },
           { key: "projects", label: "Dự án đang chạy" },
+          { key: "operations", label: "Phiên thực tập" },
+          { key: "sprints", label: "Sprint" },
+          { key: "grading", label: "Nhiệm vụ & bài nộp" },
+          { key: "performance", label: "Hiệu suất" },
+          { key: "reports", label: "Báo cáo" },
           { key: "cycles", label: "Chu kỳ đánh giá" },
           { key: "kpi", label: "KPI & Lương ảo" },
           { key: "knowledge", label: "Thư viện kiến thức" },
@@ -135,8 +143,10 @@ export const NAV_CONFIG: Record<
 };
 
 export function routeLabel(role: Role, key: string): string {
+  const section = key.split("/")[0];
+  if (section === "setup") return "Thiết lập đội hình & kế hoạch";
   for (const group of NAV_CONFIG[role].groups) {
-    const item = group.items.find((i) => i.key === key);
+    const item = group.items.find((i) => i.key === section);
     if (item) return item.label;
   }
   return key;
@@ -149,7 +159,12 @@ export function routesOf(role: Role): string[] {
 
 /** Chuyển tab trái/phải nhanh (giữ trong group hiện tại). */
 export function canNavigate(role: Role, key: string) {
-  return NAV_CONFIG[role].groups.some((g) => g.items.some((i) => i.key === key));
+  const section = key.split("/")[0];
+  if (role !== "intern" && section === "manage-session") return true;
+  if (role === "instructor" && ["setup", "participation"].includes(section)) return true;
+  if (role === "admin" && ["activity", "ai-config", "career-roles", "communications", "salary"].includes(section)) return true;
+  if (role === "intern" && section === "salary") return true;
+  return NAV_CONFIG[role].groups.some((g) => g.items.some((i) => i.key === section));
 }
 
 /* ----------------------------- hash helpers ----------------------------- */
@@ -168,17 +183,20 @@ function parseLocation(): { view: AppView; route: string; role?: Role } | null {
   // #/{role}/{route} — user được lấy từ localStorage ở caller
   const role = roleFromHash(raw);
   if (role) {
-    const route = raw.split("/")[1] || "overview";
+    const route = raw.split("/").slice(1).join("/") || "overview";
     return { view: "app", route, role };
   }
   const path = window.location.pathname.replace(/\/$/, "");
   if (path === "/apply") return { view: "apply", route: "overview" };
   if (path === "/verify") return { view: "verify", route: "overview" };
+  if (path === "/forgot-password") return { view: "forgot", route: "overview" };
+  if (path === "/change-password") return { view: "change", route: "overview" };
+  if (path === "/github/invitation") return { view: "invitation", route: "overview" };
   if (path === "/login" || path === "/register") return { view: "auth", route: "overview" };
   const requestedRole = path.slice(1).split("/")[0];
   const section = workspaceEntryRoute(path);
-  if (section && (requestedRole === "admin" || requestedRole === "instructor" || requestedRole === "intern")) {
-    return { view: "app", route: section, role: requestedRole };
+  if (requestedRole === "admin" || requestedRole === "instructor" || requestedRole === "intern") {
+    return { view: "app", route: section ?? "not-found", role: requestedRole };
   }
   return null;
 }
@@ -284,7 +302,7 @@ export const useApp = create<AppState>((set, get) => ({
     const ghCallback = parseGithubCallback();
     let principal;
     try {
-      principal = location?.view === "app" || ghCallback ? await fetchMe() : null;
+      principal = location?.view === "app" || location?.view === "change" || location?.view === "invitation" || ghCallback ? await fetchMe() : null;
     } catch (error) {
       set({
         ready: true,
@@ -294,7 +312,7 @@ export const useApp = create<AppState>((set, get) => ({
       });
       return;
     }
-    if (principal?.mustChangePassword && location?.view !== "apply" && location?.view !== "verify") {
+    if ((principal?.mustChangePassword || getSessionUser()?.mustChangePassword) && location?.view !== "change" && location?.view !== "apply" && location?.view !== "verify") {
       window.location.replace("/change-password");
       return;
     }
@@ -309,7 +327,9 @@ export const useApp = create<AppState>((set, get) => ({
     }
     const hash = location;
     suppressHash = true;
-    if (ghCallback && user) {
+    if (hash?.view === "forgot" || hash?.view === "change" || hash?.view === "invitation") {
+      set({ view: hash.view, user: principal ? principalToSessionUser(principal) : null });
+    } else if (ghCallback && user) {
       set({
         view: "app",
         user,
@@ -322,7 +342,7 @@ export const useApp = create<AppState>((set, get) => ({
       set({ view: "auth", user: null, route: "overview", githubCallback: ghCallback });
     } else if (user) {
       const h = hash?.view === "app" ? hash : null;
-      const route = h?.role === user.role && canNavigate(user.role, h.route) ? h.route : "overview";
+      const route = h ? h.role === user.role ? h.route : "forbidden" : "overview";
       if (hash?.view === "apply" || hash?.view === "verify") {
         set({ view: hash.view, user, route: "overview" });
       } else {
@@ -355,7 +375,7 @@ export const useApp = create<AppState>((set, get) => ({
       } else {
         set({
           view: "app",
-          route: p.role === state.user.role && canNavigate(state.user.role, p.route) ? p.route : "overview",
+          route: p.role === state.user.role ? p.route : "forbidden",
           sidebarOpen: false,
         });
       }
@@ -376,7 +396,9 @@ export const useApp = create<AppState>((set, get) => ({
   goVerify: () => set({ view: "verify", route: "overview", sidebarOpen: false }),
 
   login: (user) => {
-    set({ view: "app", user, route: "overview", sidebarOpen: false });
+    const target = parseLocation();
+    const route = target?.role ? target.role === user.role ? target.route : "forbidden" : "overview";
+    set({ view: target?.view === "invitation" ? "invitation" : "app", user, route, sidebarOpen: false });
   },
 
   logout: () => {
@@ -400,7 +422,8 @@ if (typeof window !== "undefined") {
       state.user?.id === prev.user?.id
     )
       return;
-    if (!hydrated || suppressHash) return;
+    if (!hydrated || suppressHash || state.view === "forgot" || state.view === "change" || state.view === "invitation") return;
+    if (state.view === "auth" && prev.view === "invitation") return;
     const next = buildHash(state.view, state.user, state.route);
     if (window.location.hash !== next || window.location.pathname !== "/") {
       window.history.pushState({}, "", `/${next}`);

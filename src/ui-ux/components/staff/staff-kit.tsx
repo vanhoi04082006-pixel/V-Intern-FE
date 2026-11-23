@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
-import { VAlert, VRefresh, type VIconComponent } from "@/ui-ux/components/icons/v-icons";
+import { VAlert, VInbox, VRefresh, type VIconComponent } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { Eyebrow, MarginNote, SketchCard, formatDateTimeVN } from "@/ui-ux/components/notebook/ui";
 import type { Role } from "@/ui-ux/lib/types";
@@ -204,11 +204,11 @@ export function PencilLines({ rows = 4, className }: { rows?: number; className?
 
 /** Trạng thái rỗng dùng chung. */
 export function EmptyState({
-  icon: Icon,
+  icon: Icon = VInbox,
   title,
   note,
 }: {
-  icon: VIconComponent;
+  icon?: VIconComponent;
   title: string;
   note?: string;
 }) {

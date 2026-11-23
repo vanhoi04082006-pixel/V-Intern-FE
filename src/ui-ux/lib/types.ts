@@ -24,6 +24,7 @@ export interface SessionUser {
   initials: string;
   internState?: InternState;
   mustChangePassword?: boolean;
+  permissions?: string[];
 }
 
 /* ------------------------------ INTERN ------------------------------ */

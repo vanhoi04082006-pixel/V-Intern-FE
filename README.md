@@ -29,7 +29,7 @@ V-Intern mô phỏng một kỳ thực tập phần mềm có đầy đủ vòng
 
 Thiết kế hiện tại là **Journey Notebook**: nền giấy kem, nét mực, băng dính washi, con dấu mộc và typography viết tay có kiểm soát. Chi tiết token và quy tắc sử dụng nằm trong [UI System](docs/UI-SYSTEM.md).
 
-Frontend chính sử dụng giao diện từ [UI-UX](https://github.com/vanhoi04082006-pixel/UI-UX-/tree/d143e0931d48b8d7501bd07ed62e04673ec5d338). Các màn hình chi tiết như nộp bài, chấm bài, lịch phỏng vấn và hồ sơ mở từ workspace mới qua đường dẫn V-INTERN hiện có. Xem cấu hình, phạm vi và cách chạy bộ kiểm tra tại [hướng dẫn chuyển đổi](docs/testing/ui-ux-primary.md).
+Frontend chính sử dụng giao diện từ UI-UX. Các trang và liên kết sâu của ba vai trò mở trong cùng giao diện, với dữ liệu và thao tác qua API NestJS. Xem [repo UI-UX](https://github.com/vanhoi04082006-pixel/UI-UX-/tree/d143e0931d48b8d7501bd07ed62e04673ec5d338) và [hướng dẫn chuyển đổi](docs/testing/ui-ux-primary.md).
 
 ## Kiến trúc trong 30 giây
 

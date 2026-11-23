@@ -118,18 +118,18 @@ describe("ToastProvider + useToast", () => {
   });
 
   it("progress → done: spinner chuyển thành success", async () => {
-    const user = userEvent.setup();
+    vi.useFakeTimers();
     render(
       <ToastProvider>
         <ToastProbe />
       </ToastProvider>,
     );
-    await user.click(screen.getByRole("button", { name: "progress-done" }));
+    fireEvent.click(screen.getByRole("button", { name: "progress-done" }));
     expect(screen.getByRole("status")).toHaveTextContent("Đang sinh lương kỳ 10/2026...");
-    await waitFor(
-      () => expect(screen.getByRole("status")).toHaveTextContent("Đã sinh lương kỳ 10/2026"),
-      { timeout: 5000 },
-    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Đã sinh lương kỳ 10/2026");
   });
 
   it("progress → fail: chuyển thành error giữ đúng thông tin thất bại", async () => {

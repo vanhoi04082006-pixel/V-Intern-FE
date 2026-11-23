@@ -86,12 +86,12 @@ import {
   listTemplates,
   proposeProjectChange,
   setProjectSlots,
-  startTemplate,
   updateProject,
   type CreateProjectInput,
   type Project,
   type SlotInput,
 } from "@/ui-ux/lib/api/projects";
+import { startTemplateSession } from "@/lib/api/templates";
 import { cn } from "@/ui-ux/lib/utils";
 
 /* ------------------------------ hiển thị ------------------------------- */
@@ -156,7 +156,7 @@ function toIso(date: string): string | undefined {
  * MÀN CHÍNH
  * ===================================================================== */
 
-export default function ProjectsLibrary() {
+export default function ProjectsLibrary({ initialProjectId }: { initialProjectId?: string } = {}) {
   const user = useApp((s) => s.user);
   const eyebrow = user?.role === "admin" ? "Sổ tay hành trình · Quản trị" : "Sổ tay hành trình · Giảng viên";
   const [tab, setTab] = useState<"projects" | "templates">("projects");
@@ -179,7 +179,7 @@ export default function ProjectsLibrary() {
           { value: "templates", label: "Mẫu dự án" },
         ]}
       />
-      {tab === "projects" ? <ProjectsTab /> : <TemplatesTab />}
+      {tab === "projects" ? <ProjectsTab initialProjectId={initialProjectId} /> : <TemplatesTab />}
     </main>
   );
 }
@@ -191,7 +191,7 @@ export default function ProjectsLibrary() {
 type StatusFilter = "all" | "draft" | "active" | "completed" | "archived";
 type DifficultyFilter = "all" | "beginner" | "intermediate" | "advanced";
 
-function ProjectsTab() {
+function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [difficulty, setDifficulty] = useState<DifficultyFilter>("all");
@@ -216,7 +216,7 @@ function ProjectsTab() {
   const options = useApi(getProjectFilterOptions, []);
 
   const [creating, setCreating] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(initialProjectId ?? null);
 
   const totalPages = data?.totalPages ?? 1;
 
@@ -1286,20 +1286,26 @@ function TemplatesTab() {
 /* ------------------------ chi tiết mẫu dự án ---------------------------- */
 
 function TemplateDetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const user = useApp(state => state.user);
   const { data: template, loading, error, reload } = useApi(() => getTemplate(id), [id]);
   const assessment = useApi(() => getTemplateAssessment(id), [id]);
   const revisions = useApi(() => listTemplateRevisions(id, 1, 20), [id]);
   const [revisionVersion, setRevisionVersion] = useState<number | null>(null);
   const [confirmStart, setConfirmStart] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  const canStart = ["projects.manage", "sessions.manage", "tasks.manage"].every(permission => user?.permissions?.includes(permission));
 
-  async function runStart() {
+  async function runStart(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setBusy(true);
     try {
-      await startTemplate(id);
-      toast.success("Đã khởi tạo dự án mới từ mẫu — xem ở tab Dự án đang chạy.");
-      setConfirmStart(false);
-      reload();
+      const created = await startTemplateSession(id, {
+        name: String(form.get("name")).trim(), startDate: String(form.get("start")), endDate: String(form.get("end")), requestId,
+      });
+      toast.success("Đã mở phiên thực tập từ mẫu.");
+      window.location.href = user?.role === "admin" ? `/admin/sessions/${created.sessionId}` : `/instructor/sessions/${created.sessionId}/setup`;
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -1337,11 +1343,11 @@ function TemplateDetailDialog({ id, onClose }: { id: string; onClose: () => void
 
             <div className="flex flex-wrap items-center gap-2">
               <TechChips items={template.techStack} max={10} />
-              <span className="ml-auto">
-                <InkButton variant="royal" size="sm" disabled={busy} onClick={() => setConfirmStart(true)}>
-                  <VRocket size={14} /> {busy ? "Đang khởi tạo…" : "Khởi tạo dự án từ mẫu"}
+              {canStart && template.status === "active" && <span className="ml-auto">
+                <InkButton variant="royal" size="sm" disabled={busy} onClick={() => { setRequestId(crypto.randomUUID()); setConfirmStart(true); }}>
+                  <VRocket size={14} /> Mở phiên từ mẫu
                 </InkButton>
-              </span>
+              </span>}
             </div>
 
             {template.definition && (
@@ -1459,17 +1465,20 @@ function TemplateDetailDialog({ id, onClose }: { id: string; onClose: () => void
         <Dialog open={confirmStart} onOpenChange={setConfirmStart}>
           <DialogContent className="sm:max-w-sm">
             <DialogHeader>
-              <DialogTitle>Khởi tạo dự án từ mẫu này?</DialogTitle>
+              <DialogTitle>Mở phiên từ mẫu dự án</DialogTitle>
               <DialogDescription>
-                Hệ thống sẽ tạo một dự án mới với nội dung của mẫu. Bạn có thể nhận làm mentor và mở phiên sau đó.
+                Hệ thống sẽ tạo dự án và phiên để bạn thiết lập đội hình và Sprint.
               </DialogDescription>
             </DialogHeader>
-            <div className="flex justify-end gap-2">
-              <InkButton variant="ghost" size="sm" onClick={() => setConfirmStart(false)}>Hủy</InkButton>
-              <InkButton variant="royal" size="sm" disabled={busy} onClick={runStart}>
-                <VCheck size={14} /> Khởi tạo
-              </InkButton>
-            </div>
+            <form className="grid gap-3" onSubmit={runStart}>
+              <label className="grid gap-1">Tên phiên<SketchInput name="name" defaultValue={template?.name} maxLength={200} required /></label>
+              <label className="grid gap-1">Ngày bắt đầu<SketchInput name="start" type="date" required /></label>
+              <label className="grid gap-1">Ngày kết thúc<SketchInput name="end" type="date" required /></label>
+              <div className="flex justify-end gap-2">
+                <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStart(false)}>Hủy</InkButton>
+                <InkButton type="submit" variant="royal" size="sm" disabled={busy}><VCheck size={14} /> {busy ? "Đang mở…" : "Mở phiên"}</InkButton>
+              </div>
+            </form>
           </DialogContent>
         </Dialog>
       </DialogContent>

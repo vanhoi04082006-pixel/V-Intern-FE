@@ -1,5 +1,8 @@
 "use client";
 
+import { InkLink } from "@/ui-ux/components/workspace/live-actions";
+import { useApp } from "@/ui-ux/lib/store";
+
 import { useMemo, useState, type ButtonHTMLAttributes } from "react";
 import { useReducedMotion } from "framer-motion";
 import {
@@ -184,6 +187,7 @@ function TaskStatusIcon({ status }: { status: SprintBoardTask["status"] }) {
 }
 
 export default function InstructorSprints() {
+  const role = useApp(state => state.user?.role === "admin" ? "admin" : "instructor");
   const { data: board, loading, error, reload: reloadBoard } = useApi<SprintBoard | null>(fetchPreviewBoard);
   const {
     data: sprintList,
@@ -624,6 +628,7 @@ export default function InstructorSprints() {
                             </div>
                           </div>
 
+                          <InkLink href={`/${role}/sprints/${sp.id}`} className="mt-2">Chi tiết sprint</InkLink>
                           {editable ? (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-2.5">
                               {allowed.includes("active") && (

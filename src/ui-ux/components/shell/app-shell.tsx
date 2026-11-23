@@ -59,7 +59,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui-ux/components/ui/dialog";
-import { NAV_CONFIG, routeLabel, useApp } from "@/ui-ux/lib/store";
+import { NAV_CONFIG, canNavigate, routeLabel, useApp } from "@/ui-ux/lib/store";
 import type { InternState, Role, SessionUser } from "@/ui-ux/lib/types";
 import type { VIconComponent } from "@/ui-ux/components/icons/v-icons";
 
@@ -96,6 +96,14 @@ import AdminCertificates from "@/ui-ux/components/staff-ext/admin-certificates";
 import AdminSystem from "@/ui-ux/components/staff-ext/admin-system";
 import AdminAudit from "@/ui-ux/components/staff-ext/admin-audit";
 import StaffNotifications from "@/ui-ux/components/staff/staff-notifications";
+import { EmptyState } from "@/ui-ux/components/staff/staff-kit";
+import StudentRecruitment from "@/ui-ux/components/student-ext/student-recruitment";
+import { AccountProfile } from "@/ui-ux/components/workspace/account";
+import { SessionSetup } from "@/ui-ux/components/workspace/session-setup";
+import { SprintDetail } from "@/ui-ux/components/workspace/sprint-detail";
+import { StudentCertificateDetail, StudentEvaluationDetail, StudentKpiDetail, StudentParticipation, StudentProject } from "@/ui-ux/components/workspace/student-records";
+import { TaskDetail } from "@/ui-ux/components/workspace/task-detail";
+import { TaskList } from "@/ui-ux/components/workspace/task-list";
 
 /* Icon theo route key — dùng bộ V-Icons riêng của hệ thống. */
 const ROUTE_ICONS: Record<string, VIconComponent> = {
@@ -206,7 +214,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = ROUTE_ICONS[item.key] ?? VListTodo;
-                  const active = route === item.key;
+                  const active = route.split("/")[0] === item.key;
                   const available = isRouteAvailable(user, item.key);
                   return (
                     <li key={item.key}>
@@ -321,16 +329,6 @@ function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <li className="truncate font-bold text-[var(--ink)]">{routeLabel(user.role, route)}</li>
         </ol>
       </nav>
-
-      {/* Trạng thái hệ thống (desktop) */}
-      <span
-        title="Uptime 99.7%"
-        aria-label="Hệ thống hoạt động — uptime 99,7%"
-        className="hidden shrink-0 items-center gap-2 rounded-full border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_35%,transparent)] px-3 py-1.5 text-[0.72rem] font-semibold text-[var(--ink-soft)] lg:inline-flex"
-      >
-        <span className="ws-dot-live" aria-hidden="true" />
-        Hệ thống hoạt động
-      </span>
 
       <div className="flex shrink-0 items-center gap-2">
         {/* Bảng lệnh ⌘K */}
@@ -542,66 +540,73 @@ function CommandPalette({
   );
 }
 
-function OpenWorkflow({ href, label }: { href: string; label: string }) {
-  return <section className="rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-5 shadow-ink-3">
-    <h1 className="text-xl font-bold">{label}</h1>
-    <a href={href} className="focus-ink mt-4 inline-flex min-h-11 items-center rounded-full border-2 border-[var(--ink)] px-4 font-semibold">
-      Mở {label.toLowerCase()}
-    </a>
-  </section>;
-}
 
-function PageFor(role: Role, route: string) {
+function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
+  const { role, permissions = [] } = user;
+  const [section, id, ...rest] = route.split("/");
+  const denied = <EmptyState title="Bạn chưa có quyền mở trang này" note="Kiểm tra vai trò đang đăng nhập hoặc liên hệ quản trị viên." />;
+  const missing = <EmptyState title="Không tìm thấy trang" note="Hãy mở mục tương ứng từ menu." />;
+  if (section === "forbidden") return denied;
+  if (rest.length || !canNavigate(role, route)) return missing;
+  if (!isRouteAvailable(user, section)) return denied;
+  if (section === "profile" && !id) return <AccountProfile user={user} />;
   if (role === "intern") {
-    switch (route) {
-      case "work": return <OpenWorkflow href="/intern/work" label="Công việc và bài nộp" />;
-      case "sprint": return <StudentSprint />;
-      case "mentor": return <StudentMentor />;
-      case "github": return <StudentGithub />;
-      case "recruitment": return <OpenWorkflow href="/intern/onboarding" label="Lịch và phỏng vấn AI" />;
-      case "evaluations": return <StudentEvaluations />;
-      case "kpi": return <StudentKpi />;
-      case "certificates": return <StudentCertificates />;
-      case "performance": return <StudentPerformance />;
-      case "notifications": return <StudentNotifications />;
-      case "profile": return <OpenWorkflow href="/intern/profile" label="Hồ sơ sinh viên" />;
-      default: return <StudentOverview />;
+    switch (section) {
+      case "overview": return !id ? <StudentOverview /> : missing;
+      case "work": return id ? <TaskDetail id={id} role={role} canReview={false} /> : <TaskList role={role} />;
+      case "sprint": return !id ? <StudentSprint /> : missing;
+      case "project": return !id ? <StudentProject /> : missing;
+      case "participation": return !id ? <StudentParticipation /> : missing;
+      case "mentor": return !id ? <StudentMentor /> : missing;
+      case "github": return !id ? <StudentGithub /> : missing;
+      case "recruitment": return !id ? <StudentRecruitment /> : missing;
+      case "evaluations": return id ? <StudentEvaluationDetail id={id} /> : <StudentEvaluations />;
+      case "kpi": return id ? <StudentKpiDetail id={id} /> : <StudentKpi />;
+      case "salary": return !id ? <StudentKpi initialTab="salary" /> : missing;
+      case "certificates": return id ? <StudentCertificateDetail id={id} /> : <StudentCertificates />;
+      case "performance": return !id ? <StudentPerformance /> : missing;
+      case "notifications": return !id ? <StudentNotifications /> : missing;
+      default: return missing;
     }
   }
-  if (role === "instructor") {
-    switch (route) {
-      case "sessions": return <InstructorSessions />;
-      case "operations": return <InstructorOperations />;
-      case "sprints": return <InstructorSprints />;
-      case "projects": return <ProjectsLibrary />;
-      case "grading": return <OpenWorkflow href="/instructor/sprints" label="Sprint và bài chờ duyệt" />;
-      case "evaluations": return <InstructorEvaluation />;
-      case "performance": return <InstructorPerformance />;
-      case "ai-plan": return <InstructorAiPlan />;
-      case "reports": return <InstructorReports />;
-      case "notifications": return <StaffNotifications />;
-      case "github": return <StaffGithub />;
-      case "profile": return <OpenWorkflow href="/instructor/profile" label="Hồ sơ giảng viên" />;
-      default: return <InstructorOverview />;
-    }
+  const canReview = permissions.includes("tasks.manage") && permissions.includes("evaluations.manage");
+  switch (section) {
+    case "setup": return id ? <SessionSetup id={id} role={role} permissions={permissions} /> : missing;
+    case "manage-session": return id ? <InstructorOperations initialId={id} /> : missing;
+    case "sessions": return !id ? <InstructorSessions /> : missing;
+    case "operations": return id ? <SessionSetup id={id} role={role} permissions={permissions} /> : <InstructorOperations />;
+    case "sprints": return id ? <SprintDetail id={id} role={role} permissions={permissions} /> : <InstructorSprints />;
+    case "grading": return id ? <TaskDetail id={id} role={role} canReview={canReview} canManage={permissions.includes("tasks.manage")} /> : <TaskList role={role} grading={role === "instructor"} />;
+    case "projects": return <ProjectsLibrary initialProjectId={id} />;
+    case "knowledge": return <AdminKnowledge initialCode={id} />;
   }
-  switch (route) {
+  if (id) return missing;
+  switch (section) {
+    case "overview": return role === "admin" ? <AdminOverview /> : <InstructorOverview />;
+    case "participation": return <InstructorOperations initialTab="participation" />;
+    case "evaluations": return <InstructorEvaluation />;
+    case "performance": return permissions.includes("performance.view") ? <InstructorPerformance /> : denied;
+    case "ai-plan": return permissions.includes("sprints.manage") ? <InstructorAiPlan /> : denied;
+    case "reports": return permissions.includes("performance.view") ? <InstructorReports /> : denied;
+    case "recruitment": return permissions.includes("applications.manage") ? <AdminRecruitment /> : denied;
+    case "notifications": return <StaffNotifications />;
+    case "github": return <StaffGithub />;
     case "users": return <AdminUsers />;
     case "groups": return <AdminGroups />;
-    case "recruitment": return <AdminRecruitment />;
     case "audit": return <AdminAudit />;
+    case "activity": return <AdminAudit initialTab="activity" />;
     case "questions": return <AdminQuestions />;
     case "templates": return <AdminTemplates />;
-    case "projects": return <ProjectsLibrary />;
     case "cycles": return <AdminEvaluation />;
     case "kpi": return <AdminKpi />;
-    case "knowledge": return <AdminKnowledge />;
+    case "salary": return <AdminKpi initialTab="salary" />;
     case "catalogs": return <AdminCatalogs />;
+    case "career-roles": return <AdminCatalogs initialTab="roles" />;
     case "certificates": return <AdminCertificates />;
     case "system": return <AdminSystem />;
-    case "notifications": return <StaffNotifications />;
-    case "profile": return <OpenWorkflow href="/admin/profile" label="Hồ sơ quản trị viên" />;
-    default: return <AdminOverview />;
+    case "ai-config": return <AdminSystem initialTab="config" />;
+    case "communications": return <AdminSystem initialTab="mail" />;
+    default: return missing;
   }
 }
 
@@ -711,12 +716,12 @@ export default function AppShell() {
               >
                 {/* Lật trang: class re-key theo route, không đụng transform
                     của motion.div cha (chuyển trang vẫn fade mượt). */}
-                <div className="page-curl-enter">{PageFor(user.role, route)}</div>
+                <div className="page-curl-enter">{<WorkspacePage user={user} route={route} />}</div>
               </motion.div>
             </AnimatePresence>
           </main>
           <footer className="no-print mt-auto border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-6 py-3 text-center text-[0.7rem] text-[var(--ink-soft)]">
-            V-Intern · Sổ tay hành trình — bản demo với dữ liệu mẫu · <span className="font-hand">mọi con dấu đều đóng bằng cả trái tim ✎</span>
+            V-Intern · Sổ tay hành trình
           </footer>
         </div>
 

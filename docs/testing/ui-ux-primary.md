@@ -4,7 +4,9 @@ V-INTERN lấy giao diện từ commit `d143e0931d48b8d7501bd07ed62e04673ec5d338
 
 Các địa chỉ phục vụ email, bookmark và callback GitHub tiếp tục dùng địa chỉ V-INTERN. Khi mở email dạng `/apply#verify=…`, cổng ứng tuyển dùng token xác minh và dọn fragment trước khi tải hồ sơ. Quản lý access token trong bộ nhớ, đồng bộ giữa tab, refresh cookie, đăng xuất và bắt buộc đổi mật khẩu dùng cơ chế phiên của V-INTERN.
 
-Các màn hình chi tiết còn dùng layout tương thích tại `src/app/(classic)`. Workspace chính có lối vào lập đội và phiên theo mẫu, lịch phỏng vấn, công việc và bài nộp, chấm bài và hồ sơ. Các liên kết sâu vào chứng nhận, phiên, Sprint, task và phỏng vấn giữ địa chỉ hiện có. Tải PDF chứng nhận từ giao diện mới dùng tệp backend phát hành.
+Trong bản mặc định, các đường dẫn workspace `/admin`, `/instructor` và `/intern` cùng các đường dẫn con đều vào giao diện UI-UX. Bản đồ tại `src/ui-ux/lib/entry-routes.ts` giữ liên kết từ email, thông báo và bookmark. Các màn thiếu được thiết kế theo bộ thẻ, nút, màu và kiểu chữ của UI-UX. Chúng dùng API hiện có để mở phiên từ mẫu, phân công, điều phối Sprint, xử lý nhiệm vụ và bài nộp, mở phòng phỏng vấn, tra cứu kết quả và tải tệp. Trạng thái hoàn tất hiển thị sau khi backend xác nhận.
+
+Trang quên mật khẩu hướng dẫn liên hệ người phụ trách tuyển dụng hoặc quản trị viên. Backend hiện hỗ trợ đổi mật khẩu khi đã đăng nhập và cấp lại chứng danh phỏng vấn từ màn quản lý hồ sơ.
 
 ## Chạy local
 

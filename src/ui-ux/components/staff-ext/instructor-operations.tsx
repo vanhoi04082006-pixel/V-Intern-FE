@@ -94,6 +94,8 @@ import {
   type SessionListItem,
 } from "@/ui-ux/lib/api/operations";
 import { cn } from "@/ui-ux/lib/utils";
+import { InkLink } from "@/ui-ux/components/workspace/live-actions";
+import { useApp } from "@/ui-ux/lib/store";
 
 /* ------------------------------ hiển thị ------------------------------- */
 
@@ -126,22 +128,26 @@ function rawText(raw: Record<string, unknown>, keys: string[], fallback = "—")
 
 type TabKey = "overview" | "members" | "milestones" | "participation" | "github" | "repo";
 
-export default function InstructorOperations() {
+export default function InstructorOperations({ initialId, initialTab = "overview" }: { initialId?: string; initialTab?: TabKey } = {}) {
   /* ------------------------------ phiên chọn ----------------------------- */
-  const sessions = useApi(listOpSessions, []);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const role = useApp(s => s.user?.role ?? "instructor");
+  const canManage = useApp(s => Boolean(s.user?.permissions?.includes("sessions.manage")));
+  const [page, setPage] = useState(1);
+  const sessions = useApi(() => listOpSessions({ page, pageSize: 15 }), [page]);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  const selectedDetail = useApi(() => selectedId ? getSessionDetail(selectedId) : Promise.resolve(null), [selectedId]);
 
   const items = sessions.data?.items ?? [];
   const selected = useMemo(
-    () => items.find((s) => s.id === selectedId) ?? null,
-    [items, selectedId],
+    () => selectedDetail.data ?? items.find((s) => s.id === selectedId) ?? null,
+    [items, selectedId, selectedDetail.data],
   );
 
   function pickSession(id: string) {
     setSelectedId(id);
-    setTab("overview");
+    setTab(initialTab);
   }
 
   /* ------------------------------ render gốc ----------------------------- */
@@ -155,7 +161,7 @@ export default function InstructorOperations() {
         note="Chọn một phiên ở bảng trên — mọi tab bên dưới thao tác trên phiên đó."
         icon={VTarget}
         actions={
-          <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
+          canManage && <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
             <VPlus size={14} /> Phiên mới
           </InkButton>
         }
@@ -223,10 +229,17 @@ export default function InstructorOperations() {
           </table>
         </SketchCard>
       )}
+      {(sessions.data?.totalPages ?? 0) > 1 && <nav aria-label="Trang phiên" className="flex items-center gap-2">
+        <InkButton variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</InkButton>
+        <span>Trang {page}</span>
+        <InkButton variant="outline" size="sm" disabled={page >= (sessions.data?.totalPages ?? 1)} onClick={() => setPage(page + 1)}>Sau</InkButton>
+      </nav>}
+      {selectedDetail.error && <SectionError message={selectedDetail.error} onRetry={selectedDetail.reload} />}
 
       {/* Nội dung phiên được chọn */}
       {selected ? (
         <div className="space-y-4">
+          <InkLink href={`/${role}/sessions/${selected.id}`}>Thiết lập đội hình & Sprint</InkLink>
           <ChipGroup
             ariaLabel="Chọn khu vực điều phối"
             value={tab}

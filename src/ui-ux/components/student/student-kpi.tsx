@@ -618,8 +618,8 @@ function SalaryTab() {
 
 /* ------------------------------- TRANG ------------------------------- */
 
-export default function StudentKpi() {
-  const [tab, setTab] = useState<TabKey>("kpi");
+export default function StudentKpi({ initialTab = "kpi" }: { initialTab?: TabKey } = {}) {
+  const [tab, setTab] = useState(initialTab);
 
   return (
     <div>

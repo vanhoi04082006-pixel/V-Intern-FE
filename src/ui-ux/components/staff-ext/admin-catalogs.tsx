@@ -153,8 +153,8 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminCatalogs() {
-  const [tab, setTab] = useState<"catalogs" | "roles">("catalogs");
+export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?: "catalogs" | "roles" } = {}) {
+  const [tab, setTab] = useState(initialTab);
 
   /* ============================ TAB 1: DANH MỤC =========================== */
 

@@ -7,6 +7,8 @@ import Landing from "@/ui-ux/components/landing/landing";
 import AuthScreen from "@/ui-ux/components/auth/auth-screen";
 import ApplyPortal from "@/ui-ux/components/public/apply-portal";
 import VerifyPortal from "@/ui-ux/components/public/verify-portal";
+import { PasswordPage } from "@/ui-ux/components/workspace/account";
+import { GithubInvitation } from "@/ui-ux/components/workspace/github-invitation";
 import { useApp } from "@/ui-ux/lib/store";
 
 /* Trang duy nhất "/" — máy trạng thái: landing → auth → app
@@ -15,6 +17,7 @@ import { useApp } from "@/ui-ux/lib/store";
 
 export default function Page() {
   const view = useApp((s) => s.view);
+  const user = useApp((s) => s.user);
   const ready = useApp((s) => s.ready);
   const sessionError = useApp((s) => s.sessionError);
   const hydrate = useApp((s) => s.hydrate);
@@ -38,6 +41,8 @@ export default function Page() {
 
   return (
     <AnimatePresence mode="wait">
+      {(view === "forgot" || view === "change") && <PasswordPage key={view} mode={view} signedIn={Boolean(user)} />}
+      {view === "invitation" && <GithubInvitation key="invitation" user={user} />}
       {view === "landing" && (
         <motion.div
           key="landing"

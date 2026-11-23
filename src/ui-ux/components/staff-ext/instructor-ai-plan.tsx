@@ -69,7 +69,9 @@ const PRIORITY_META: Record<string, { label: string; tone: string }> = {
  * MÀN CHÍNH
  * ===================================================================== */
 
-export default function InstructorAiPlan() {
+type PlanScope = { initialProjectId?: string; initialSessionId?: string; onConfirmed?: () => void };
+
+export default function InstructorAiPlan(scope: PlanScope = {}) {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <StaffPageHeader
@@ -79,7 +81,7 @@ export default function InstructorAiPlan() {
         note="AI chỉ soạn nháp — bạn duyệt từng nhiệm vụ trước khi chốt. Điểm mạnh nhất là tiết kiệm thời gian lập kế hoạch lặp lại."
         icon={VBot}
       />
-      <SprintAssistant />
+      <SprintAssistant {...scope} />
       <PlanLibrary />
     </main>
   );
@@ -89,17 +91,20 @@ export default function InstructorAiPlan() {
  * KHỐI 1 — TRỢ LÝ LẬP SPRINT (draft → confirm)
  * ===================================================================== */
 
-function SprintAssistant() {
+function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: PlanScope) {
   const projects = useApi(() => listProjects({ page: 1, pageSize: 50 }), []);
   const sessions = useApi(() => listOpSessions({ page: 1, pageSize: 50 }), []);
 
-  const [projectId, setProjectId] = useState("");
-  const [sessionId, setSessionId] = useState("");
+  const [projectId, setProjectId] = useState(initialProjectId ?? "");
+  const [sessionId, setSessionId] = useState(initialSessionId ?? "");
   const [sprintCount, setSprintCount] = useState("");
   const [startDate, setStartDate] = useState("");
   const [busy, setBusy] = useState<"draft" | "confirm" | "generate" | null>(null);
   const [draft, setDraft] = useState<SprintPlanDraft | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  const [planId, setPlanId] = useState<string>();
+  const [sprintNames, setSprintNames] = useState<Record<number, string>>({});
 
   const hasScope = (projects.data?.items.length ?? 0) > 0 && (sessions.data?.items.length ?? 0) > 0;
   const scopeMissing =
@@ -112,6 +117,8 @@ function SprintAssistant() {
     }
     setBusy("draft");
     setDraft(null);
+    setPlanId(undefined);
+    setSprintNames({});
     try {
       const result = await draftSprintPlan({
         projectId,
@@ -120,6 +127,7 @@ function SprintAssistant() {
         startDate: startDate ? new Date(startDate).toISOString() : undefined,
       });
       setDraft(result);
+      setRequestId(newRequestId());
       toast.success("AI đã soạn xong nháp — hãy duyệt rồi chốt.");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -135,12 +143,19 @@ function SprintAssistant() {
       await confirmSprintPlan({
         projectId,
         sessionId,
-        draft: draft.raw,
-        requestId: newRequestId(),
+        draft: {
+          ...draft.raw,
+          sprints: Array.isArray(draft.raw.sprints) ? draft.raw.sprints.map((sprint, index) =>
+            sprintNames[index] === undefined ? sprint : { ...sprint, name: sprintNames[index].trim() },
+          ) : [],
+        },
+        requestId,
+        ...(planId && { planId }),
       });
       toast.success("Đã chốt kế hoạch sprint từ nháp AI.");
       setConfirmOpen(false);
       setDraft(null);
+      onConfirmed?.();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -163,6 +178,9 @@ function SprintAssistant() {
       });
       toast.success(`Đã sinh và lưu plan AI (${plan.sprintCount ?? 0} sprint).`);
       setDraft(plan.draft);
+      setPlanId(plan.planId);
+      setSprintNames({});
+      setRequestId(newRequestId());
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -198,10 +216,12 @@ function SprintAssistant() {
               <select
                 id="ai-project"
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
+                disabled={Boolean(initialProjectId) || Boolean(busy)}
+                onChange={(e) => { setProjectId(e.target.value); setDraft(null); }}
                 className="focus-ink w-full rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-2 text-sm font-semibold"
               >
                 <option value="">— Chọn dự án —</option>
+                {initialProjectId && !projects.data?.items.some(item => item.id === initialProjectId) && <option value={initialProjectId}>Dự án của phiên này</option>}
                 {(projects.data?.items ?? []).map((p) => (
                   <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
                 ))}
@@ -212,10 +232,12 @@ function SprintAssistant() {
               <select
                 id="ai-session"
                 value={sessionId}
-                onChange={(e) => setSessionId(e.target.value)}
+                disabled={Boolean(initialSessionId) || Boolean(busy)}
+                onChange={(e) => { setSessionId(e.target.value); setDraft(null); }}
                 className="focus-ink w-full rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-2 text-sm font-semibold"
               >
                 <option value="">— Chọn phiên —</option>
+                {initialSessionId && !sessions.data?.items.some(item => item.id === initialSessionId) && <option value={initialSessionId}>Phiên đang thiết lập</option>}
                 {(sessions.data?.items ?? []).map((s) => (
                   <option key={s.id} value={s.id}>{s.code} — {s.name}</option>
                 ))}
@@ -276,7 +298,7 @@ function SprintAssistant() {
               <InkButton variant="ghost" size="sm" disabled={busy !== null} onClick={() => setDraft(null)}>
                 Bỏ nháp
               </InkButton>
-              <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={() => setConfirmOpen(true)}>
+              <InkButton variant="royal" size="sm" disabled={busy !== null || Object.values(sprintNames).some(name => !name.trim())} onClick={() => setConfirmOpen(true)}>
                 <VCheck size={14} /> {busy === "confirm" ? "Đang chốt…" : "Chốt kế hoạch"}
               </InkButton>
             </span>
@@ -300,7 +322,9 @@ function SprintAssistant() {
               <div key={`${sprint.name}-${i}`} className="sketch-border-thin space-y-2.5 bg-[var(--paper)] p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <InkBadge tone="blue">Sprint {i + 1}</InkBadge>
-                  <p className="font-bold">{sprint.name}</p>
+                  <label className="grid flex-1 gap-1 text-xs font-bold">Tên Sprint {i + 1}
+                    <SketchInput value={sprintNames[i] ?? sprint.name} maxLength={256} disabled={Boolean(busy)} onChange={event => setSprintNames(prev => ({ ...prev, [i]: event.target.value }))} />
+                  </label>
                   <span className="ml-auto text-[0.7rem] tabular text-[var(--ink-soft)]">
                     {sprint.startDate ? formatDateVN(sprint.startDate) : "?"} → {sprint.endDate ? formatDateVN(sprint.endDate) : "?"}
                   </span>

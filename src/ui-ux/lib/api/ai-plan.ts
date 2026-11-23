@@ -133,7 +133,7 @@ function parseSprintPlanDraft(value: unknown): SprintPlanDraft {
       };
     }),
     warnings: array(outer.warnings ?? [], parseWarning),
-    raw: outer,
+    raw: v,
   };
 }
 

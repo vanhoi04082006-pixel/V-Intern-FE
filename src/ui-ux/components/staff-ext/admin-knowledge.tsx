@@ -373,7 +373,7 @@ function buildDraft(form: DraftFormState): KnowledgeDraftInput {
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminKnowledge() {
+export default function AdminKnowledge({ initialCode }: { initialCode?: string } = {}) {
   const [tab, setTab] = useState<"docs" | "runs">("docs");
 
   /* ============================ TAB 1: TÀI LIỆU =========================== */
@@ -408,7 +408,7 @@ export default function AdminKnowledge() {
   const totalDocs = listQ.data?.total ?? 0;
 
   /* Chi tiết tài liệu đang chọn */
-  const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [selectedCode, setSelectedCode] = useState<string | null>(initialCode === "new" ? null : initialCode ?? null);
   const [detailVersion, setDetailVersion] = useState(0);
   const detailQ = useApi(
     () => (selectedCode ? getKnowledge(selectedCode) : Promise.resolve(null)),
@@ -424,7 +424,7 @@ export default function AdminKnowledge() {
   const checkResult = publicationCheck?.key === checkKey ? publicationCheck.result : null;
 
   /* Dialog tạo/sửa */
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initialCode === "new");
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<DraftFormState>(emptyForm());
   const [formBusy, setFormBusy] = useState(false);

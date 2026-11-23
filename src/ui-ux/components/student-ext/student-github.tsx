@@ -18,8 +18,6 @@ import {
   disconnectGithub,
   getGithubStatus,
   getRepositoryAccess,
-  getRepositoryAccount,
-  selectRepositoryAccount,
   type GithubStatus,
   type RepoAccessView,
 } from "@/ui-ux/lib/api/github";
@@ -45,8 +43,6 @@ import {
   VLock,
   VPlug,
   VRefresh,
-  VServer,
-  VShield,
   VFolderOpen,
 } from "@/ui-ux/components/icons/v-icons";
 import { EmptyFigure, ErrorPanel, LoadingPanel, PageHeading } from "@/ui-ux/components/student/nb-kit-5c2";
@@ -333,9 +329,8 @@ export default function StudentGithub() {
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
   const statusQ = useApi<GithubStatus>(() => getGithubStatus(), []);
   const accessQ = useApi<RepoAccessView>(() => getRepositoryAccess(), []);
-  const accountQ = useApi(() => getRepositoryAccount(), []);
 
-  const [busy, setBusy] = useState<"connect" | "disconnect" | "account" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   /* BE redirect về /intern/github?connected=1 → hydrate đọc param, đưa về
@@ -372,7 +367,6 @@ export default function StudentGithub() {
       toast.success("Đã ngắt liên kết GitHub");
       statusQ.reload();
       accessQ.reload();
-      accountQ.reload();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -380,22 +374,8 @@ export default function StudentGithub() {
     }
   };
 
-  const selectAccount = async () => {
-    setBusy("account");
-    try {
-      await selectRepositoryAccount();
-      toast.success("Đã chọn tài khoản repo dùng chung");
-      accountQ.reload();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const status = statusQ.data;
-  const accountDenied =
-    accountQ.error != null && /quyền|permission/i.test(accountQ.error);
 
   return (
     <div className="space-y-5">
@@ -445,50 +425,6 @@ export default function StudentGithub() {
         <ErrorPanel message={accessQ.error} onRetry={accessQ.reload} />
       )}
       {!accessQ.loading && !accessQ.error && accessQ.data && <AccessTable view={accessQ.data} />}
-
-      {/* Tài khoản repo dùng chung (admin scope) */}
-      <section aria-label="Tài khoản repo dùng chung" className="sketch-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)]">
-              <VServer size={17} />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-base font-extrabold">Tài khoản repo dùng chung</h2>
-              <p className="mt-0.5 text-[0.75rem] leading-relaxed text-[var(--ink-soft)]">
-                Tài khoản CI tổ chức dùng để tạo kho bài nộp cho phiên — thường do quản trị viên
-                quản lý.
-              </p>
-              {accountQ.loading && (
-                <p className="mt-2 text-[0.78rem] font-semibold text-[var(--ink-soft)]">
-                  Đang tải trạng thái tài khoản…
-                </p>
-              )}
-              {accountQ.error && (
-                <p className="mt-2 flex items-start gap-2 text-[0.78rem] font-semibold leading-snug text-[var(--ink-soft)]">
-                  <VShield size={15} className="mt-0.5 shrink-0" />
-                  {accountDenied
-                    ? "Bạn không có quyền xem cấu hình này — chỉ quản trị viên thao tác."
-                    : accountQ.error}
-                </p>
-              )}
-              {accountQ.data && accountQ.data.login && (
-                <p className="font-geist-mono mt-2 text-[0.82rem] font-bold">
-                  @{accountQ.data.login}
-                  {accountQ.data.connected === false && (
-                    <InkBadge tone="amber" className="ml-2">
-                      Chưa kết nối
-                    </InkBadge>
-                  )}
-                </p>
-              )}
-            </div>
-          </div>
-          <InkButton variant="outline" size="sm" onClick={selectAccount} disabled={busy !== null}>
-            <VPlug size={15} /> Chọn tài khoản
-          </InkButton>
-        </div>
-      </section>
 
       {/* Ghi chú scope OAuth */}
       <div className="grid gap-4 md:grid-cols-2">

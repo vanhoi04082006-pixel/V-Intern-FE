@@ -134,11 +134,11 @@ function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.statusCode) {
       case 401:
-        return "Email hoặc mật khẩu không đúng. Mẹo: màn đăng nhập có sẵn tài khoản demo.";
+        return "Email hoặc mật khẩu không đúng.";
       case 403:
         return "Tài khoản đã bị khóa vì vi phạm quy định nộp bài. Liên hệ quản trị viên qua email quan.tri@vintern.edu.vn.";
       case 0:
-        return "Không kết nối được máy chủ demo — kiểm tra kết nối rồi thử lại nhé.";
+        return "Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.";
       default:
         return error.message;
     }
@@ -177,19 +177,6 @@ function waitMs(ms: number): Promise<void> {
 /* --------------------------- tiểu Handy --------------------------- */
 
 /** Chữ "G" của Google vẽ tay bằng nét mực — thay cho logo chính thức. */
-function GoogleMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
-      <path
-        d="M16.6 6.2 C 15.3 4.9 13.6 4.1 11.8 4.2 c -4.2 0.1 -7.4 3.4 -7.3 7.7 c 0.1 4.3 3.4 7.6 7.6 7.5 c 3.7 -0.1 6.6 -2.7 6.9 -6.2 c 0 -0.4 -0.3 -0.7 -0.7 -0.7 h -5.6"
-        stroke="var(--royal)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function Spinner() {
   return (
@@ -446,15 +433,6 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
-function DividerHoac() {
-  return (
-    <div aria-hidden="true" className="flex items-center gap-3">
-      <span className="h-0 flex-1 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)]" />
-      <span className="text-xs font-medium text-[var(--ink-soft)]">Hoặc</span>
-      <span className="h-0 flex-1 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)]" />
-    </div>
-  );
-}
 
 /* ------------------------------ MÀN HÌNH ------------------------------ */
 
@@ -1194,23 +1172,6 @@ export default function AuthScreen() {
                                 <VArrowRight size={17} />
                               </>
                             )}
-                          </InkButton>
-
-                          <DividerHoac />
-
-                          <InkButton
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            className="w-full"
-                            onClick={() => {
-                              setLoginError(null);
-                              setLockedMsg(null);
-                              setLoginNotice("Đăng nhập Google chưa được kết nối với hệ thống demo.");
-                            }}
-                          >
-                            <GoogleMark />
-                            Đăng nhập với Google
                           </InkButton>
 
                           {/* Chưa có tài khoản → cổng ứng tuyển công khai (không cần đăng ký) */}
