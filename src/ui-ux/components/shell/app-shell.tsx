@@ -1,8 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { Content as DrawerContent } from "@radix-ui/react-dialog";
 import { VX } from "@/ui-ux/components/icons/v-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stagger, StaggerItem } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge } from "@/ui-ux/components/notebook/ui";
 import {
@@ -23,7 +24,6 @@ import {
   VLogout,
   VMenu,
   VNotebookPen,
-  VPanelLeft,
   VPencil,
   VSearch,
   VSettings,
@@ -54,10 +54,14 @@ import {
 } from "@/ui-ux/components/ui/command";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogOverlay,
+  DialogPortal,
   DialogTitle,
+  DialogTrigger,
 } from "@/ui-ux/components/ui/dialog";
 import { NAV_CONFIG, canNavigate, routeLabel, useApp } from "@/ui-ux/lib/store";
 import type { InternState, Role, SessionUser } from "@/ui-ux/lib/types";
@@ -165,7 +169,7 @@ function isRouteAvailable(user: SessionUser, key: string): boolean {
 /* =====================================================================
  * SIDEBAR — dùng chung desktop & drawer mobile.
  * ===================================================================== */
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent() {
   const user = useApp((s) => s.user)!;
   const route = useApp((s) => s.route);
   const navigate = useApp((s) => s.navigate);
@@ -221,10 +225,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       <button
                         type="button"
                         disabled={!available}
-                        onClick={() => {
-                          navigate(item.key);
-                          onNavigate?.();
-                        }}
+                        onClick={() => navigate(item.key)}
                         aria-current={active ? "page" : undefined}
                         title={available ? item.label : "Chưa khả dụng — cần dự án được phân công"}
                         className={`focus-ink flex min-h-11 w-full items-center gap-2.5 rounded-[9px_11px_9px_11px] px-3 text-left text-[0.85rem] font-semibold transition-all ${
@@ -299,22 +300,85 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 /* =====================================================================
  * TOPBAR — breadcrumb + chip hệ thống + bảng lệnh + chuông + theme.
  * ===================================================================== */
+function MobileNavigation({ onOpenPalette }: { onOpenPalette: () => void }) {
+  const open = useApp((s) => s.sidebarOpen);
+  const setOpen = useApp((s) => s.setSidebarOpen);
+  const openPaletteOnClose = useRef(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [setOpen]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          aria-label="Mở menu"
+          className="focus-ink grid size-10 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:hidden"
+        >
+          <VMenu size={18} />
+        </button>
+      </DialogTrigger>
+      <DialogPortal>
+        <DialogOverlay className="lg:hidden" />
+        <DrawerContent
+          className="no-print fixed inset-y-0 left-0 z-50 flex w-70 max-w-full flex-col border-r-2 border-[var(--ink)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] shadow-ink-6 data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left lg:hidden"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (!openPaletteOnClose.current) return;
+            openPaletteOnClose.current = false;
+            event.preventDefault();
+            onOpenPalette();
+          }}
+        >
+          <DialogTitle className="sr-only">Menu điều hướng</DialogTitle>
+          <div className="flex shrink-0 items-center gap-2 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-3 pb-3 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                openPaletteOnClose.current = true;
+                setOpen(false);
+              }}
+              aria-label="Mở bảng lệnh nhanh"
+              className="focus-ink inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_35%,transparent)] px-3 text-[0.75rem] font-semibold text-[var(--ink-soft)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+            >
+              <VSearch size={14} />
+              <span className="truncate">Tìm nhanh…</span>
+            </button>
+            <NotificationBell />
+            <DialogClose asChild>
+              <button
+                type="button"
+                aria-label="Đóng menu"
+                className="focus-ink grid size-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)]"
+              >
+                <VX size={16} />
+              </button>
+            </DialogClose>
+          </div>
+          <div className="min-h-0 flex-1">
+            <SidebarContent />
+          </div>
+        </DrawerContent>
+      </DialogPortal>
+    </Dialog>
+  );
+}
+
 function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const user = useApp((s) => s.user)!;
   const route = useApp((s) => s.route);
   const logout = useApp((s) => s.logout);
-  const setSidebarOpen = useApp((s) => s.setSidebarOpen);
 
   return (
     <header className="no-print sticky top-0 z-40 flex h-16 items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-4">
-      <button
-        type="button"
-        onClick={() => setSidebarOpen(true)}
-        aria-label="Mở menu"
-        className="focus-ink grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:hidden"
-      >
-        <VMenu size={18} />
-      </button>
+      <MobileNavigation onOpenPalette={onOpenPalette} />
 
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
@@ -391,6 +455,7 @@ function CommandPalette({
   const user = useApp((s) => s.user)!;
   const route = useApp((s) => s.route);
   const navigate = useApp((s) => s.navigate);
+  const sidebarOpen = useApp((s) => s.sidebarOpen);
   const logout = useApp((s) => s.logout);
   const goLanding = useApp((s) => s.goLanding);
   const { unreadCount } = useShellNotif();
@@ -399,6 +464,7 @@ function CommandPalette({
 
   /* ⌘K / Ctrl+K bật–tắt · "/" mở khi con trỏ không đang ở ô nhập */
   useEffect(() => {
+    if (sidebarOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -412,7 +478,7 @@ function CommandPalette({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, sidebarOpen]);
 
   const close = () => onOpenChange(false);
   const go = (key: string) => {
@@ -615,9 +681,8 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
 export default function AppShell() {
   const user = useApp((s) => s.user);
   const route = useApp((s) => s.route);
-  const sidebarOpen = useApp((s) => s.sidebarOpen);
-  const setSidebarOpen = useApp((s) => s.setSidebarOpen);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
 
   /* Nguồn dữ liệu thông báo duy nhất của shell — chuông & badge sidebar
      cùng đọc từ context này (poll 45s + server-persisted read state). */
@@ -633,6 +698,16 @@ export default function AppShell() {
         className="workspace-ui flex min-h-screen bg-[var(--paper)] text-[var(--ink)]"
         data-role={user.role}
       >
+        <a
+          href="#workspace-content"
+          className="sr-only-focusable focus-ink fixed left-4 top-2 z-50 rounded border-2 border-ink bg-raised px-3 py-2"
+          onClick={(event) => {
+            event.preventDefault();
+            mainRef.current?.focus();
+          }}
+        >
+          Chuyển đến nội dung chính
+        </a>
         {/* Sidebar desktop — gáy lò xo chỉ cho sinh viên */}
         <aside
           className={`no-print fixed inset-y-0 left-0 z-40 hidden w-60 border-r-2 border-[var(--ink)] bg-[var(--sidebar)] lg:block ${
@@ -644,75 +719,16 @@ export default function AppShell() {
           </div>
         </aside>
 
-        {/* Drawer mobile — header có bảng lệnh + chuông; nav stagger */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <>
-              <motion.button
-                type="button"
-                aria-label="Đóng menu"
-                className="fixed inset-0 z-40 bg-[rgba(23,23,28,0.45)] backdrop-blur-[2px] lg:hidden"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setSidebarOpen(false)}
-              />
-              <motion.aside
-                className="no-print fixed inset-y-0 left-0 z-50 flex w-[17.5rem] flex-col border-r-2 border-[var(--ink)] bg-[var(--sidebar)] shadow-ink-6 lg:hidden"
-                initial={{ x: "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ type: "spring", stiffness: 320, damping: 32 }}
-                aria-label="Menu điều hướng"
-              >
-                <div className="flex shrink-0 items-center gap-2 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-3 pb-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSidebarOpen(false);
-                      setPaletteOpen(true);
-                    }}
-                    aria-label="Mở bảng lệnh nhanh"
-                    title="Bảng lệnh nhanh — / hoặc ⌘K"
-                    className="focus-ink inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_35%,transparent)] px-3 text-[0.75rem] font-semibold text-[var(--ink-soft)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
-                  >
-                    <VSearch size={14} />
-                    <span className="truncate">Tìm nhanh…</span>
-                    <kbd className="ml-auto shrink-0 rounded border border-[var(--ink-soft)] px-1 font-geist-mono text-[0.58rem]">
-                      /
-                    </kbd>
-                  </button>
-                  <NotificationBell />
-                  <button
-                    type="button"
-                    onClick={() => setSidebarOpen(false)}
-                    aria-label="Đóng menu"
-                    className="focus-ink grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)]"
-                  >
-                    <VX size={16} />
-                  </button>
-                </div>
-                <div className="min-h-0 flex-1">
-                  <SidebarContent onNavigate={() => setSidebarOpen(false)} />
-                </div>
-                <p className="flex shrink-0 items-center justify-center gap-1.5 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] py-2.5 text-center font-hand text-[0.72rem] text-[var(--ink-soft)]">
-                  <VPanelLeft size={14} aria-hidden="true" />
-                  Vuốt từ mép trái để quay lại
-                </p>
-              </motion.aside>
-            </>
-          )}
-        </AnimatePresence>
-
         {/* Vùng nội dung */}
         <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
           <Topbar onOpenPalette={() => setPaletteOpen(true)} />
-          <main id="workspace-content" className="mx-auto w-full max-w-[76rem] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <main ref={mainRef} id="workspace-content" tabIndex={-1} className="mx-auto w-full max-w-[76rem] flex-1 scroll-mt-16 px-4 py-6 sm:px-6 lg:px-8">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${user.role}-${route}`}
-                initial={{ opacity: 0, y: 16, rotate: 0.2 }}
-                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                data-workspace-route={route}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.26, ease: [0.21, 0.47, 0.32, 0.98] }}
               >
