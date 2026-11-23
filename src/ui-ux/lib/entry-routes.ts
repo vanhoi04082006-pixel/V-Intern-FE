@@ -7,6 +7,7 @@ export const workspaceEntryRoutes = {
   "/admin/audit": "audit",
   "/admin/questions": "questions",
   "/admin/templates": "templates",
+  "/admin/projects": "projects",
   "/admin/evaluations": "cycles",
   "/admin/knowledge": "knowledge",
   "/admin/catalogs": "catalogs",
@@ -38,6 +39,7 @@ export const workspaceEntryRoutes = {
   "/instructor/performance": "performance",
   "/instructor/profile": "profile",
   "/instructor/projects": "projects",
+  "/instructor/templates": "templates",
   "/instructor/recruitment-rounds": "recruitment",
   "/instructor/reports": "reports",
   "/instructor/sprints": "sprints",
@@ -64,7 +66,9 @@ export const workspaceEntryRoutes = {
 
 const detailRoutes: Record<string, string> = {
   "/admin/knowledge": "knowledge", "/admin/sessions": "operations", "/admin/sprints": "sprints", "/admin/tasks": "grading",
+  "/admin/projects": "projects", "/admin/templates": "templates",
   "/instructor/sessions": "operations", "/instructor/projects": "projects", "/instructor/sprints": "sprints", "/instructor/tasks": "grading",
+  "/instructor/templates": "templates",
   "/intern/work": "work", "/intern/certificates": "certificates", "/intern/evaluations": "evaluations", "/intern/kpi": "kpi",
 };
 

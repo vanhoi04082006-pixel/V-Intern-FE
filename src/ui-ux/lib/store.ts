@@ -145,6 +145,7 @@ export const NAV_CONFIG: Record<
 export function routeLabel(role: Role, key: string): string {
   const section = key.split("/")[0];
   if (section === "setup") return "Thiết lập đội hình & kế hoạch";
+  if (role === "instructor" && section === "templates") return "Dự án & Mẫu";
   for (const group of NAV_CONFIG[role].groups) {
     const item = group.items.find((i) => i.key === section);
     if (item) return item.label;
@@ -161,7 +162,7 @@ export function routesOf(role: Role): string[] {
 export function canNavigate(role: Role, key: string) {
   const section = key.split("/")[0];
   if (role !== "intern" && section === "manage-session") return true;
-  if (role === "instructor" && ["setup", "participation"].includes(section)) return true;
+  if (role === "instructor" && ["setup", "participation", "templates"].includes(section)) return true;
   if (role === "admin" && ["activity", "ai-config", "career-roles", "communications", "salary"].includes(section)) return true;
   if (role === "intern" && section === "salary") return true;
   return NAV_CONFIG[role].groups.some((g) => g.items.some((i) => i.key === section));
@@ -270,7 +271,7 @@ interface AppState {
   login: (user: SessionUser) => void;
   logout: () => void;
   /** Điều hướng trong workspace */
-  navigate: (route: string) => void;
+  navigate: (route: string, href?: string) => void;
   setSidebarOpen: (open: boolean) => void;
   /** Xóa cờ OAuth GitHub sau khi màn đích đã hiển thị toast. */
   clearGithubCallback: () => void;
@@ -406,7 +407,23 @@ export const useApp = create<AppState>((set, get) => ({
     void endSession();
   },
 
-  navigate: (route) => set({ route, sidebarOpen: false }),
+  navigate: (route, href) => {
+    if (!href) {
+      set({ route, sidebarOpen: false });
+      return;
+    }
+    if (href !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.pushState({}, "", href);
+    }
+    const wasSuppressed = suppressHash;
+    suppressHash = true;
+    try {
+      set({ route, sidebarOpen: false });
+    } finally {
+      suppressHash = wasSuppressed;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  },
 
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
 

@@ -51,7 +51,6 @@ import {
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge, MarginNote, SketchCard, Tape, formatDateVN } from "@/ui-ux/components/notebook/ui";
 import {
-  ChipGroup,
   EmptyState,
   PencilLines,
   SectionError,
@@ -93,6 +92,7 @@ import {
 } from "@/ui-ux/lib/api/projects";
 import { startTemplateSession, setTemplateStatus } from "@/lib/api/templates";
 import { TemplateGuide } from "@/ui-ux/components/workspace/template-guide";
+import { InkLink } from "@/ui-ux/components/workspace/live-actions";
 import { cn } from "@/ui-ux/lib/utils";
 
 /* ------------------------------ hiển thị ------------------------------- */
@@ -157,30 +157,49 @@ function toIso(date: string): string | undefined {
  * MÀN CHÍNH
  * ===================================================================== */
 
-export default function ProjectsLibrary({ initialProjectId, initialTab }: { initialProjectId?: string; initialTab?: "projects" | "templates" } = {}) {
-  const user = useApp((s) => s.user);
-  const eyebrow = user?.role === "admin" ? "Sổ tay hành trình · Quản trị" : "Sổ tay hành trình · Giảng viên";
-  const [tab, setTab] = useState<"projects" | "templates">(initialTab ?? (initialProjectId || user?.role === "admin" ? "projects" : "templates"));
+type StaffRole = "admin" | "instructor";
+type LibraryTab = "projects" | "templates";
+
+function LibraryLink({ role, tab, id, current, children }: {
+  role: StaffRole; tab: LibraryTab; id?: string; current?: boolean; children: React.ReactNode;
+}) {
+  const navigate = useApp((state) => state.navigate);
+  const route = id ? `${tab}/${encodeURIComponent(id)}` :
+    role === "instructor" && tab === "projects" ? "projects/running" : tab;
+  const path = `/${role}/${route}`;
+  // The direct UI-UX entry also runs alongside the historical routes in CI.
+  const href = typeof window !== "undefined" && window.location.pathname === "/interface" ? `/interface#${path}` : path;
+  return <InkLink href={href} aria-current={current ? "page" : undefined}
+    className={current ? "bg-[var(--royal)] text-white hover:bg-[var(--royal)] dark:text-[#101018]" : undefined}
+    onClick={(event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(route, href);
+    }}>
+    {children}
+  </InkLink>;
+}
+
+export default function ProjectsLibrary({ initialTab }: { initialTab?: LibraryTab } = {}) {
+  const role = useApp((s) => s.user?.role === "admin" ? "admin" : "instructor");
+  const eyebrow = role === "admin" ? "Sổ tay hành trình · Quản trị" : "Sổ tay hành trình · Giảng viên";
+  const tab = initialTab ?? (role === "admin" ? "projects" : "templates");
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+    <section className="mx-auto w-full max-w-6xl space-y-5">
       <StaffPageHeader
         eyebrow={eyebrow}
         title="Dự án & Thư viện mẫu"
         sub="Mở đề bài, tải tài liệu hoặc khởi tạo phiên thực tập từ mẫu."
         icon={VShapes}
       />
-      <ChipGroup
-        ariaLabel="Chọn khu vực xem"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "projects", label: "Dự án đang chạy" },
-          { value: "templates", label: "Thư viện mẫu" },
-        ]}
-      />
-      {tab === "projects" ? <ProjectsTab initialProjectId={initialProjectId} /> : <TemplatesTab />}
-    </main>
+      <nav aria-label="Chọn danh sách dự án" className="flex flex-wrap gap-2">
+        {([["projects", "Dự án đang chạy"], ["templates", "Thư viện mẫu"]] as const).map(([section, label]) => (
+          <LibraryLink key={section} role={role} tab={section} current={tab === section}>{label}</LibraryLink>
+        ))}
+      </nav>
+      {tab === "projects" ? <ProjectsTab role={role} /> : <TemplatesTab role={role} />}
+    </section>
   );
 }
 
@@ -191,7 +210,7 @@ export default function ProjectsLibrary({ initialProjectId, initialTab }: { init
 type StatusFilter = "all" | "draft" | "active" | "completed" | "archived";
 type DifficultyFilter = "all" | "beginner" | "intermediate" | "advanced";
 
-function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
+function ProjectsTab({ role }: { role: StaffRole }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [difficulty, setDifficulty] = useState<DifficultyFilter>("all");
@@ -216,7 +235,6 @@ function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
   const options = useApi(getProjectFilterOptions, []);
 
   const [creating, setCreating] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(initialProjectId ?? null);
 
   const totalPages = data?.totalPages ?? 1;
 
@@ -337,8 +355,7 @@ function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
                   {data.items.map((p) => (
                     <tr
                       key={p.id}
-                      className="cursor-pointer border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] transition-colors hover:bg-[var(--blue-mist)]"
-                      onClick={() => setDetailId(p.id)}
+                      className="border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] transition-colors hover:bg-[var(--blue-mist)]"
                     >
                       <td className="px-3 py-2.5">
                         <p className="font-bold leading-tight">{p.name}</p>
@@ -360,9 +377,7 @@ function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
                         {p.startDate ? formatDateVN(p.startDate) : "?"} → {p.endDate ? formatDateVN(p.endDate) : "?"}
                       </td>
                       <td className="px-3 py-2.5 text-right">
-                        <InkButton variant="outline" size="sm" onClick={() => setDetailId(p.id)}>
-                          Chi tiết
-                        </InkButton>
+                        <LibraryLink role={role} tab="projects" id={p.id}>Chi tiết</LibraryLink>
                       </td>
                     </tr>
                   ))}
@@ -385,9 +400,7 @@ function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
                 <p className="text-[0.72rem] text-[var(--ink-soft)]">
                   {p.startDate ? formatDateVN(p.startDate) : "?"} → {p.endDate ? formatDateVN(p.endDate) : "?"}
                 </p>
-                <InkButton variant="outline" size="sm" onClick={() => setDetailId(p.id)}>
-                  Chi tiết
-                </InkButton>
+                <LibraryLink role={role} tab="projects" id={p.id}>Chi tiết</LibraryLink>
               </SketchCard>
             ))}
           </div>
@@ -415,7 +428,6 @@ function ProjectsTab({ initialProjectId }: { initialProjectId?: string }) {
       )}
 
       <CreateProjectDialog open={creating} onClose={setCreating} onCreated={reload} />
-      {detailId && <ProjectDetailDialog id={detailId} onClose={() => setDetailId(null)} onChanged={reload} />}
     </div>
   );
 }
@@ -558,17 +570,9 @@ function CreateProjectDialog({
   );
 }
 
-/* --------------------- chi tiết dự án (dialog lớn) ---------------------- */
+/* --------------------------- chi tiết dự án ---------------------------- */
 
-function ProjectDetailDialog({
-  id,
-  onClose,
-  onChanged,
-}: {
-  id: string;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
+export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole }) {
   const { data: project, loading, error, reload } = useApi(() => getProject(id), [id]);
   const members = useApi(() => listProjectMembers(id), [id]);
   const sessions = useApi(() => listProjectSessions(id), [id]);
@@ -590,7 +594,6 @@ function ProjectDetailDialog({
       toast.success("Đã nhận làm mentor dự án này.");
       setConfirmClaim(false);
       reload();
-      onChanged();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -606,7 +609,6 @@ function ProjectDetailDialog({
       setApplyTarget(null);
       changes.reload();
       reload();
-      onChanged();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -630,322 +632,317 @@ function ProjectDetailDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
-        {error ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Không tải được dự án</DialogTitle>
-            </DialogHeader>
-            <SectionError message={error} onRetry={reload} />
-          </>
-        ) : loading || !project ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Đang tải dự án…</DialogTitle>
-            </DialogHeader>
-            <PencilLines rows={4} />
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-geist-mono text-[0.72rem] font-bold text-[var(--royal)]">{project.code}</span>
-                <MetaBadge map={PROJECT_STATUS_META} value={project.status} />
-                <MetaBadge map={DIFFICULTY_META} value={project.difficulty} />
-              </div>
-              <DialogTitle className="mt-1.5">{project.name}</DialogTitle>
-              <DialogDescription>
-                {project.startDate ? formatDateVN(project.startDate) : "?"} → {project.endDate ? formatDateVN(project.endDate) : "?"}
-                {project.capacity ? ` · sức chứa ${project.capacity}` : ""} · {project.mentorId ? "đã có mentor" : "chưa có mentor"}
-              </DialogDescription>
-            </DialogHeader>
-
-            {project.description && (
-              <p className="rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_18%,transparent)] bg-[var(--paper)] p-3 text-sm leading-relaxed">
-                {project.description}
-              </p>
-            )}
-
+    <section className="space-y-5">
+      <LibraryLink role={role} tab="projects">Quay lại danh sách dự án</LibraryLink>
+      {error ? (
+        <>
+          <StaffPageHeader eyebrow="Dự án đang chạy" title="Không tải được dự án" />
+          <SectionError message={error} onRetry={reload} />
+        </>
+      ) : loading || !project ? (
+        <>
+          <StaffPageHeader eyebrow="Dự án đang chạy" title="Đang tải dự án…" />
+          <PencilLines rows={4} />
+        </>
+      ) : (
+        <>
+          <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <TechChips items={project.technologies} max={8} />
-              <span className="ml-auto flex flex-wrap gap-2">
-                {!project.mentorId && (
-                  <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={() => setConfirmClaim(true)}>
-                    <VUser size={14} /> {busy === "claim" ? "Đang nhận…" : "Nhận làm mentor"}
-                  </InkButton>
-                )}
-                <InkButton variant="outline" size="sm" onClick={() => setEditing(true)}>
-                  <VEdit size={14} /> Sửa
-                </InkButton>
-              </span>
+              <span className="font-geist-mono text-[0.72rem] font-bold text-[var(--royal)]">{project.code}</span>
+              <MetaBadge map={PROJECT_STATUS_META} value={project.status} />
+              <MetaBadge map={DIFFICULTY_META} value={project.difficulty} />
             </div>
+            <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{project.name}</h1>
+            <p className="text-sm text-[var(--ink-soft)]">
+              {project.startDate ? formatDateVN(project.startDate) : "?"} → {project.endDate ? formatDateVN(project.endDate) : "?"}
+              {project.capacity ? ` · sức chứa ${project.capacity}` : ""} · {project.mentorId ? "đã có mentor" : "chưa có mentor"}
+            </p>
+          </header>
 
-            {/* Thành viên */}
-            <section aria-label="Thành viên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <p className="eyebrow">Thành viên ({members.data?.length ?? 0})</p>
-              {members.loading ? (
-                <PencilLines rows={2} />
-              ) : members.error ? (
-                <p className="text-xs text-[var(--danger)]">{members.error}</p>
-              ) : !members.data || members.data.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">
-                  Chưa có thành viên — thành viên dự án đến từ phân công trong các phiên.
-                </p>
-              ) : (
-                <ul className="max-h-40 space-y-1 overflow-y-auto">
-                  {members.data.map((m) => (
-                    <li key={m.userId} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
-                      <span className="font-bold">{m.displayName ?? m.userId}</span>
-                      {m.email && <span className="text-[var(--ink-soft)]">{m.email}</span>}
-                      {m.role && <InkBadge tone="blue">{m.role}</InkBadge>}
-                      {m.assignmentStatus && <InkBadge tone={m.assignmentStatus === "completed" ? "green" : "neutral"}>{m.assignmentStatus}</InkBadge>}
-                    </li>
-                  ))}
-                </ul>
+          {project.description && (
+            <p className="rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_18%,transparent)] bg-[var(--paper)] p-3 text-sm leading-relaxed">
+              {project.description}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <TechChips items={project.technologies} max={8} />
+            <span className="ml-auto flex flex-wrap gap-2">
+              {!project.mentorId && (
+                <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={() => setConfirmClaim(true)}>
+                  <VUser size={14} /> {busy === "claim" ? "Đang nhận…" : "Nhận làm mentor"}
+                </InkButton>
               )}
-            </section>
+              <InkButton variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <VEdit size={14} /> Sửa
+              </InkButton>
+            </span>
+          </div>
 
-            {/* Các phiên của dự án */}
-            <section aria-label="Các phiên chạy trên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <p className="eyebrow">Các phiên ({sessions.data?.length ?? 0})</p>
-              {sessions.loading ? (
-                <PencilLines rows={2} />
-              ) : sessions.error ? (
-                <p className="text-xs text-[var(--danger)]">{sessions.error}</p>
-              ) : !sessions.data || sessions.data.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">Dự án chưa có phiên nào chạy.</p>
-              ) : (
-                <ul className="max-h-40 space-y-1 overflow-y-auto">
-                  {sessions.data.map((s) => (
-                    <li key={s.id} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
-                      <span className="font-geist-mono text-[0.68rem] font-bold text-[var(--royal)]">{s.code}</span>
-                      <span className="font-bold">{s.name}</span>
-                      <InkBadge tone={s.status === "active" ? "green" : s.status === "cancelled" ? "red" : "neutral"} dot>{s.status}</InkBadge>
-                      <span className="text-[var(--ink-soft)]">
-                        {s.startDate ? formatDateVN(s.startDate) : "?"} → {s.endDate ? formatDateVN(s.endDate) : "?"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+          {/* Thành viên */}
+          <section aria-label="Thành viên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <p className="eyebrow">Thành viên ({members.data?.length ?? 0})</p>
+            {members.loading ? (
+              <PencilLines rows={2} />
+            ) : members.error ? (
+              <p className="text-xs text-[var(--danger)]">{members.error}</p>
+            ) : !members.data || members.data.length === 0 ? (
+              <p className="text-xs text-[var(--ink-soft)]">
+                Chưa có thành viên — thành viên dự án đến từ phân công trong các phiên.
+              </p>
+            ) : (
+              <ul className="max-h-40 space-y-1 overflow-y-auto">
+                {members.data.map((m) => (
+                  <li key={m.userId} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
+                    <span className="font-bold">{m.displayName ?? m.userId}</span>
+                    {m.email && <span className="text-[var(--ink-soft)]">{m.email}</span>}
+                    {m.role && <InkBadge tone="blue">{m.role}</InkBadge>}
+                    {m.assignmentStatus && <InkBadge tone={m.assignmentStatus === "completed" ? "green" : "neutral"}>{m.assignmentStatus}</InkBadge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-            {/* Slot vai trò */}
-            <section aria-label="Slot vai trò" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="eyebrow">Slot vai trò</p>
-                {slotsDraft ? (
-                  <span className="flex gap-2">
-                    <InkButton variant="ghost" size="sm" onClick={() => setSlotsDraft(null)}>Bỏ</InkButton>
-                    <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={runSaveSlots}>
-                      <VCheck size={14} /> {busy === "slots" ? "Đang lưu…" : "Lưu slot"}
-                    </InkButton>
-                  </span>
-                ) : (
-                  <InkButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setSlotsDraft(
-                        (slots.data ?? []).map((s) => ({ roleCode: s.roleCode, requiredCount: s.requiredCount })),
-                      )
-                    }
-                  >
-                    <VEdit size={13} /> Sửa slot
+          {/* Các phiên của dự án */}
+          <section aria-label="Các phiên chạy trên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <p className="eyebrow">Các phiên ({sessions.data?.length ?? 0})</p>
+            {sessions.loading ? (
+              <PencilLines rows={2} />
+            ) : sessions.error ? (
+              <p className="text-xs text-[var(--danger)]">{sessions.error}</p>
+            ) : !sessions.data || sessions.data.length === 0 ? (
+              <p className="text-xs text-[var(--ink-soft)]">Dự án chưa có phiên nào chạy.</p>
+            ) : (
+              <ul className="max-h-40 space-y-1 overflow-y-auto">
+                {sessions.data.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
+                    <span className="font-geist-mono text-[0.68rem] font-bold text-[var(--royal)]">{s.code}</span>
+                    <span className="font-bold">{s.name}</span>
+                    <InkBadge tone={s.status === "active" ? "green" : s.status === "cancelled" ? "red" : "neutral"} dot>{s.status}</InkBadge>
+                    <span className="text-[var(--ink-soft)]">
+                      {s.startDate ? formatDateVN(s.startDate) : "?"} → {s.endDate ? formatDateVN(s.endDate) : "?"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Slot vai trò */}
+          <section aria-label="Slot vai trò" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="eyebrow">Slot vai trò</p>
+              {slotsDraft ? (
+                <span className="flex gap-2">
+                  <InkButton variant="ghost" size="sm" onClick={() => setSlotsDraft(null)}>Bỏ</InkButton>
+                  <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={runSaveSlots}>
+                    <VCheck size={14} /> {busy === "slots" ? "Đang lưu…" : "Lưu slot"}
                   </InkButton>
-                )}
+                </span>
+              ) : (
+                <InkButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setSlotsDraft(
+                      (slots.data ?? []).map((s) => ({ roleCode: s.roleCode, requiredCount: s.requiredCount })),
+                    )
+                  }
+                >
+                  <VEdit size={13} /> Sửa slot
+                </InkButton>
+              )}
+            </div>
+            {slots.loading ? (
+              <PencilLines rows={2} />
+            ) : slots.error ? (
+              <p className="text-xs text-[var(--danger)]">{slots.error}</p>
+            ) : slotsDraft ? (
+              <div className="space-y-2">
+                {slotsDraft.map((slot, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <SketchInput
+                      aria-label={`Vai trò ${i + 1}`}
+                      value={slot.roleCode}
+                      onChange={(e) =>
+                        setSlotsDraft((prev) => (prev ?? []).map((s, j) => (j === i ? { ...s, roleCode: e.target.value } : s)))
+                      }
+                      placeholder="roleCode (VD: backend)"
+                      className="flex-1"
+                    />
+                    <SketchInput
+                      aria-label={`Số lượng cho vai trò ${i + 1}`}
+                      type="number"
+                      min={1}
+                      value={String(slot.requiredCount)}
+                      onChange={(e) =>
+                        setSlotsDraft((prev) =>
+                          (prev ?? []).map((s, j) => (j === i ? { ...s, requiredCount: Number(e.target.value) } : s)),
+                        )
+                      }
+                      className="w-24"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Xóa vai trò ${slot.roleCode}`}
+                      onClick={() => setSlotsDraft((prev) => (prev ?? []).filter((_, j) => j !== i))}
+                      className="focus-ink grid h-9 w-9 place-items-center rounded-full border-2 border-[var(--danger)] text-[var(--danger)]"
+                    >
+                      <VTrash size={14} />
+                    </button>
+                  </div>
+                ))}
+                <InkButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSlotsDraft((prev) => [...(prev ?? []), { roleCode: "", requiredCount: 1 }])}
+                >
+                  <VPlus size={13} /> Thêm vai trò
+                </InkButton>
               </div>
-              {slots.loading ? (
-                <PencilLines rows={2} />
-              ) : slots.error ? (
-                <p className="text-xs text-[var(--danger)]">{slots.error}</p>
-              ) : slotsDraft ? (
-                <div className="space-y-2">
-                  {slotsDraft.map((slot, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <SketchInput
-                        aria-label={`Vai trò ${i + 1}`}
-                        value={slot.roleCode}
-                        onChange={(e) =>
-                          setSlotsDraft((prev) => (prev ?? []).map((s, j) => (j === i ? { ...s, roleCode: e.target.value } : s)))
-                        }
-                        placeholder="roleCode (VD: backend)"
-                        className="flex-1"
-                      />
-                      <SketchInput
-                        aria-label={`Số lượng cho vai trò ${i + 1}`}
-                        type="number"
-                        min={1}
-                        value={String(slot.requiredCount)}
-                        onChange={(e) =>
-                          setSlotsDraft((prev) =>
-                            (prev ?? []).map((s, j) => (j === i ? { ...s, requiredCount: Number(e.target.value) } : s)),
-                          )
-                        }
-                        className="w-24"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Xóa vai trò ${slot.roleCode}`}
-                        onClick={() => setSlotsDraft((prev) => (prev ?? []).filter((_, j) => j !== i))}
-                        className="focus-ink grid h-9 w-9 place-items-center rounded-full border-2 border-[var(--danger)] text-[var(--danger)]"
-                      >
-                        <VTrash size={14} />
-                      </button>
+            ) : !slots.data || slots.data.length === 0 ? (
+              <p className="text-xs text-[var(--ink-soft)]">Chưa có slot vai trò nào.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {slots.data.map((s) => (
+                  <li key={s.roleCode} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
+                    <InkBadge tone="blue">{s.roleCode}</InkBadge>
+                    <span className="tabular font-bold">{s.filledCount}/{s.requiredCount}</span>
+                    <span className="text-[var(--ink-soft)]">đã phân công / yêu cầu</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Bối cảnh template */}
+          {context.data?.definition && (
+            <section aria-label="Bối cảnh mẫu dự án" className="sketch-border-thin space-y-2.5 bg-[var(--paper)] p-3">
+              <p className="eyebrow">
+                Mẫu gốc · phiên bản {context.data.templateVersion ?? "?"}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Module phải hoàn thành">
+                  {context.data.definition.modules.length > 0 ? (
+                    <ul className="list-inside list-disc space-y-0.5 text-[0.78rem]">
+                      {context.data.definition.modules.map((m) => <li key={m}>{m}</li>)}
+                    </ul>
+                  ) : "—"}
+                </Field>
+                <Field label="Trong phạm vi">
+                  {context.data.definition.scopeIn.length > 0 ? (
+                    <ul className="list-inside list-disc space-y-0.5 text-[0.78rem]">
+                      {context.data.definition.scopeIn.map((m) => <li key={m}>{m}</li>)}
+                    </ul>
+                  ) : "—"}
+                </Field>
+              </div>
+              {context.data.definition.roleDetails.length > 0 && (
+                <div className="space-y-1.5">
+                  {context.data.definition.roleDetails.map((r) => (
+                    <div key={r.code} className="rounded-[9px] border-[1.5px] border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2">
+                      <p className="text-[0.78rem] font-bold">{r.title}</p>
+                      <p className="text-[0.7rem] text-[var(--ink-soft)]">
+                        {r.requiredSkills.join(", ") || "—"} · mức {r.level ?? "?"}
+                      </p>
                     </div>
                   ))}
-                  <InkButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSlotsDraft((prev) => [...(prev ?? []), { roleCode: "", requiredCount: 1 }])}
-                  >
-                    <VPlus size={13} /> Thêm vai trò
-                  </InkButton>
                 </div>
-              ) : !slots.data || slots.data.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">Chưa có slot vai trò nào.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {slots.data.map((s) => (
-                    <li key={s.roleCode} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
-                      <InkBadge tone="blue">{s.roleCode}</InkBadge>
-                      <span className="tabular font-bold">{s.filledCount}/{s.requiredCount}</span>
-                      <span className="text-[var(--ink-soft)]">đã phân công / yêu cầu</span>
-                    </li>
-                  ))}
-                </ul>
               )}
             </section>
+          )}
 
-            {/* Bối cảnh template */}
-            {context.data?.definition && (
-              <section aria-label="Bối cảnh mẫu dự án" className="sketch-border-thin space-y-2.5 bg-[var(--paper)] p-3">
-                <p className="eyebrow">
-                  Mẫu gốc · phiên bản {context.data.templateVersion ?? "?"}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Module phải hoàn thành">
-                    {context.data.definition.modules.length > 0 ? (
-                      <ul className="list-inside list-disc space-y-0.5 text-[0.78rem]">
-                        {context.data.definition.modules.map((m) => <li key={m}>{m}</li>)}
-                      </ul>
-                    ) : "—"}
-                  </Field>
-                  <Field label="Trong phạm vi">
-                    {context.data.definition.scopeIn.length > 0 ? (
-                      <ul className="list-inside list-disc space-y-0.5 text-[0.78rem]">
-                        {context.data.definition.scopeIn.map((m) => <li key={m}>{m}</li>)}
-                      </ul>
-                    ) : "—"}
-                  </Field>
-                </div>
-                {context.data.definition.roleDetails.length > 0 && (
-                  <div className="space-y-1.5">
-                    {context.data.definition.roleDetails.map((r) => (
-                      <div key={r.code} className="rounded-[9px] border-[1.5px] border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2">
-                        <p className="text-[0.78rem] font-bold">{r.title}</p>
-                        <p className="text-[0.7rem] text-[var(--ink-soft)]">
-                          {r.requiredSkills.join(", ") || "—"} · mức {r.level ?? "?"}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+          {/* Thay đổi từ template */}
+          <section aria-label="Thay đổi từ template" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="eyebrow">Thay đổi từ template ({changes.data?.length ?? 0})</p>
+              <InkButton variant="outline" size="sm" onClick={() => setProposing(true)}>
+                <VPlus size={13} /> Đề xuất thay đổi
+              </InkButton>
+            </div>
+            {changes.loading ? (
+              <PencilLines rows={2} />
+            ) : changes.error ? (
+              <p className="text-xs text-[var(--danger)]">{changes.error}</p>
+            ) : !changes.data || changes.data.length === 0 ? (
+              <p className="text-xs text-[var(--ink-soft)]">
+                Chưa có yêu cầu thay đổi nào — dự án vẫn khớp với mẫu gốc.
+              </p>
+            ) : (
+              <ul className="max-h-48 space-y-2 overflow-y-auto">
+                {changes.data.map((c) => (
+                  <li key={c.id} className="rounded-[9px] border-[1.5px] border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[0.8rem] font-bold">{c.title ?? "Thay đổi"}</p>
+                      {c.status && <InkBadge tone={c.status === "applied" ? "green" : "amber"} dot>{c.status}</InkBadge>}
+                      <span className="ml-auto">
+                        <InkButton
+                          variant="royal"
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={() => setApplyTarget(c.id)}
+                        >
+                          Áp dụng
+                        </InkButton>
+                      </span>
+                    </div>
+                    {c.description && <p className="mt-1 text-[0.74rem] text-[var(--ink-soft)]">{c.description}</p>}
+                  </li>
+                ))}
+              </ul>
             )}
+            <MarginNote>
+              Áp dụng thay đổi sẽ cập nhật dự án theo bản mới nhất của mẫu — nên xem kỹ trước khi bấm.
+            </MarginNote>
+          </section>
+        </>
+      )}
 
-            {/* Thay đổi từ template */}
-            <section aria-label="Thay đổi từ template" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="eyebrow">Thay đổi từ template ({changes.data?.length ?? 0})</p>
-                <InkButton variant="outline" size="sm" onClick={() => setProposing(true)}>
-                  <VPlus size={13} /> Đề xuất thay đổi
-                </InkButton>
-              </div>
-              {changes.loading ? (
-                <PencilLines rows={2} />
-              ) : changes.error ? (
-                <p className="text-xs text-[var(--danger)]">{changes.error}</p>
-              ) : !changes.data || changes.data.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">
-                  Chưa có yêu cầu thay đổi nào — dự án vẫn khớp với mẫu gốc.
-                </p>
-              ) : (
-                <ul className="max-h-48 space-y-2 overflow-y-auto">
-                  {changes.data.map((c) => (
-                    <li key={c.id} className="rounded-[9px] border-[1.5px] border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-[0.8rem] font-bold">{c.title ?? "Thay đổi"}</p>
-                        {c.status && <InkBadge tone={c.status === "applied" ? "green" : "amber"} dot>{c.status}</InkBadge>}
-                        <span className="ml-auto">
-                          <InkButton
-                            variant="royal"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() => setApplyTarget(c.id)}
-                          >
-                            Áp dụng
-                          </InkButton>
-                        </span>
-                      </div>
-                      {c.description && <p className="mt-1 text-[0.74rem] text-[var(--ink-soft)]">{c.description}</p>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <MarginNote>
-                Áp dụng thay đổi sẽ cập nhật dự án theo bản mới nhất của mẫu — nên xem kỹ trước khi bấm.
-              </MarginNote>
-            </section>
-          </>
-        )}
+      {/* Sửa dự án */}
+      {project && (
+        <EditProjectDialog open={editing} onClose={setEditing} project={project} onSaved={reload} />
+      )}
 
-        {/* Sửa dự án */}
-        {project && (
-          <EditProjectDialog open={editing} onClose={setEditing} project={project} onSaved={() => { reload(); onChanged(); }} />
-        )}
+      {/* Xác nhận nhận mentor */}
+      <Dialog open={confirmClaim} onOpenChange={setConfirmClaim}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Nhận làm mentor dự án này?</DialogTitle>
+            <DialogDescription>
+              Dự án sẽ thuộc phạm vi quản lý của bạn. Người khác không nhận được nữa sau khi bạn nhận.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <InkButton variant="ghost" size="sm" onClick={() => setConfirmClaim(false)}>Hủy</InkButton>
+            <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={runClaim}>
+              <VCheck size={14} /> Xác nhận nhận
+            </InkButton>
+          </div>
+        </DialogContent>
+      </Dialog>
 
-        {/* Xác nhận nhận mentor */}
-        <Dialog open={confirmClaim} onOpenChange={setConfirmClaim}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Nhận làm mentor dự án này?</DialogTitle>
-              <DialogDescription>
-                Dự án sẽ thuộc phạm vi quản lý của bạn. Người khác không nhận được nữa sau khi bạn nhận.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-end gap-2">
-              <InkButton variant="ghost" size="sm" onClick={() => setConfirmClaim(false)}>Hủy</InkButton>
-              <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={runClaim}>
-                <VCheck size={14} /> Xác nhận nhận
-              </InkButton>
-            </div>
-          </DialogContent>
-        </Dialog>
+      {/* Đề xuất thay đổi */}
+      <ProposeChangeDialog open={proposing} onClose={setProposing} projectId={id} onCreated={changes.reload} />
 
-        {/* Đề xuất thay đổi */}
-        <ProposeChangeDialog open={proposing} onClose={setProposing} projectId={id} onCreated={changes.reload} />
-
-        {/* Xác nhận áp dụng thay đổi */}
-        <Dialog open={!!applyTarget} onOpenChange={(open) => !open && setApplyTarget(null)}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Áp dụng thay đổi từ mẫu?</DialogTitle>
-              <DialogDescription>
-                Nội dung dự án sẽ được cập nhật theo yêu cầu thay đổi. Hành động này được ghi nhận vào nhật ký hệ thống.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-end gap-2">
-              <InkButton variant="ghost" size="sm" onClick={() => setApplyTarget(null)}>Hủy</InkButton>
-              <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={() => applyTarget && runApplyChange(applyTarget)}>
-                <VCheck size={14} /> Áp dụng ngay
-              </InkButton>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </DialogContent>
-    </Dialog>
+      {/* Xác nhận áp dụng thay đổi */}
+      <Dialog open={!!applyTarget} onOpenChange={(open) => !open && setApplyTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Áp dụng thay đổi từ mẫu?</DialogTitle>
+            <DialogDescription>
+              Nội dung dự án sẽ được cập nhật theo yêu cầu thay đổi. Hành động này được ghi nhận vào nhật ký hệ thống.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <InkButton variant="ghost" size="sm" onClick={() => setApplyTarget(null)}>Hủy</InkButton>
+            <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={() => applyTarget && runApplyChange(applyTarget)}>
+              <VCheck size={14} /> Áp dụng ngay
+            </InkButton>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 
@@ -1138,13 +1135,12 @@ function ProposeChangeDialog({
  * TAB 2 — MẪU DỰ ÁN
  * ===================================================================== */
 
-function TemplatesTab() {
+function TemplatesTab({ role }: { role: StaffRole }) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
   const { data, loading, error, reload } = useApi(() => listTemplates({ page, pageSize: 12, search: query, status }), [page, query, status]);
-  const [detailId, setDetailId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [specTaskId, setSpecTaskId] = useState<string | null>(null);
   const [specOpen, setSpecOpen] = useState(false);
@@ -1201,9 +1197,7 @@ function TemplatesTab() {
                 {t.sprintCount !== null && <span className="inline-flex items-center gap-1"><VTarget size={13} /> {t.sprintCount} sprint</span>}
               </div>
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                <InkButton variant="outline" size="sm" onClick={() => setDetailId(t.id)}>
-                  Chi tiết
-                </InkButton>
+                <LibraryLink role={role} tab="templates" id={t.id}>Chi tiết</LibraryLink>
               </div>
             </SketchCard>
           ))}
@@ -1265,7 +1259,6 @@ function TemplatesTab() {
         </div>
       </SketchCard>
 
-      {detailId && <TemplateDetailDialog id={detailId} onClose={() => setDetailId(null)} onChanged={reload} />}
       <CreateTemplateDialog open={creating} onClose={setCreating} onCreated={reload} />
       {specOpen && specTaskId && (
         <TaskSpecDialog taskId={specTaskId} source={specSource} onClose={() => setSpecOpen(false)} />
@@ -1276,7 +1269,7 @@ function TemplatesTab() {
 
 /* ------------------------ chi tiết mẫu dự án ---------------------------- */
 
-function TemplateDetailDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }) {
   const user = useApp(state => state.user);
   const { data: template, loading, error, reload } = useApi(() => getTemplate(id), [id]);
   const assessment = useApi(() => getTemplateAssessment(id), [id]);
@@ -1306,153 +1299,151 @@ function TemplateDetailDialog({ id, onClose, onChanged }: { id: string; onClose:
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
-        {error ? (
-          <>
-            <DialogHeader><DialogTitle>Không tải được mẫu</DialogTitle></DialogHeader>
-            <SectionError message={error} onRetry={reload} />
-          </>
-        ) : loading || !template ? (
-          <>
-            <DialogHeader><DialogTitle>Đang tải mẫu…</DialogTitle></DialogHeader>
-            <PencilLines rows={4} />
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-geist-mono text-[0.7rem] font-bold text-[var(--royal)]">{template.code}</span>
-                <MetaBadge map={DIFFICULTY_META} value={template.difficulty} />
-                <InkBadge tone="neutral">v{template.version}</InkBadge>
-                {template.status && <InkBadge tone={template.status === "active" ? "green" : "neutral"} dot>{template.status}</InkBadge>}
-              </div>
-              <DialogTitle className="mt-1.5">{template.name}</DialogTitle>
-              <DialogDescription>
-                {template.category ?? "—"} · {template.teamSize ?? "?"} người · {template.sprintCount ?? "?"} sprint
-              </DialogDescription>
-            </DialogHeader>
-
+    <section className="space-y-5">
+      <LibraryLink role={role} tab="templates">Quay lại thư viện mẫu</LibraryLink>
+      {error ? (
+        <>
+          <StaffPageHeader eyebrow="Thư viện mẫu" title="Không tải được mẫu" />
+          <SectionError message={error} onRetry={reload} />
+        </>
+      ) : loading || !template ? (
+        <>
+          <StaffPageHeader eyebrow="Thư viện mẫu" title="Đang tải mẫu…" />
+          <PencilLines rows={4} />
+        </>
+      ) : (
+        <>
+          <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <TechChips items={template.techStack} max={10} />
-              {canStart && template.status === "active" && <span className="ml-auto">
-                <InkButton variant="royal" size="sm" disabled={busy} onClick={() => { setRequestId(crypto.randomUUID()); setConfirmStart(true); }}>
-                  <VRocket size={14} /> Mở phiên từ mẫu
-                </InkButton>
-              </span>}
+              <span className="font-geist-mono text-[0.7rem] font-bold text-[var(--royal)]">{template.code}</span>
+              <MetaBadge map={DIFFICULTY_META} value={template.difficulty} />
+              <InkBadge tone="neutral">v{template.version}</InkBadge>
+              {template.status && <InkBadge tone={template.status === "active" ? "green" : "neutral"} dot>{template.status}</InkBadge>}
             </div>
+            <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{template.name}</h1>
+            <p className="text-sm text-[var(--ink-soft)]">
+              {template.category ?? "—"} · {template.teamSize ?? "?"} người · {template.sprintCount ?? "?"} sprint
+            </p>
+          </header>
 
-            <div className="flex flex-wrap gap-2">
-              {user?.role === "admin" && <InkButton variant="outline" size="sm" disabled={busy} onClick={() => setConfirmStatus(template.status === "active" ? "archived" : "active")}>
-                {template.status === "active" ? "Lưu trữ mẫu" : "Khôi phục mẫu"}
-              </InkButton>}
-              {confirmStatus && <div className="flex flex-wrap items-center gap-2">
-                <span>{confirmStatus === "active" ? "Khôi phục mẫu để dùng cho phiên mới?" : "Lưu trữ để dừng mở phiên mới từ mẫu?"}</span>
-                <InkButton variant="royal" size="sm" disabled={busy} onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await setTemplateStatus(template, confirmStatus);
-                    setConfirmStatus(undefined);
-                    reload();
-                    onChanged();
-                    toast.success("Đã cập nhật trạng thái mẫu.");
-                  } catch (error) { toast.error(errorMessage(error)); }
-                  finally { setBusy(false); }
-                }}>Xác nhận</InkButton>
-                <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStatus(undefined)}>Hủy</InkButton>
-              </div>}
-            </div>
-            {template.definition && <TemplateGuide definition={template.definition} code={template.code} />}
-            {/* Assessment */}
-            <section aria-label="Bộ nghiệm thu" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <p className="eyebrow">Bộ nghiệm thu (staff-only) · phiên bản {assessment.data?.version ?? "?"}</p>
-              {assessment.loading ? (
-                <PencilLines rows={2} />
-              ) : assessment.error ? (
-                <p className="text-xs text-[var(--danger)]">{assessment.error}</p>
-              ) : !assessment.data?.assessment ? (
-                <p className="text-xs text-[var(--ink-soft)]">Mẫu này chưa có bộ nghiệm thu.</p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-3 text-[0.74rem]">
-                  <div>
-                    <p className="font-bold">File lời giải</p>
-                    <p className="text-[var(--ink-soft)]">{assessment.data.solutionFiles.length} file</p>
-                  </div>
-                  <div>
-                    <p className="font-bold">Test ẩn</p>
-                    <p className="text-[var(--ink-soft)]">{assessment.data.hiddenTestFiles.length} file</p>
-                  </div>
-                  <div>
-                    <p className="font-bold">Test công khai</p>
-                    <p className="text-[var(--ink-soft)]">{assessment.data.visibleTestFiles.length} file</p>
-                  </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <TechChips items={template.techStack} max={10} />
+            {canStart && template.status === "active" && <span className="ml-auto">
+              <InkButton variant="royal" size="sm" disabled={busy} onClick={() => { setRequestId(crypto.randomUUID()); setConfirmStart(true); }}>
+                <VRocket size={14} /> Mở phiên từ mẫu
+              </InkButton>
+            </span>}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {user?.role === "admin" && <InkButton variant="outline" size="sm" disabled={busy} onClick={() => setConfirmStatus(template.status === "active" ? "archived" : "active")}>
+              {template.status === "active" ? "Lưu trữ mẫu" : "Khôi phục mẫu"}
+            </InkButton>}
+            {confirmStatus && <div className="flex flex-wrap items-center gap-2">
+              <span>{confirmStatus === "active" ? "Khôi phục mẫu để dùng cho phiên mới?" : "Lưu trữ để dừng mở phiên mới từ mẫu?"}</span>
+              <InkButton variant="royal" size="sm" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try {
+                  await setTemplateStatus(template, confirmStatus);
+                  setConfirmStatus(undefined);
+                  reload();
+                  toast.success("Đã cập nhật trạng thái mẫu.");
+                } catch (error) { toast.error(errorMessage(error)); }
+                finally { setBusy(false); }
+              }}>Xác nhận</InkButton>
+              <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStatus(undefined)}>Hủy</InkButton>
+            </div>}
+          </div>
+          {template.definition && <TemplateGuide definition={template.definition} code={template.code} />}
+          {/* Assessment */}
+          <section aria-label="Bộ nghiệm thu" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <p className="eyebrow">Bộ nghiệm thu (staff-only) · phiên bản {assessment.data?.version ?? "?"}</p>
+            {assessment.loading ? (
+              <PencilLines rows={2} />
+            ) : assessment.error ? (
+              <p className="text-xs text-[var(--danger)]">{assessment.error}</p>
+            ) : !assessment.data?.assessment ? (
+              <p className="text-xs text-[var(--ink-soft)]">Mẫu này chưa có bộ nghiệm thu.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-3 text-[0.74rem]">
+                <div>
+                  <p className="font-bold">File lời giải</p>
+                  <p className="text-[var(--ink-soft)]">{assessment.data.solutionFiles.length} file</p>
                 </div>
-              )}
-            </section>
-
-            {/* Lịch sử phiên bản */}
-            <section aria-label="Lịch sử phiên bản" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-              <p className="eyebrow">Lịch sử phiên bản ({revisions.data?.total ?? 0})</p>
-              {revisions.loading ? (
-                <PencilLines rows={2} />
-              ) : revisions.error ? (
-                <p className="text-xs text-[var(--danger)]">{revisions.error}</p>
-              ) : !revisions.data || revisions.data.items.length === 0 ? (
-                <p className="text-xs text-[var(--ink-soft)]">Chưa có phiên bản nào.</p>
-              ) : (
-                <ul className="max-h-44 space-y-1 overflow-y-auto">
-                  {revisions.data.items.map((r) => (
-                    <li key={r.version}>
-                      <button
-                        type="button"
-                        onClick={() => setRevisionVersion(r.version === revisionVersion ? null : r.version)}
-                        aria-expanded={revisionVersion === r.version}
-                        className={cn(
-                          "focus-ink flex w-full flex-wrap items-center gap-2 rounded-[9px] border-[1.5px] px-2.5 py-1.5 text-left text-[0.76rem] transition-colors",
-                          revisionVersion === r.version
-                            ? "border-[var(--ink)] bg-[var(--blue-mist)]"
-                            : "border-[color-mix(in_srgb,var(--ink)_20%,transparent)] hover:bg-[var(--blue-mist)]",
-                        )}
-                      >
-                        <VHistory size={13} />
-                        <span className="font-bold">v{r.version}</span>
-                        <span className="text-[var(--ink-soft)]">{r.createdAt ? formatDateVN(r.createdAt) : "—"}</span>
-                        <span className="ml-auto truncate font-geist-mono text-[0.62rem] text-[var(--ink-faint)]">
-                          {(r.sha256 ?? "").slice(0, 10)}…
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {revisionVersion !== null && (
-                <TemplateRevisionPanel templateId={id} version={revisionVersion} />
-              )}
-            </section>
-          </>
-        )}
-
-        <Dialog open={confirmStart} onOpenChange={setConfirmStart}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Mở phiên từ mẫu dự án</DialogTitle>
-              <DialogDescription>
-                Hệ thống sẽ tạo dự án và phiên để bạn thiết lập đội hình và Sprint.
-              </DialogDescription>
-            </DialogHeader>
-            <form className="grid gap-3" onSubmit={runStart}>
-              <label className="grid gap-1">Tên phiên<SketchInput name="name" defaultValue={template?.name} maxLength={200} required /></label>
-              <label className="grid gap-1">Ngày bắt đầu<SketchInput name="start" type="date" required /></label>
-              <label className="grid gap-1">Ngày kết thúc<SketchInput name="end" type="date" required /></label>
-              <div className="flex justify-end gap-2">
-                <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStart(false)}>Hủy</InkButton>
-                <InkButton type="submit" variant="royal" size="sm" disabled={busy}><VCheck size={14} /> {busy ? "Đang mở…" : "Mở phiên"}</InkButton>
+                <div>
+                  <p className="font-bold">Test ẩn</p>
+                  <p className="text-[var(--ink-soft)]">{assessment.data.hiddenTestFiles.length} file</p>
+                </div>
+                <div>
+                  <p className="font-bold">Test công khai</p>
+                  <p className="text-[var(--ink-soft)]">{assessment.data.visibleTestFiles.length} file</p>
+                </div>
               </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </DialogContent>
-    </Dialog>
+            )}
+          </section>
+
+          {/* Lịch sử phiên bản */}
+          <section aria-label="Lịch sử phiên bản" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+            <p className="eyebrow">Lịch sử phiên bản ({revisions.data?.total ?? 0})</p>
+            {revisions.loading ? (
+              <PencilLines rows={2} />
+            ) : revisions.error ? (
+              <p className="text-xs text-[var(--danger)]">{revisions.error}</p>
+            ) : !revisions.data || revisions.data.items.length === 0 ? (
+              <p className="text-xs text-[var(--ink-soft)]">Chưa có phiên bản nào.</p>
+            ) : (
+              <ul className="max-h-44 space-y-1 overflow-y-auto">
+                {revisions.data.items.map((r) => (
+                  <li key={r.version}>
+                    <button
+                      type="button"
+                      onClick={() => setRevisionVersion(r.version === revisionVersion ? null : r.version)}
+                      aria-expanded={revisionVersion === r.version}
+                      className={cn(
+                        "focus-ink flex w-full flex-wrap items-center gap-2 rounded-[9px] border-[1.5px] px-2.5 py-1.5 text-left text-[0.76rem] transition-colors",
+                        revisionVersion === r.version
+                          ? "border-[var(--ink)] bg-[var(--blue-mist)]"
+                          : "border-[color-mix(in_srgb,var(--ink)_20%,transparent)] hover:bg-[var(--blue-mist)]",
+                      )}
+                    >
+                      <VHistory size={13} />
+                      <span className="font-bold">v{r.version}</span>
+                      <span className="text-[var(--ink-soft)]">{r.createdAt ? formatDateVN(r.createdAt) : "—"}</span>
+                      <span className="ml-auto truncate font-geist-mono text-[0.62rem] text-[var(--ink-faint)]">
+                        {(r.sha256 ?? "").slice(0, 10)}…
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {revisionVersion !== null && (
+              <TemplateRevisionPanel templateId={id} version={revisionVersion} />
+            )}
+          </section>
+        </>
+      )}
+
+      <Dialog open={confirmStart} onOpenChange={setConfirmStart}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Mở phiên từ mẫu dự án</DialogTitle>
+            <DialogDescription>
+              Hệ thống sẽ tạo dự án và phiên để bạn thiết lập đội hình và Sprint.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-3" onSubmit={runStart}>
+            <label className="grid gap-1">Tên phiên<SketchInput name="name" defaultValue={template?.name} maxLength={200} required /></label>
+            <label className="grid gap-1">Ngày bắt đầu<SketchInput name="start" type="date" required /></label>
+            <label className="grid gap-1">Ngày kết thúc<SketchInput name="end" type="date" required /></label>
+            <div className="flex justify-end gap-2">
+              <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStart(false)}>Hủy</InkButton>
+              <InkButton type="submit" variant="royal" size="sm" disabled={busy}><VCheck size={14} /> {busy ? "Đang mở…" : "Mở phiên"}</InkButton>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 

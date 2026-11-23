@@ -81,7 +81,7 @@ import StaffGithub from "@/ui-ux/components/staff-ext/staff-github";
 import InstructorEvaluation from "@/ui-ux/components/staff-ext/instructor-evaluation";
 import InstructorPerformance from "@/ui-ux/components/staff-ext/instructor-performance";
 import InstructorAiPlan from "@/ui-ux/components/staff-ext/instructor-ai-plan";
-import ProjectsLibrary from "@/ui-ux/components/staff-ext/projects-library";
+import ProjectsLibrary, { ProjectDetailPage, TemplateDetailPage } from "@/ui-ux/components/staff-ext/projects-library";
 import AdminOverview from "@/ui-ux/components/staff/admin-overview";
 import AdminUsers from "@/ui-ux/components/staff/admin-users";
 import AdminQuestions from "@/ui-ux/components/staff/admin-questions";
@@ -213,7 +213,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = ROUTE_ICONS[item.key] ?? VListTodo;
-                  const active = route.split("/")[0] === item.key;
+                  const section = route.split("/")[0];
+                  const active = section === item.key || (user.role === "instructor" && section === "templates" && item.key === "projects");
                   const available = isRouteAvailable(user, item.key);
                   return (
                     <li key={item.key}>
@@ -576,7 +577,10 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "operations": return id ? <SessionSetup id={id} role={role} permissions={permissions} /> : <InstructorOperations />;
     case "sprints": return id ? <SprintDetail id={id} role={role} permissions={permissions} /> : <InstructorSprints />;
     case "grading": return id ? <TaskDetail id={id} role={role} canReview={canReview} canManage={permissions.includes("tasks.manage")} /> : <TaskList role={role} grading={role === "instructor"} />;
-    case "projects": return <ProjectsLibrary initialProjectId={id} />;
+    case "projects":
+      return id && id !== "running" ? <ProjectDetailPage id={id} role={role} /> :
+        <ProjectsLibrary initialTab={id === "running" ? "projects" : undefined} />;
+    case "templates": return id ? <TemplateDetailPage id={id} role={role} /> : <ProjectsLibrary initialTab="templates" />;
     case "knowledge": return <AdminKnowledge initialCode={id} />;
   }
   if (id) return missing;
@@ -595,7 +599,6 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "audit": return <AdminAudit />;
     case "activity": return <AdminAudit initialTab="activity" />;
     case "questions": return <AdminQuestions />;
-    case "templates": return <ProjectsLibrary initialTab="templates" />;
     case "cycles": return <AdminEvaluation />;
     case "kpi": return <AdminKpi />;
     case "salary": return <AdminKpi initialTab="salary" />;
@@ -715,7 +718,7 @@ export default function AppShell() {
               >
                 {/* Lật trang: class re-key theo route, không đụng transform
                     của motion.div cha (chuyển trang vẫn fade mượt). */}
-                <div className="page-curl-enter">{<WorkspacePage user={user} route={route} />}</div>
+                <WorkspacePage user={user} route={route} />
               </motion.div>
             </AnimatePresence>
           </main>

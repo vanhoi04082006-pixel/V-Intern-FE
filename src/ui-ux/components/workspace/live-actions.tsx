@@ -36,8 +36,8 @@ export function ActionError({ message }: { message: string | null }) {
   return message && <p role="alert" className="rounded-lg border border-current bg-[var(--paper-raised)] p-3 text-sm text-[var(--danger)]">{message}</p>;
 }
 
-export function InkLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
-  return <a href={href} className={cn("focus-ink inline-flex min-h-11 w-fit items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-4 text-sm font-bold hover:bg-[var(--blue-mist)]", className)}>{children}</a>;
+export function InkLink({ className, ...props }: React.ComponentPropsWithoutRef<"a"> & { href: string }) {
+  return <a {...props} className={cn("focus-ink inline-flex min-h-11 w-fit items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-4 text-sm font-bold hover:bg-[var(--blue-mist)]", className)} />;
 }
 
 export const selectStyle = "focus-ink min-h-11 rounded-lg border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3 py-2 text-sm";
