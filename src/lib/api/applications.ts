@@ -39,6 +39,7 @@ export function parseApplication(raw: unknown) {
     revision: p.number(r.revision),
     hasCv: p.boolean(r.hasCv),
     ...(typeof r.credentialMailStatus === "string" ? { credentialMailStatus: r.credentialMailStatus } : {}),
+    ...(typeof r.credentialCanResend === "boolean" ? { credentialCanResend: r.credentialCanResend } : {}),
     booking,
     timeline: p.array(r.timeline, (raw) => {
       const e = p.record(raw);
