@@ -81,7 +81,7 @@ function ScriptNote({ audience }: { audience: Audience }) {
       aria-hidden="true"
       className={
         "pointer-events-none absolute left-4 top-4 z-10 select-none font-hand text-[26px] font-bold leading-[1.08] sm:left-7 sm:top-6 sm:text-[29px] -rotate-6 " +
-        "text-royal"
+        "text-[var(--ink-on-illustration)]"
       }
     >
       {audience.scriptLines.map((line, index) => (
@@ -114,6 +114,11 @@ function ScriptNote({ audience }: { audience: Audience }) {
 function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: number }) {
   const dark = audience.theme === "dark";
   const enterAuth = useApp((s) => s.enterAuth);
+  const actionClass =
+    "group mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl border-2 px-5 py-2.5 text-sm font-bold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 " +
+    (dark
+      ? "border-coal bg-chalk text-coal shadow-marker-4 hover:shadow-marker-6 focus-visible:ring-offset-coal"
+      : "border-ink bg-royal text-royal-foreground shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist");
   /* Băng keo mỗi thẻ một cuộn — xanh / vàng so-le */
   const tapeVariant = index % 2 === 0 ? "blue" : "warm";
 
@@ -190,12 +195,7 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
         {audience.ctaHref.startsWith("#") ? (
           <a
             href={audience.ctaHref}
-            className={
-              "group mt-8 inline-flex h-12 items-center gap-2 rounded-xl border-2 px-6 text-sm font-bold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 " +
-              (dark
-                ? "border-coal bg-chalk text-coal shadow-marker-4 hover:shadow-marker-6 focus-visible:ring-[#7d97ff] focus-visible:ring-offset-coal"
-                : "border-ink bg-royal text-royal-foreground shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
-            }
+            className={actionClass}
           >
             {audience.cta}
             <IconArrowRight
@@ -207,12 +207,7 @@ function AudienceCard({ audience, index = 0 }: { audience: Audience; index?: num
           <button
             type="button"
             onClick={enterAuth}
-            className={
-              "group mt-8 inline-flex h-12 items-center gap-2 rounded-xl border-2 px-6 text-sm font-bold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 " +
-              (dark
-                ? "border-coal bg-chalk text-coal shadow-marker-4 hover:shadow-marker-6 focus-visible:ring-[#7d97ff] focus-visible:ring-offset-coal"
-                : "border-ink bg-royal text-royal-foreground shadow-ink-4 hover:bg-royal-deep hover:shadow-ink-6 focus-visible:ring-offset-blue-mist")
-            }
+            className={actionClass}
           >
             {audience.cta}
             <IconArrowRight

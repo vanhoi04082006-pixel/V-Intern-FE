@@ -73,6 +73,33 @@ async function checkTheme(page, theme) {
 async function inspect(page, area, theme, width, screenshot = false) {
   try {
     await expect(page.getByRole("main").getByRole("heading", { level: 1 }).first()).toBeVisible();
+    if (area === "landing") {
+      const headings = page.locator("#for-students article h3");
+      await expect(headings).toHaveCount(2);
+      for (const heading of await headings.all()) {
+        const { foreground, background, title } = await heading.evaluate((element) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1;
+          const context = canvas.getContext("2d");
+          const layers = [];
+          for (let node = element; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+          const paint = (value) => {
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+          };
+          const pixel = () => "#" + Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3), (channel) => channel.toString(16).padStart(2, "0")).join("");
+          paint("white");
+          layers.forEach(paint);
+          const background = pixel();
+          paint(getComputedStyle(element).color);
+          return { foreground: pixel(), background, title: element.textContent };
+        });
+        const textLight = luminance(foreground);
+        const surfaceLight = luminance(background);
+        const ratio = (Math.max(textLight, surfaceLight) + 0.05) / (Math.min(textLight, surfaceLight) + 0.05);
+        assert.ok(ratio >= 4.5, `${title}: ${ratio.toFixed(2)} contrast in ${theme}`);
+      }
+    }
     await expect(page.locator('main :is(.skeleton-pencil, .skeleton-pencil-block, [aria-busy="true"]):visible')).toHaveCount(0);
     const layout = await page.evaluate(() => {
       const viewport = window.innerWidth;
