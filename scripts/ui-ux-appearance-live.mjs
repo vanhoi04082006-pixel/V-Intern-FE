@@ -73,8 +73,23 @@ async function checkTheme(page, theme) {
 async function inspect(page, area, theme, width, screenshot = false) {
   try {
     await expect(page.getByRole("main").getByRole("heading", { level: 1 }).first()).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(overflow <= 2, "Document overflow: " + overflow + " px");
+    await expect(page.locator('main :is(.skeleton-pencil, .skeleton-pencil-block, [aria-busy="true"]):visible')).toHaveCount(0);
+    const layout = await page.evaluate(() => {
+      const viewport = window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - viewport;
+      const elements = overflow > 2 ? Array.from(document.querySelectorAll("main *"))
+        .map((element) => ({ element, bounds: element.getBoundingClientRect() }))
+        .filter(({ bounds }) => bounds.width > 0 && bounds.right > viewport + 2)
+        .sort((a, b) => b.bounds.right - a.bounds.right)
+        .slice(0, 5)
+        .map(({ element, bounds }) => ({
+          tag: element.tagName,
+          className: element.getAttribute("class")?.slice(0, 120),
+          right: Math.round(bounds.right),
+        })) : [];
+      return { overflow, elements };
+    });
+    assert.ok(layout.overflow <= 2, "Document overflow: " + JSON.stringify(layout));
     if (evidence && screenshot) {
       await page.screenshot({ path: join(evidence, area + "-" + theme + "-" + width + ".jpg"), quality: 75, animations: "disabled" });
     }
