@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "../styles/tokens.css";
-@import "../styles/motion.css";
-@import "../styles/journey.css";
+@import "../../styles/tokens.css";
+@import "../../styles/motion.css";
+@import "../../styles/journey.css";
 
 @custom-variant dark (&:is(.dark *));
 

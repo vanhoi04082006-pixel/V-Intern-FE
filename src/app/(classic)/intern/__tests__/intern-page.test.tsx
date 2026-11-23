@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import InternPage from "@/app/intern/page";
+import InternPage from "../page";
 import { active, waiting, blocked, principal } from "@/test/nest-fixtures";
 import { clearSession, setSession } from "@/lib/auth/session";
 import type { InternWorkspace } from "@/lib/api/workspace";

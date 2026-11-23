@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+import { workspaceEntryRoutes } from "./src/ui-ux/lib/entry-routes";
+
+const primaryPaths = [
+  "/", "/login", "/register", "/apply", "/verify",
+  ...Object.keys(workspaceEntryRoutes),
+];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -6,6 +12,13 @@ const nextConfig: NextConfig = {
   // (127.0.0.1:81 -> 3000 -> 3001); without this, Next 16 blocks those
   // cross-origin requests to dev resources (fonts, HMR) as unsafe.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  async rewrites() {
+    return {
+      beforeFiles: process.env.VINTERN_CLASSIC_ROUTES === "1"
+        ? [{ source: "/", destination: "/classic" }]
+        : primaryPaths.map((source) => ({ source, destination: "/interface" })),
+    };
+  },
   async redirects() {
     // Resolve the legacy alias before the client workspace guard renders.
     return [

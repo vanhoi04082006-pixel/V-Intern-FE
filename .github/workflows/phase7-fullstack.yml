@@ -32,6 +32,8 @@ jobs:
       JWT_EXPIRES_IN: 20s
       CORS_ORIGINS: http://localhost:3001
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8080/api/v1
+      # Existing business journeys exercise the detail screens and their original entrypoints.
+      VINTERN_CLASSIC_ROUTES: "1"
       THROTTLE_AUTH_PER_MIN: "10000"
       THROTTLE_LIMIT_PER_MIN: "10000"
       THROTTLE_INTERVIEW_START_PER_MIN: "10000"
@@ -134,6 +136,11 @@ jobs:
       - name: 01 - Create disposable application fixtures
         working-directory: V-INTERN-FE
         run: node scripts/phase715-dev-fixtures.mjs
+      - name: UI-UX primary workspace login, restore and logout
+        working-directory: V-INTERN-FE
+        env:
+          VINTERN_CHROMIUM_CHANNEL: chrome
+        run: node scripts/ui-ux-primary-live.mjs
       - name: 02 - Recruitment, interview and authentication
         working-directory: V-INTERN-FE
         run: node scripts/phase715-live-browser.mjs
