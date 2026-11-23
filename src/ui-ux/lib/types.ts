@@ -79,35 +79,6 @@ export interface Evaluation {
   finalizedAt: string;
 }
 
-export interface KpiMetric {
-  code: string;
-  label: string;
-  value: number;
-  display: string;
-  weight: number;
-  contribution: number;
-}
-
-export interface KpiRecord {
-  id: string;
-  period: string;
-  score: number;
-  ruleVersion: string;
-  calculatedAt: string;
-  metrics: KpiMetric[];
-}
-
-export interface SalaryEntry {
-  id: string;
-  at: string;
-  type: "KPI" | "Thưởng" | "Điều chỉnh";
-  amount: number;
-  note: string;
-  /** Kỳ KPI mà giao dịch này thuộc về (vd "Sprint 2 · Tuần 3–4").
-   * Codex fix: tách bạch số dư toàn cục và thu nhập theo kỳ. */
-  period?: string;
-}
-
 export interface Certificate {
   id: string;
   code: string;

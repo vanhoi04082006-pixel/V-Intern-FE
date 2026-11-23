@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { unzipSync } from "fflate";
 
 if (process.env.NODE_ENV !== "test" || !process.env.DB_NAME?.startsWith("VIntern_Phase715_") || !process.env.LIVE_PASSWORD) {
   throw new Error("UI-UX browser checks require the disposable V-INTERN QA environment.");
@@ -27,6 +28,28 @@ try {
       await page.reload();
       const signout = page.getByRole("button", { name: "Đăng xuất", exact: true }).first();
       await signout.waitFor();
+      if (role === "instructor") {
+        await page.goto(`${root}#/instructor/projects`);
+        const library = page.getByRole("button", { name: "Thư viện mẫu", exact: true });
+        await library.waitFor();
+        assert.equal(await library.getAttribute("aria-pressed"), "true");
+        const search = page.getByRole("textbox", { name: "Tìm mẫu dự án" });
+        await search.fill("MINI-NOTES-V1");
+        await page.getByRole("button", { name: "Tìm mẫu", exact: true }).click();
+        const card = page.locator("article").filter({ hasText: "MINI-NOTES-V1" });
+        await card.getByRole("button", { name: "Chi tiết", exact: true }).click();
+        const guide = page.getByRole("dialog");
+        await guide.getByRole("heading", { name: "Tổng quan và phạm vi" }).waitFor();
+        await guide.getByRole("heading", { name: "Kế hoạch Sprint và nhiệm vụ" }).waitFor();
+        const downloadEvent = page.waitForEvent("download");
+        await guide.getByRole("button", { name: "Tải bộ khởi tạo ZIP" }).click();
+        const download = await downloadEvent;
+        const chunks = [];
+        for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+        const files = Object.keys(unzipSync(Buffer.concat(chunks))).sort();
+        assert.deepEqual(files, ["README.md", "data/sample.json", "demo.cjs", "package.json", "src/model.cjs", "test/acceptance.test.cjs"]);
+        await guide.getByRole("button", { name: /Close|Đóng/i }).click();
+      }
       const response = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/auth/logout") && r.request().method() === "POST");
       await signout.click();
       assert.equal((await response).status(), 204);

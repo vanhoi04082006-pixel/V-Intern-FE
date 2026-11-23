@@ -18,7 +18,7 @@
  *   · POST /project-templates/{id}/start
  *   · GET  /tasks/{id}/spec · GET /tasks/{id}/spec/source
  * ===================================================================== */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -91,7 +91,8 @@ import {
   type Project,
   type SlotInput,
 } from "@/ui-ux/lib/api/projects";
-import { startTemplateSession } from "@/lib/api/templates";
+import { startTemplateSession, setTemplateStatus } from "@/lib/api/templates";
+import { TemplateGuide } from "@/ui-ux/components/workspace/template-guide";
 import { cn } from "@/ui-ux/lib/utils";
 
 /* ------------------------------ hiển thị ------------------------------- */
@@ -156,18 +157,17 @@ function toIso(date: string): string | undefined {
  * MÀN CHÍNH
  * ===================================================================== */
 
-export default function ProjectsLibrary({ initialProjectId }: { initialProjectId?: string } = {}) {
+export default function ProjectsLibrary({ initialProjectId, initialTab }: { initialProjectId?: string; initialTab?: "projects" | "templates" } = {}) {
   const user = useApp((s) => s.user);
   const eyebrow = user?.role === "admin" ? "Sổ tay hành trình · Quản trị" : "Sổ tay hành trình · Giảng viên";
-  const [tab, setTab] = useState<"projects" | "templates">("projects");
+  const [tab, setTab] = useState<"projects" | "templates">(initialTab ?? (initialProjectId || user?.role === "admin" ? "projects" : "templates"));
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
       <StaffPageHeader
         eyebrow={eyebrow}
-        title="Dự án & Mẫu dự án"
-        sub="Kho dự án đang quản lý và thư viện mẫu dùng để mở phiên thực tập mới."
-        note="Dự án thư viện chưa có mentor có thể nhận làm của mình — xem cột người hướng dẫn."
+        title="Dự án & Thư viện mẫu"
+        sub="Mở đề bài, tải tài liệu hoặc khởi tạo phiên thực tập từ mẫu."
         icon={VShapes}
       />
       <ChipGroup
@@ -176,7 +176,7 @@ export default function ProjectsLibrary({ initialProjectId }: { initialProjectId
         onChange={setTab}
         options={[
           { value: "projects", label: "Dự án đang chạy" },
-          { value: "templates", label: "Mẫu dự án" },
+          { value: "templates", label: "Thư viện mẫu" },
         ]}
       />
       {tab === "projects" ? <ProjectsTab initialProjectId={initialProjectId} /> : <TemplatesTab />}
@@ -1141,42 +1141,33 @@ function ProposeChangeDialog({
 function TemplatesTab() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const { data, loading, error, reload } = useApi(() => listTemplates(page, 12), [page]);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("active");
+  const { data, loading, error, reload } = useApi(() => listTemplates({ page, pageSize: 12, search: query, status }), [page, query, status]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [specTaskId, setSpecTaskId] = useState<string | null>(null);
   const [specOpen, setSpecOpen] = useState(false);
   const [specSource, setSpecSource] = useState(false);
 
-  const items = useMemo(() => {
-    const list = data?.items ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q) || t.category?.toLowerCase().includes(q),
-    );
-  }, [data, search]);
-
+  const items = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setQuery(search.trim()); }}>
+        <div className="relative min-w-52 flex-1">
           <VSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]" />
-          <SketchInput
-            aria-label="Tìm mẫu dự án"
-            placeholder="Tìm mẫu theo mã, tên, lĩnh vực…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
+          <SketchInput aria-label="Tìm mẫu dự án" placeholder="Tìm theo mã hoặc tên…" value={search}
+            onChange={event => setSearch(event.target.value)} className="pl-9" />
         </div>
-        <InkButton variant="outline" size="sm" onClick={() => setCreating(true)}>
-          <VPlus size={15} /> Tạo mẫu (JSON)
-        </InkButton>
-      </div>
-
+        <select className="focus-ink min-h-11 rounded-lg border-2 bg-[var(--paper)] px-2" aria-label="Trạng thái mẫu" value={status}
+          onChange={event => { setStatus(event.target.value); setPage(1); }}>
+          <option value="active">Đang dùng</option><option value="archived">Đã lưu trữ</option>
+        </select>
+        <InkButton type="submit" variant="outline" size="sm">Tìm mẫu</InkButton>
+        <InkButton type="button" variant="outline" size="sm" onClick={() => setCreating(true)}><VPlus size={15} /> Tạo mẫu từ JSON</InkButton>
+      </form>
       {error ? (
         <SectionError message={error} onRetry={reload} />
       ) : loading ? (
@@ -1274,7 +1265,7 @@ function TemplatesTab() {
         </div>
       </SketchCard>
 
-      {detailId && <TemplateDetailDialog id={detailId} onClose={() => setDetailId(null)} />}
+      {detailId && <TemplateDetailDialog id={detailId} onClose={() => setDetailId(null)} onChanged={reload} />}
       <CreateTemplateDialog open={creating} onClose={setCreating} onCreated={reload} />
       {specOpen && specTaskId && (
         <TaskSpecDialog taskId={specTaskId} source={specSource} onClose={() => setSpecOpen(false)} />
@@ -1285,13 +1276,14 @@ function TemplatesTab() {
 
 /* ------------------------ chi tiết mẫu dự án ---------------------------- */
 
-function TemplateDetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function TemplateDetailDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const user = useApp(state => state.user);
   const { data: template, loading, error, reload } = useApi(() => getTemplate(id), [id]);
   const assessment = useApi(() => getTemplateAssessment(id), [id]);
   const revisions = useApi(() => listTemplateRevisions(id, 1, 20), [id]);
   const [revisionVersion, setRevisionVersion] = useState<number | null>(null);
   const [confirmStart, setConfirmStart] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState<"active" | "archived">();
   const [busy, setBusy] = useState(false);
   const [requestId, setRequestId] = useState("");
   const canStart = ["projects.manage", "sessions.manage", "tasks.manage"].every(permission => user?.permissions?.includes(permission));
@@ -1350,49 +1342,27 @@ function TemplateDetailDialog({ id, onClose }: { id: string; onClose: () => void
               </span>}
             </div>
 
-            {template.definition && (
-              <section aria-label="Nội dung mẫu" className="sketch-border-thin space-y-3 bg-[var(--paper)] p-3">
-                <p className="eyebrow">Nội dung learning package</p>
-                {template.definition.description && (
-                  <p className="text-sm leading-relaxed">{template.definition.description}</p>
-                )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Module">
-                    <ul className="list-inside list-disc text-[0.78rem]">
-                      {template.definition.modules.map((m) => <li key={m}>{m}</li>)}
-                    </ul>
-                  </Field>
-                  <Field label="Mục tiêu học tập">
-                    <ul className="list-inside list-disc text-[0.78rem]">
-                      {template.definition.learningObjectives.map((m) => <li key={m}>{m}</li>)}
-                    </ul>
-                  </Field>
-                  <Field label="Trong phạm vi">
-                    <ul className="list-inside list-disc text-[0.78rem]">
-                      {template.definition.scopeIn.map((m) => <li key={m}>{m}</li>)}
-                    </ul>
-                  </Field>
-                  <Field label="Ngoài phạm vi">
-                    <ul className="list-inside list-disc text-[0.78rem]">
-                      {template.definition.scopeOut.map((m) => <li key={m}>{m}</li>)}
-                    </ul>
-                  </Field>
-                </div>
-                {template.definition.roleDetails.length > 0 && (
-                  <div className="space-y-1.5">
-                    {template.definition.roleDetails.map((r) => (
-                      <div key={r.code} className="rounded-[9px] border-[1.5px] border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2">
-                        <p className="text-[0.8rem] font-bold">{r.title}</p>
-                        <p className="text-[0.72rem] text-[var(--ink-soft)]">
-                          Cần {r.countMin ?? "?"}–{r.countMax ?? "?"} · kỹ năng: {r.requiredSkills.join(", ") || "—"}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
+            <div className="flex flex-wrap gap-2">
+              {user?.role === "admin" && <InkButton variant="outline" size="sm" disabled={busy} onClick={() => setConfirmStatus(template.status === "active" ? "archived" : "active")}>
+                {template.status === "active" ? "Lưu trữ mẫu" : "Khôi phục mẫu"}
+              </InkButton>}
+              {confirmStatus && <div className="flex flex-wrap items-center gap-2">
+                <span>{confirmStatus === "active" ? "Khôi phục mẫu để dùng cho phiên mới?" : "Lưu trữ để dừng mở phiên mới từ mẫu?"}</span>
+                <InkButton variant="royal" size="sm" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await setTemplateStatus(template, confirmStatus);
+                    setConfirmStatus(undefined);
+                    reload();
+                    onChanged();
+                    toast.success("Đã cập nhật trạng thái mẫu.");
+                  } catch (error) { toast.error(errorMessage(error)); }
+                  finally { setBusy(false); }
+                }}>Xác nhận</InkButton>
+                <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmStatus(undefined)}>Hủy</InkButton>
+              </div>}
+            </div>
+            {template.definition && <TemplateGuide definition={template.definition} code={template.code} />}
             {/* Assessment */}
             <section aria-label="Bộ nghiệm thu" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
               <p className="eyebrow">Bộ nghiệm thu (staff-only) · phiên bản {assessment.data?.version ?? "?"}</p>
@@ -1537,7 +1507,14 @@ function CreateTemplateDialog({
         roles: ["backend"],
         recommendedTeamSize: 1,
         estimatedDurationDays: 4,
-        modules: [],
+        modules: ["Quản lý ghi chú"],
+        sprints: [{ name: "Viết và kiểm thử mô-đun", goal: "Hoàn thành và bàn giao chức năng ghi chú", durationDays: 4,
+          tasks: [{ key: "notes", title: "Tạo và liệt kê ghi chú", requirements: "Kiểm tra tiêu đề và trả danh sách theo thứ tự tạo.",
+            dod: ["Có test lưu ghi chú và từ chối tiêu đề rỗng."], role: "backend", storyPoints: 3 }] }],
+        documentation: "Đọc yêu cầu, tạo mô-đun, viết kiểm thử và ghi lại cách chạy trước khi nộp PR.",
+        dod: ["Kiểm thử đạt và nộp liên kết PR."],
+        rubricVersion: "task-review-v1",
+        scenarios: ["Tạo ghi chú hợp lệ, sau đó xác nhận ghi chú xuất hiện trong danh sách."],
         roleDetails: [],
         objectives: { business: "", learning: [], product: [] },
         scopeIn: [],
@@ -1554,11 +1531,13 @@ function CreateTemplateDialog({
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    let pkg: Record<string, unknown>;
+    let definition: Record<string, unknown>;
     try {
-      pkg = JSON.parse(learningPackage) as Record<string, unknown>;
+      const parsed: unknown = JSON.parse(learningPackage);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid template");
+      definition = parsed as Record<string, unknown>;
     } catch {
-      setFormError("Learning package chưa phải JSON hợp lệ.");
+      setFormError("Định nghĩa mẫu chưa phải JSON hợp lệ.");
       return;
     }
     let assessment: Record<string, unknown> | undefined;
@@ -1573,7 +1552,7 @@ function CreateTemplateDialog({
     setFormError(null);
     setBusy(true);
     try {
-      await createTemplate({ learningPackage: pkg, assessment: assessment ?? null });
+      await createTemplate({ ...definition, ...(assessment !== undefined && { assessment }) });
       toast.success("Đã tạo mẫu dự án mới.");
       onCreated();
       onClose(false);
@@ -1590,12 +1569,12 @@ function CreateTemplateDialog({
         <DialogHeader>
           <DialogTitle>Tạo mẫu dự án (nâng cao)</DialogTitle>
           <DialogDescription>
-            Mẫu cần một learning package đúng schema miền (prerequisites/setup/run/starterFiles…). Dành cho quản trị — dán JSON đã soạn sẵn.
+            Dán định nghĩa mẫu gồm mô tả, vai trò, Sprint, nhiệm vụ và tài liệu. Gói khởi tạo có thể đính kèm trong trường learningPackage.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-xs font-bold" htmlFor="tpl-pkg">Learning package (JSON) *</label>
+            <label className="text-xs font-bold" htmlFor="tpl-pkg">Định nghĩa mẫu (JSON) *</label>
             <SketchTextarea id="tpl-pkg" rows={10} value={learningPackage} onChange={(e) => setLearningPackage(e.target.value)} className="font-geist-mono text-[0.72rem]" />
           </div>
           <div className="space-y-1">

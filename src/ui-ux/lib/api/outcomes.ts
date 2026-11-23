@@ -20,10 +20,8 @@ import { array, record } from "./parse";
 import type {
   Certificate,
   Evaluation,
-  KpiRecord,
   NotificationItem,
   Role,
-  SalaryEntry,
 } from "@/ui-ux/lib/types";
 
 /* --------------------- helpers parse defensive --------------------- */
@@ -78,94 +76,6 @@ function parseEvaluation(value: unknown): Evaluation {
 
 export async function listMyEvaluations(): Promise<Evaluation[]> {
   return request("/intern/me/evaluations", (value) => parseItems(value, parseEvaluation));
-}
-
-/* --------------------------------- KPI --------------------------------- */
-
-function parseKpi(value: unknown): KpiRecord {
-  const v = record(value);
-  const period = isRec(v.period) ? v.period : {};
-  const metricsRaw = Array.isArray(v.metrics) ? v.metrics : Array.isArray(v.metricResults) ? v.metricResults : [];
-  return {
-    id: pickStr(v.id) ?? "",
-    period: pickStr(period.name, period.code, period.label, v.periodName) ?? "Kỳ KPI",
-    score: pickNum(v.score, v.totalScore, v.finalScore) ?? 0,
-    ruleVersion: pickStr(v.ruleVersion, v.rule_version) ?? "kpi-v1",
-    calculatedAt: pickStr(v.calculatedAt, v.calculated_at, v.createdAt) ?? new Date().toISOString(),
-    metrics: metricsRaw.map((raw) => {
-      const m = record(raw);
-      return {
-        code: pickStr(m.code, m.metricCode) ?? "metric",
-        label: pickStr(m.label, m.name, m.metricName) ?? "Chỉ số",
-        value: pickNum(m.value, m.metricValue) ?? 0,
-        display: pickStr(m.display, m.displayValue) ?? String(pickNum(m.value) ?? 0),
-        weight: pickNum(m.weight) ?? 0,
-        contribution: pickNum(m.contribution, m.points) ?? 0,
-      };
-    }),
-  };
-}
-
-export async function listMyKpi(): Promise<KpiRecord[]> {
-  return request("/intern/me/kpi", (value) => parseItems(value, parseKpi));
-}
-
-/* ------------------------------ virtual salary ------------------------------ */
-
-export interface MySalaryBalance {
-  balance: number;
-  /** Đơn vị ảo từ BE ("VND_VIRTUAL") — giữ `currency` tương thích màn cũ. */
-  unit: string;
-  currency: string;
-  virtual: boolean;
-  earnedThisPeriod: number;
-  entryCount: number;
-}
-
-export async function getMySalaryBalance(): Promise<MySalaryBalance> {
-  return request("/intern/me/virtual-salary", (value) => {
-    const v = record(value);
-    const latest = Array.isArray(v.latestEntries) ? v.latestEntries.length : 0;
-    return {
-      balance: pickNum(v.balance, v.total) ?? 0,
-      unit: pickStr(v.unit, v.currency) ?? "VND_VIRTUAL",
-      currency: pickStr(v.unit, v.currency) ?? "VND_VIRTUAL",
-      virtual: v.virtual === true,
-      earnedThisPeriod: pickNum(v.earnedThisPeriod) ?? 0,
-      entryCount: pickNum(v.entryCount) ?? latest,
-    };
-  });
-}
-
-/** type BE → nhãn hiển thị của màn KPI & Lương ảo. */
-function salaryTypeLabel(raw: string | null): SalaryEntry["type"] {
-  switch ((raw ?? "").toLowerCase()) {
-    case "kpi":
-    case "kpi_earned":
-    case "kpi-earned":
-      return "KPI";
-    case "bonus":
-    case "reward":
-      return "Thưởng";
-    default:
-      return "Điều chỉnh";
-  }
-}
-
-export async function listMySalaryLedger(): Promise<SalaryEntry[]> {
-  return request("/intern/me/virtual-salary/ledger?page=1&pageSize=50", (value) =>
-    parseItems(value, (raw) => {
-      const v = record(raw);
-      return {
-        id: pickStr(v.id) ?? "",
-        at: pickStr(v.createdAt, v.created_at, v.at, v.occurredAt) ?? new Date().toISOString(),
-        type: salaryTypeLabel(pickStr(v.type, v.sourceType)),
-        amount: pickNum(v.amount, v.value) ?? 0,
-        note: pickStr(v.description, v.note, v.reason, v.title) ?? "",
-        period: pickStr(v.periodName, v.period) ?? undefined,
-      };
-    }),
-  );
 }
 
 /* ------------------------------ certificates ------------------------------ */

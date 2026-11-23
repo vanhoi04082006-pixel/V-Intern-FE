@@ -85,7 +85,6 @@ import ProjectsLibrary from "@/ui-ux/components/staff-ext/projects-library";
 import AdminOverview from "@/ui-ux/components/staff/admin-overview";
 import AdminUsers from "@/ui-ux/components/staff/admin-users";
 import AdminQuestions from "@/ui-ux/components/staff/admin-questions";
-import AdminTemplates from "@/ui-ux/components/staff/admin-templates";
 import AdminRecruitment from "@/ui-ux/components/staff-ext/admin-recruitment";
 import AdminEvaluation from "@/ui-ux/components/staff-ext/admin-evaluation";
 import AdminKpi from "@/ui-ux/components/staff-ext/admin-kpi";
@@ -596,7 +595,7 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "audit": return <AdminAudit />;
     case "activity": return <AdminAudit initialTab="activity" />;
     case "questions": return <AdminQuestions />;
-    case "templates": return <AdminTemplates />;
+    case "templates": return <ProjectsLibrary initialTab="templates" />;
     case "cycles": return <AdminEvaluation />;
     case "kpi": return <AdminKpi />;
     case "salary": return <AdminKpi initialTab="salary" />;

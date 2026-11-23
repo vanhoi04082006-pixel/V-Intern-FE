@@ -20,7 +20,7 @@ jobs:
     env:
       LIVE_BE_ROOT: ${{ github.workspace }}/V-INTERN-BE
       # Update only through a reviewed compatibility PR; see docs/testing/project-first-fullstack-gate.md.
-      COMPATIBLE_BE_SHA: cb2cf860cf083cc38e3b4f7a235769f4e119e4e0
+      COMPATIBLE_BE_SHA: a57584328173c6a53ed617fdee717f5f15faf0d2
       NODE_ENV: test
       DB_HOST: localhost
       DB_PORT: "1433"
@@ -136,11 +136,6 @@ jobs:
       - name: 01 - Create disposable application fixtures
         working-directory: V-INTERN-FE
         run: node scripts/phase715-dev-fixtures.mjs
-      - name: UI-UX primary workspace login, restore and logout
-        working-directory: V-INTERN-FE
-        env:
-          VINTERN_CHROMIUM_CHANNEL: chrome
-        run: node scripts/ui-ux-primary-live.mjs
       - name: 02 - Recruitment, interview and authentication
         working-directory: V-INTERN-FE
         run: node scripts/phase715-live-browser.mjs
@@ -172,6 +167,11 @@ jobs:
       - name: G2 mini-project authoring and pinned learner package
         working-directory: V-INTERN-FE
         run: node scripts/mini-project-library-live.mjs
+      - name: UI-UX primary sessions and teaching package download
+        working-directory: V-INTERN-FE
+        env:
+          VINTERN_CHROMIUM_CHANNEL: chrome
+        run: node scripts/ui-ux-primary-live.mjs
       - name: 09 - Role navigation and routes
         working-directory: V-INTERN-FE
         run: node scripts/phase7-navigation-live.mjs

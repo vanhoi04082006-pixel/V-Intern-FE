@@ -61,6 +61,8 @@ export function parseKpi(value: unknown) {
     status: oneOf(v.status, ["calculated", "insufficient_data"]),
     finalScore: nullable(v.finalScore, number),
     calculatedAt: string(v.calculatedAt),
+    ...(v.periodId === undefined ? {} : { periodId: nullable(v.periodId, string) }),
+    ...(v.period == null ? {} : { periodName: nullable(record(v.period).name ?? null, string) }),
   };
 }
 export function parseKpiDetail(value: unknown) {
@@ -95,6 +97,7 @@ export function parseLedger(value: unknown) {
     unit: string(v.unit),
     description: string(v.description),
     createdAt: string(v.createdAt),
+    ...(v.kpiPeriodId === undefined ? {} : { kpiPeriodId: nullable(v.kpiPeriodId, string) }),
   };
 }
 export function parseSalary(value: unknown) {
@@ -294,11 +297,11 @@ export const getKpi = (id: string, signal?: AbortSignal) =>
   request(`/intern/me/kpi/${encodeURIComponent(id)}`, parseKpiDetail, {
     signal,
   });
-export const getSalary = (signal?: AbortSignal) =>
-  request("/intern/me/virtual-salary", parseSalary, { signal });
-export const getLedger = (page: number, signal?: AbortSignal) =>
+export const getSalary = (signal?: AbortSignal, kpiPeriodId?: string) =>
+  request(`/intern/me/virtual-salary${kpiPeriodId ? `?kpiPeriodId=${encodeURIComponent(kpiPeriodId)}` : ""}`, parseSalary, { signal });
+export const getLedger = (page: number, signal?: AbortSignal, kpiPeriodId?: string) =>
   request(
-    `/intern/me/virtual-salary/ledger?page=${page}&pageSize=20`,
+    `/intern/me/virtual-salary/ledger?${new URLSearchParams({ page: String(page), pageSize: "20", ...(kpiPeriodId && { kpiPeriodId }) })}`,
     (value) => {
       const v = record(value);
       const total = number(v.total);

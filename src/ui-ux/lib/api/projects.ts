@@ -10,6 +10,8 @@
  *   · GET /projects/filter-options                  → object phẳng
  * ===================================================================== */
 import { request } from "./client";
+import { parseLearningPackage, type LearningPackage } from "@/lib/api/template-materials";
+import type { TemplateQuery } from "@/lib/api/templates";
 import { array, nullable, number, parsePage, record, string } from "./parse";
 
 /* ------------------------------- types --------------------------------- */
@@ -112,7 +114,30 @@ export interface TemplateDefinition {
   scopeOut: string[];
   functionalRequirements: string[];
   businessRules: string[];
+  nonFunctionalRequirements: string[];
+  architecture: { overview: string | null; entities: string[]; apiSuggestions: string[]; frontendPages: string[] } | null;
+  expectedOutcome: string | null;
+  deliverables: string[];
+  artifacts: string[];
+  dod: string[];
+  qualityGates: string[];
+  scenarios: string[];
+  documentation: string | null;
+  learningPackage: LearningPackage | null;
+  sprints: TemplateSprint[];
+  milestones: { title: string; day: number | null; taskKeys: string[]; acceptance: string | null }[];
   roleDetails: TemplateRoleDetail[];
+}
+
+interface TemplateSprint {
+  name: string;
+  goal: string | null;
+  durationDays: number | null;
+  tasks: {
+    key: string | null; title: string; requirements: string | null; expectedOutput: string | null;
+    role: string | null; storyPoints: number | null; estimatedHours: number | null;
+    dependsOn: string[]; dod: string[]; skillTags: string[];
+  }[];
 }
 
 export interface ProjectTemplate {
@@ -218,6 +243,9 @@ export function parseTemplateDefinition(value: unknown): TemplateDefinition | nu
   if (value === null || value === undefined) return null;
   const v = record(value);
   const objectives = v.objectives === null || v.objectives === undefined ? {} : record(v.objectives);
+  const architecture = v.architecture == null ? null : record(v.architecture);
+  const outputs = v.expectedOutputs == null ? {} : record(v.expectedOutputs);
+  const acceptance = v.acceptance == null ? {} : record(v.acceptance);
   return {
     code: nullable(v.code, string),
     slug: nullable(v.slug, string),
@@ -237,6 +265,31 @@ export function parseTemplateDefinition(value: unknown): TemplateDefinition | nu
     scopeOut: strList(v.scopeOut),
     functionalRequirements: strList(v.functionalRequirements),
     businessRules: strList(v.businessRules),
+    nonFunctionalRequirements: strList(v.nonFunctionalRequirements),
+    architecture: architecture && {
+      overview: nullable(architecture.overview, string), entities: strList(architecture.entities),
+      apiSuggestions: strList(architecture.apiSuggestions), frontendPages: strList(architecture.frontendPages),
+    },
+    expectedOutcome: nullable(v.expectedOutcome, string),
+    deliverables: strList(outputs.deliverables), artifacts: strList(outputs.artifacts),
+    dod: Array.from(new Set([...strList(v.dod), ...strList(acceptance.definitionOfDone)])),
+    qualityGates: strList(acceptance.qualityGates), scenarios: strList(v.scenarios),
+    documentation: nullable(v.documentation, string),
+    learningPackage: parseLearningPackage(v.learningPackage),
+    sprints: array(v.sprints ?? [], raw => {
+      const sprint = record(raw);
+      return { name: string(sprint.name), goal: nullable(sprint.goal, string), durationDays: nullable(sprint.durationDays, number),
+        tasks: array(sprint.tasks ?? [], rawTask => {
+          const task = record(rawTask);
+          return { key: nullable(task.key, string), title: string(task.title), requirements: nullable(task.requirements, string),
+            expectedOutput: nullable(task.expectedOutput, string), role: nullable(task.role, string), storyPoints: nullable(task.storyPoints, number),
+            estimatedHours: nullable(task.estimatedHours, number), dependsOn: strList(task.dependsOn), dod: strList(task.dod), skillTags: strList(task.skillTags) };
+        }) };
+    }),
+    milestones: array(v.milestones ?? [], raw => {
+      const milestone = record(raw);
+      return { title: string(milestone.title), day: nullable(milestone.day, number), taskKeys: strList(milestone.taskKeys), acceptance: nullable(milestone.acceptance, string) };
+    }),
     roleDetails: Array.isArray(v.roleDetails)
       ? v.roleDetails.map((raw) => {
           const r = record(raw);
@@ -489,11 +542,14 @@ export async function applyProjectChange(changeId: string): Promise<Record<strin
 /* ------------------------------ templates ------------------------------- */
 
 export async function listTemplates(
-  page = 1,
-  pageSize = 20,
+  { page = 1, pageSize = 20, search, status, difficulty, category, sort }: TemplateQuery = {},
 ): Promise<{ items: ProjectTemplate[]; total: number; totalPages: number }> {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  for (const [key, value] of Object.entries({ search, status, difficulty, category, sort })) {
+    if (value) params.set(key, value);
+  }
   const body = await request(
-    `/project-templates?page=${page}&pageSize=${pageSize}`,
+    `/project-templates?${params}`,
     (v) => parsePage(v, parseTemplate),
   );
   return { items: body.items, total: body.total, totalPages: body.totalPages };
@@ -538,20 +594,7 @@ export async function getTemplateRevisionAssessment(
   );
 }
 
-/** Khởi tạo dự án mới từ template (POST /project-templates/{id}/start, body {}). */
-export async function startTemplate(id: string): Promise<Record<string, unknown>> {
-  return request(`/project-templates/${encodeURIComponent(id)}/start`, (v) => record(v), {
-    method: "POST",
-    body: {},
-  });
-}
-
-export interface CreateTemplateInput {
-  learningPackage: Record<string, unknown>;
-  assessment?: Record<string, unknown> | null;
-}
-
-export async function createTemplate(input: CreateTemplateInput): Promise<ProjectTemplate> {
+export async function createTemplate(input: Record<string, unknown>): Promise<ProjectTemplate> {
   return request("/project-templates", parseTemplate, { method: "POST", body: input });
 }
 

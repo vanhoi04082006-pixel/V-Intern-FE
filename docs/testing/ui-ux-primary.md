@@ -8,6 +8,10 @@ Trong bản mặc định, các đường dẫn workspace `/admin`, `/instructor
 
 Trang quên mật khẩu hướng dẫn liên hệ người phụ trách tuyển dụng hoặc quản trị viên. Backend hiện hỗ trợ đổi mật khẩu khi đã đăng nhập và cấp lại chứng danh phỏng vấn từ màn quản lý hồ sơ.
 
+Giảng viên vào **Dự án & Mẫu** để mở ngay thư viện. Danh sách tìm kiếm và phân trang qua API. Chi tiết hiển thị đề bài, quy tắc nghiệp vụ, kiến trúc, Sprint, nhiệm vụ, mốc, tiêu chí bàn giao và gói khởi tạo ZIP khi mẫu có học liệu. Mẫu cũ thiếu gói ZIP vẫn xem được đề bài và kế hoạch. Sinh viên tải đúng gói được ghim theo phiên. ZIP chỉ xây từ học liệu công khai và dữ liệu mẫu của định nghĩa đang xem.
+
+KPI lấy điểm từ danh sách kỳ và mở nguồn điểm bằng API chi tiết. Lương ảo phân trang ở backend theo kỳ. Số dư toàn cục và thu nhập theo kỳ hiển thị từ hai trường riêng của API.
+
 ## Chạy local
 
 Chạy tại repo frontend với Node 22 và cài qua `npm ci`. Trên máy Windows dùng `manual-runtime/Use-ProjectStorage.ps1` từ workspace gốc trước khi chạy npm. `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1` chọn NestJS local. Đặt biến trước khi build production. `npm run build` kiểm TypeScript. `npm run start` phục vụ mặc định ở cổng 3001.

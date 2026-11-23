@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { getOwnProject } from "@/lib/api/work";
 import { getWorkspace } from "@/lib/api/workspace";
-import { getOwnProjectPackage, type LearningPackage } from "@/lib/api/template-materials";
+import { getOwnProjectPackage } from "@/lib/api/template-materials";
+import { ApiError } from "@/lib/auth/api-client";
 import { ownParticipation } from "@/lib/api/participation";
 import { getCertificate, getCertificatePdf, getEvaluation, getKpi } from "@/lib/api/outcomes";
 import { InkBadge, SketchCard, formatDateVN } from "@/ui-ux/components/notebook/ui";
@@ -11,12 +12,21 @@ import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { EmptyState, PencilLines, SectionError, StaffPageHeader } from "@/ui-ux/components/staff/staff-kit";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
+import { LearningFiles } from "./template-guide";
 
 export function StudentProject() {
   const workspace = useApi(getWorkspace, []);
   const assignment = workspace.data?.assignment;
   const project = useApi(() => assignment ? getOwnProject() : Promise.resolve(null), [assignment?.project.id]);
-  const learning = useApi(() => assignment ? getOwnProjectPackage(assignment.project.id) : Promise.resolve(null), [assignment?.project.id]);
+  const learning = useApi(async () => {
+    if (!assignment) return null;
+    try {
+      return await getOwnProjectPackage(assignment.project.id);
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) return null;
+      throw error;
+    }
+  }, [assignment?.project.id]);
   return <div className="space-y-4">
     <StaffPageHeader eyebrow="Không gian làm việc" title="Dự án thực tập" />
     {workspace.loading || project.loading ? <PencilLines rows={3} />
@@ -31,23 +41,10 @@ export function StudentProject() {
               <p>{workspace.data?.taskSummary.done}/{workspace.data?.taskSummary.total} nhiệm vụ hoàn thành</p>
               <div className="flex flex-wrap gap-2">{project.data.technologies.map(tech => <InkBadge key={tech} tone="blue">{tech}</InkBadge>)}</div>
               {learning.error && <SectionError message={learning.error} onRetry={learning.reload} />}
-              {learning.data?.learningPackage && <LearningPackageCard definition={learning.data.learningPackage} />}
+              {learning.data?.learningPackage && <LearningFiles material={learning.data.learningPackage} code={learning.data.templateCode} />}
               <div className="flex flex-wrap gap-2"><InkLink href="/intern/work">Công việc</InkLink><InkLink href="/intern/sprint">Sprint Board</InkLink><InkLink href="/intern/github">Kho mã GitHub</InkLink></div>
             </SketchCard>}
   </div>;
-}
-
-function LearningPackageCard({ definition }: { definition: LearningPackage }) {
-  return <section className="space-y-3 border-y border-dashed py-4">
-    <h3 className="font-extrabold">Tài liệu khởi động dự án</h3>
-    {definition.prerequisites.length > 0 && <ul className="list-inside list-disc">{definition.prerequisites.map((item, index) => <li key={index}>{item}</li>)}</ul>}
-    <p className="whitespace-pre-wrap">{definition.setup}</p>
-    <p className="whitespace-pre-wrap">{definition.run}</p>
-    {[...definition.starterFiles, ...(definition.sampleData ?? [])].map((file, index) => <details key={index}>
-      <summary className="focus-ink cursor-pointer break-all font-mono text-sm">{file.path}</summary>
-      <pre className="max-h-80 overflow-auto rounded-lg bg-[var(--paper)] p-3 text-xs">{file.content}</pre>
-    </details>)}
-  </section>;
 }
 
 export function StudentParticipation() {
