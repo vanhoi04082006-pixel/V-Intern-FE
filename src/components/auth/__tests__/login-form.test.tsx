@@ -63,9 +63,9 @@ describe("LoginForm", () => {
     expect(
       screen.getByRole("button", { name: "Tiếp tục với Google" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Đăng ký ngay" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Nộp hồ sơ ứng tuyển" })).toHaveAttribute(
       "href",
-      "/register",
+      "/apply",
     );
   });
 

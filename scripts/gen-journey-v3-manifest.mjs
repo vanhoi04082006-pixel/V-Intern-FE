@@ -72,7 +72,6 @@ function accessRoles(route, entry) {
 const routeInteractionMap = {
   "/login": ["intern-login", "admin-login", "instructor-login", "intern-onboarding-login"],
   "/forgot-password": ["public-forgot-password-submit"],
-  "/register": ["public-register-submit"],
   "/verify": ["public-verify-certificate"],
   "/apply": ["public-apply-render"],
   "/change-password": ["intern-change-password-render"],

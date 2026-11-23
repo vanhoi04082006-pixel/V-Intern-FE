@@ -256,7 +256,6 @@ try {
   for (const route of [
     "/",
     "/login",
-    "/register",
     "/forgot-password",
     "/verify",
   ]) {
@@ -268,8 +267,9 @@ try {
       `${route} is missing`,
     );
   }
+  assert.equal((await publicPage.goto(base + "/register")).status(), 404);
   results.push({
-    name: "Public landing/login/register/forgot/verify routes resolve; unsupported Auth actions remain explicit contract gaps",
+    name: "Public landing/login/forgot/verify routes resolve and public registration is unavailable",
     status: "PASS",
   });
   await publicContext.close();

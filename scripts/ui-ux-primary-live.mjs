@@ -43,16 +43,23 @@ try {
       await expectWorkspace();
       if (role === "instructor") {
         await page.goto(`${root}#/instructor/projects`);
-        const library = page.getByRole("button", { name: "Thư viện mẫu", exact: true });
+        const library = page.getByRole("link", { name: "Thư viện mẫu", exact: true });
         await library.waitFor();
-        assert.equal(await library.getAttribute("aria-pressed"), "true");
+        assert.equal(await library.getAttribute("aria-current"), "page");
         const search = page.getByRole("textbox", { name: "Tìm mẫu dự án" });
         await search.fill("MINI-NOTES-V1");
         await page.getByRole("button", { name: "Tìm mẫu", exact: true }).click();
         const card = page.locator("article").filter({ hasText: "MINI-NOTES-V1" });
-        await card.getByRole("button", { name: "Chi tiết", exact: true }).click();
-        const guide = page.getByRole("dialog");
+        const authBeforeDetail = authStatuses.length;
+        await card.getByRole("link", { name: "Chi tiết", exact: true }).click();
+        await page.waitForURL(url => /\/instructor\/templates\/[a-f0-9-]+$/i.test(url.hash || url.pathname));
+        const guide = page.locator("#workspace-content");
         await guide.getByRole("heading", { name: "Tổng quan và phạm vi" }).waitFor();
+        await guide.getByRole("heading", { name: "Kế hoạch Sprint và nhiệm vụ" }).waitFor();
+        assert.equal(await guide.getByRole("heading", { level: 1 }).count(), 1);
+        assert.equal(await page.getByRole("dialog").count(), 0);
+        assert.equal(authStatuses.length, authBeforeDetail);
+        await page.reload();
         await guide.getByRole("heading", { name: "Kế hoạch Sprint và nhiệm vụ" }).waitFor();
         const downloadEvent = page.waitForEvent("download");
         await guide.getByRole("button", { name: "Tải bộ khởi tạo ZIP" }).click();
@@ -61,7 +68,8 @@ try {
         for await (const chunk of await download.createReadStream()) chunks.push(chunk);
         const files = Object.keys(unzipSync(Buffer.concat(chunks))).sort();
         assert.deepEqual(files, ["README.md", "data/sample.json", "demo.cjs", "package.json", "src/model.cjs", "test/acceptance.test.cjs"]);
-        await guide.getByRole("button", { name: /Close|Đóng/i }).click();
+        await guide.getByRole("link", { name: "Quay lại thư viện mẫu" }).click();
+        await page.getByRole("heading", { name: "Dự án & Thư viện mẫu" }).waitFor();
       }
       const response = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/auth/logout") && r.request().method() === "POST");
       await signout.click();

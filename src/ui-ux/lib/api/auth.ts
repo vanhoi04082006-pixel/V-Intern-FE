@@ -4,7 +4,6 @@
  *  POST /auth/login   {email, password}
  *      → {accessToken, user: {id, email, displayName, status, roles[], permissions[]}}
  *  GET  /auth/me      → principal phẳng {id, email, displayName, status, roles[], permissions[]}
- *  POST /auth/register {fullName, email, password, acceptedTerms:true} → 201 {message?}
  *  POST /auth/logout  (Bearer) → 204, revoke refresh cookie
  *  POST /auth/change-password {currentPassword, newPassword} → 201, clear cookie
  * ===================================================================== */
@@ -111,19 +110,6 @@ export async function login(email: string, password: string): Promise<LoginResul
     user: principalToSessionUser(principal),
     permissions: principal.permissions,
   };
-}
-
-export async function register(name: string, email: string, password: string): Promise<string> {
-  const body = await apiFetch("/auth/register", {
-    method: "POST",
-    body: { fullName: name, email, password, acceptedTerms: true },
-  });
-  const v = record(body);
-  const message =
-    typeof v.message === "string"
-      ? v.message
-      : `Chào ${name.split(" ").at(-1)}! Tài khoản sinh viên đã được tạo. Đăng nhập để bắt đầu hành trình.`;
-  return message;
 }
 
 /** Đổi mật khẩu (min 12 ký tự) — BE xoá refresh cookie → đăng nhập lại. */

@@ -225,6 +225,7 @@ export interface RoundApplicationDetail {
   hasCv: boolean;
   timeline: ApplicationTimelineEntry[];
   booking: ApplicationBooking | null;
+  quality?: { score: number | null; rubricVersion: number; emailStatus: string | null; reasons: string[] };
   analysisFactsPresent: boolean;
   analysisMatchScore: number | null;
   analysisMatchLabel: string | null;
@@ -246,6 +247,7 @@ function parseBooking(value: unknown): ApplicationBooking | null {
 function parseApplicationDetail(value: unknown): RoundApplicationDetail {
   const v = record(value);
   const analysis = v.analysis === null || v.analysis === undefined ? null : record(v.analysis);
+  const quality = analysis?.quality ? record(analysis.quality) : null;
   const match = analysis && analysis.match !== null && analysis.match !== undefined
     ? record(analysis.match)
     : null;
@@ -267,6 +269,7 @@ function parseApplicationDetail(value: unknown): RoundApplicationDetail {
           };
         }),
     booking: parseBooking(v.booking),
+    ...(quality ? { quality: { score: nullable(quality.score, number), rubricVersion: number(quality.rubricVersion), emailStatus: nullable(quality.emailStatus, string), reasons: Object.values(record(quality.assessments)).map(raw => string(record(raw).reason)) } } : {}),
     analysisFactsPresent: analysis !== null && analysis.facts !== null && analysis.facts !== undefined,
     analysisMatchScore: match ? nullable(match.score, number) : null,
     analysisMatchLabel: match

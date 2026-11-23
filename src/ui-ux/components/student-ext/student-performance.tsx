@@ -28,7 +28,6 @@ import {
   MarginNote,
   NoteCard,
   SketchCard,
-  StampMoc,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
@@ -118,9 +117,6 @@ function MetricsBoard({ data }: { data: MyPerformance }) {
   const m = data.metrics;
   return (
     <SketchCard as="section" className="relative p-5 pt-8">
-      <StampMoc tone="red" rotate={-7} className="!text-[0.64rem] absolute right-5 top-5 hidden sm:block">
-        CHỈ SỐ THẬT
-      </StampMoc>
       <div className="flex flex-wrap items-start gap-3">
         <span
           className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]"

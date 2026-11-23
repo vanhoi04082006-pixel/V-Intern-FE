@@ -70,6 +70,7 @@ import {
   leaveApplication,
   listPublicRounds,
   requestApplicationAccess,
+  requestCandidateCredentialResend,
   submitApplication,
   supplementMyCv,
   validateCvFile,
@@ -104,12 +105,17 @@ const ROUND_WINDOW_META: Record<RoundWindowState, { label: string; tone: string 
 const CANDIDATE_STATUS_META: Record<string, { label: string; tone: string }> = {
   unverified: { label: "Chờ xác thực email", tone: "amber" },
   verified: { label: "Đã xác thực", tone: "green" },
-  analysing: { label: "Đang phân tích CV", tone: "blue" },
+  queued: { label: "Chờ chấm CV", tone: "blue" },
+  analyzing: { label: "Đang phân tích CV", tone: "blue" },
+  needs_information: { label: "Cần bổ sung CV", tone: "amber" },
+  waitlisted: { label: "Đang chờ lịch phỏng vấn", tone: "amber" },
+  deferred: { label: "Chờ đợt tiếp theo", tone: "amber" },
+  cv_rejected: { label: "CV chưa đạt", tone: "red" },
   analysed: { label: "Đã phân tích CV", tone: "blue" },
   booked: { label: "Đã đặt lịch phỏng vấn", tone: "mint" },
   interviewing: { label: "Đang phỏng vấn", tone: "blue" },
   passed: { label: "Đạt vòng phỏng vấn", tone: "green" },
-  failed: { label: "Chưa đạt", tone: "red" },
+  failed: { label: "Cần người phụ trách kiểm tra", tone: "red" },
   hired: { label: "Được tuyển", tone: "mint" },
   rejected: { label: "Không phù hợp", tone: "red" },
   withdrawn: { label: "Đã rút hồ sơ", tone: "neutral" },
@@ -165,39 +171,57 @@ export default function ApplyPortal() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [replaceBusy, setReplaceBusy] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState(false);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
-  const emailVerification = useRef<Promise<unknown> | null>(null);
+  const emailVerification = useRef<{ token: string; promise: Promise<unknown> } | null>(null);
 
   /* Khi mở cổng: thử cookie candidate — còn hiệu lực thì thẳng vào hồ sơ. */
   useEffect(() => {
     let alive = true;
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("verify");
-    if (token && !emailVerification.current) {
-      emailVerification.current = verifyApplication(token);
-      const cleanUrl = new URL(window.location.href);
-      cleanUrl.hash = "/apply";
-      window.history.replaceState(window.history.state, "", cleanUrl);
-    }
-    const verification = emailVerification.current;
-    (verification ?? Promise.resolve()).then(() => getMyApplication())
-      .then((app) => {
-        if (!alive) return;
-        setProfile(app);
-        setPhase("profile");
-      })
-      .catch((error: unknown) => {
-        if (alive && verification) {
-          setPhase("verify");
-          toast.error(errorMessage(error));
+    let sequence = 0;
+    const load = () => {
+      const current = ++sequence;
+      const token = new URLSearchParams(window.location.hash.slice(1)).get("verify");
+      if (token) {
+        if (emailVerification.current?.token !== token) {
+          emailVerification.current = { token, promise: verifyApplication(token) };
         }
-      })
-      .finally(() => {
-        if (alive) setCheckingSession(false);
-      });
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.hash = "/apply";
+        window.history.replaceState(window.history.state, "", cleanUrl);
+      }
+      const verification = emailVerification.current?.promise;
+      void (verification ?? Promise.resolve()).then(() => getMyApplication())
+        .then((app) => {
+          if (!alive || current !== sequence) return;
+          setProfile(app);
+          setPhase("profile");
+        })
+        .catch((error: unknown) => {
+          if (alive && current === sequence && verification) {
+            setPhase("verify");
+            toast.error(errorMessage(error));
+          }
+        })
+        .finally(() => {
+          if (alive && current === sequence) {
+            emailVerification.current = null;
+            setCheckingSession(false);
+          }
+        });
+    };
+    const onVerificationLink = () => {
+      if (!new URLSearchParams(window.location.hash.slice(1)).has("verify")) return;
+      setCheckingSession(true);
+      load();
+    };
+    window.addEventListener("hashchange", onVerificationLink);
+    load();
     return () => {
       alive = false;
+      window.removeEventListener("hashchange", onVerificationLink);
     };
   }, []);
 
@@ -351,7 +375,7 @@ export default function ApplyPortal() {
     setLeaveBusy(true);
     try {
       await leaveApplication();
-      toast.success("Đã rút hồ sơ. Hẹn gặp ở đợt tuyển sau nhé!");
+      toast.success("Đã thoát phiên truy cập hồ sơ.");
       setLeaveOpen(false);
       setProfile(null);
       setSelectedRound(null);
@@ -778,7 +802,7 @@ export default function ApplyPortal() {
                             {profile.matchedRole}
                           </InkBadge>
                         ) : (
-                          <span className="text-[var(--ink-soft)]">Đang chờ phân tích CV</span>
+                          <span className="text-[var(--ink-soft)]">{["queued", "analyzing"].includes(profile.status) ? "Đang phân tích CV" : "Chưa có vị trí phù hợp"}</span>
                         )}
                       </dd>
                     </div>
@@ -811,6 +835,29 @@ export default function ApplyPortal() {
                       </>
                     )}
                   </dl>
+                  {profile.booking?.status === "confirmed" && (
+                    <section className="mt-4 space-y-2 rounded-lg border border-dashed p-3 text-sm" aria-label="Thông tin đăng nhập phỏng vấn">
+                      <h2 className="font-bold">Thông tin đăng nhập phỏng vấn</h2>
+                      <p>
+                        {["accepted", "delivered"].includes(profile.credentialMailStatus ?? "")
+                          ? "Dịch vụ gửi thư đã tiếp nhận email đăng nhập."
+                          : ["dead", "bounced", "expired", "uncertain"].includes(profile.credentialMailStatus ?? "")
+                            ? "Kiểm tra thư rác hoặc liên hệ người phụ trách nếu chưa nhận được thông tin đăng nhập."
+                            : "Email đăng nhập được xếp gửi ngay sau khi lịch được xác nhận."}
+                      </p>
+                      {profile.credentialCanResend && (
+                        <InkButton variant="outline" size="sm" disabled={credentialBusy} onClick={async () => {
+                          setCredentialBusy(true);
+                          try {
+                            await requestCandidateCredentialResend();
+                            toast.success("Đã yêu cầu gửi lại email đăng nhập.");
+                            await loadProfile();
+                          } catch (error) { toast.error(errorMessage(error)); }
+                          finally { setCredentialBusy(false); }
+                        }}>{credentialBusy ? "Đang gửi…" : "Gửi lại email đăng nhập"}</InkButton>
+                      )}
+                    </section>
+                  )}
 
                   {/* Dòng thời gian */}
                   {profile.timeline.length > 0 && (
@@ -851,6 +898,7 @@ export default function ApplyPortal() {
                     >
                       <VDownload size={14} /> {downloadBusy ? "Đang tải…" : "Tải CV đã nộp"}
                     </InkButton>
+                    {["needs_information", "failed", "waitlisted"].includes(profile.status) && <>
                     <input
                       ref={replaceInputRef}
                       id="replace-cv"
@@ -874,11 +922,12 @@ export default function ApplyPortal() {
                         <VUpload size={14} /> {replaceBusy ? "Đang tải lên…" : "Thay CV mới"}
                       </span>
                     </label>
+                    </>}
                     <InkButton variant="ghost" size="sm" onClick={loadProfile} disabled={profileLoading}>
                       Làm mới
                     </InkButton>
                     <InkButton variant="ghost" size="sm" className="!text-[var(--danger)]" onClick={() => setLeaveOpen(true)}>
-                      <VLogout size={14} /> Rút hồ sơ
+                      <VLogout size={14} /> Thoát hồ sơ
                     </InkButton>
                   </div>
                 </>
@@ -1003,15 +1052,14 @@ export default function ApplyPortal() {
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <DialogContent className="rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-extrabold">Rút hồ sơ ứng tuyển?</DialogTitle>
+            <DialogTitle className="font-extrabold">Thoát phiên truy cập hồ sơ?</DialogTitle>
             <DialogDescription className="text-[var(--ink-soft)]">
-              Hồ sơ và lịch phỏng vấn (nếu có) sẽ bị hủy, phiên truy cập hiện tại bị xóa. Hành động
-              này không thể hoàn tác.
+              Bạn có thể xác thực lại email để tiếp tục theo dõi hồ sơ và lịch phỏng vấn.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <InkButton variant="ghost" size="sm" onClick={() => setLeaveOpen(false)} disabled={leaveBusy}>
-              Giữ lại hồ sơ
+              Ở lại
             </InkButton>
             <InkButton
               variant="outline"
@@ -1020,7 +1068,7 @@ export default function ApplyPortal() {
               onClick={confirmLeave}
               disabled={leaveBusy}
             >
-              <VLogout size={14} /> {leaveBusy ? "Đang rút…" : "Xác nhận rút hồ sơ"}
+              <VLogout size={14} /> {leaveBusy ? "Đang thoát…" : "Xác nhận thoát"}
             </InkButton>
           </DialogFooter>
         </DialogContent>

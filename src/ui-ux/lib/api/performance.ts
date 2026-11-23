@@ -9,6 +9,7 @@
  *   · GET /performance/interns/{userId}/ai-recommendations → object phẳng
  *     (404 AI_RECOMMENDATION_NOT_AVAILABLE khi chưa có snapshot).
  * ===================================================================== */
+import type { StudentCvInfo } from "@/ui-ux/components/workspace/student-cv";
 import { request } from "./client";
 import { array, nullable, number, record, string } from "./parse";
 
@@ -102,6 +103,7 @@ export interface TrendPoint {
 }
 
 export interface StudentPerformanceDetail {
+  cv: StudentCvInfo | null;
   profile: StudentProfile;
   interview: StudentInterview | null;
   metrics: PerformanceMetrics;
@@ -208,12 +210,14 @@ export async function getInternPerformanceDetail(
     (v) => {
       const r = record(v);
       const profile = record(r.profile);
+      const cv = r.cv ? record(r.cv) : null;
       const interviewRaw =
         r.interview === null || r.interview === undefined ? null : record(r.interview);
       const tasks = r.tasks === null || r.tasks === undefined ? {} : record(r.tasks);
       const strList = (x: unknown): string[] =>
         Array.isArray(x) ? x.filter((i): i is string => typeof i === "string") : [];
       return {
+        cv: cv && (cv.format === "pdf" || cv.format === "docx") ? { format: cv.format, revision: number(cv.revision), roundName: string(cv.roundName), roleCode: string(cv.roleCode), createdAt: string(cv.createdAt) } : null,
         profile: {
           id: nullable(profile.id, string) ?? "",
           displayName: nullable(profile.displayName, string) ?? "",

@@ -88,7 +88,6 @@ const PLAN = {
     routes: [
       { route: "/", url: "/", slug: "landing" },
       { route: "/login", url: "/login", slug: "login" },
-      { route: "/register", url: "/register", slug: "register" },
       { route: "/forgot-password", url: "/forgot-password", slug: "forgot-password" },
       { route: "/verify", url: "/verify?code=VC-2026-000123-XK4T", slug: "verify" },
       { route: "/apply", url: "/apply", slug: "apply" },
@@ -540,23 +539,10 @@ async function runInteractions(browser) {
       push("public-forgot-password-submit", "public", "/forgot-password", "Gửi yêu cầu quên mật khẩu — thấy phản hồi", false, null, e);
     }
     try {
-      // register: điền form → submit → feedback/redirect
-      await page.goto(`${BASE}/register`, { waitUntil: "load", timeout: 60_000 });
-      await page.waitForTimeout(1_000);
-      await stableFill(page, "#register-full-name", "Người Dùng Mới");
-      await stableFill(page, "#register-email", "nguoidungmoi@example.com");
-      await stableFill(page, "#register-password", "Matkhaumoi@12345");
-      await stableFill(page, "#register-confirm", "Matkhaumoi@12345");
-      const terms = page.locator("#register-terms");
-      if (await terms.count()) await terms.check({ force: true });
-      await page.getByRole("button", { name: /đăng ký|tạo tài khoản/i }).first().click();
-      await page.waitForTimeout(2_400);
-      const ok =
-        (await page.locator("text=/đăng ký thành công|đã tạo|vui lòng|kiểm tra email/i").count()) > 0 ||
-        new URL(page.url()).pathname === "/login";
-      push("public-register-submit", "public", "/register", "Gửi form đăng ký — thấy phản hồi", ok);
+      const removed = await page.goto(`${BASE}/register`, { waitUntil: "load", timeout: 60_000 });
+      push("public-registration-removed", "public", "/login", "Đường dẫn đăng ký cũ trả 404", removed?.status() === 404);
     } catch (e) {
-      push("public-register-submit", "public", "/register", "Gửi form đăng ký — feedback hoặc chuyển /login", false, null, e);
+      push("public-registration-removed", "public", "/login", "Đường dẫn đăng ký cũ trả 404", false, null, e);
     }
     try {
       // verify: nhập mã hợp lệ → kết quả xác minh hiển thị

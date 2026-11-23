@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { completeTestOrientation } from './project-first-provider.mjs';
 const be = path.resolve(process.env.LIVE_BE_ROOT || '../V-INTERN-BE'), req = createRequire(path.join(be, 'package.json'));
 if (process.env.NODE_ENV !== 'test' || !process.env.DB_NAME?.startsWith('VIntern_Phase715_')) throw Error('Owned disposable full-stack database required.');
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(path.join(process.env.PLAYWRIGHT_MODULE, 'index.mjs')).href : 'playwright');
@@ -83,7 +84,10 @@ try {
   const [bank] = await ds.query('SELECT COUNT(*) count FROM interview_questions WHERE roleCode=@0 AND isActive=1', [code]);
   assert.equal(bank.count, 10);
   const email = `${code}@phase715.test`;
-  const registered = await fetch(`${api}/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fullName: `Career student ${code}`, email, password: process.env.LIVE_PASSWORD, acceptedTerms: true }) });
+  const staff = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@phase715.test', password: process.env.LIVE_PASSWORD }) });
+  assert.equal(staff.status, 200);
+  const { accessToken } = await staff.json();
+  const registered = await fetch(`${api}/users`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ displayName: `Career student ${code}`, username: code, email, password: process.env.LIVE_PASSWORD, roleCodes: ['intern'] }) });
   assert.equal(registered.status, 201);
   const studentContext = await browser.newContext({ reducedMotion: "reduce",  viewport: { width: 1440, height: 1000 } }), student = await studentContext.newPage();
   student.on('pageerror', error => errors.push(error.message));
@@ -121,6 +125,18 @@ try {
   const { RECRUITMENT_EVALUATION_PROMPT_VERSION } = req(path.join(be, 'dist/recruitment/recruitment-prompt.js'));
   assert.equal(assessment.promptVersion, RECRUITMENT_EVALUATION_PROMPT_VERSION);
   await student.screenshot({ path: path.join(evidence, 'student-result.png'), fullPage: true, animations: 'disabled' });
+  const studentAuth = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: process.env.LIVE_PASSWORD }) });
+  assert.equal(studentAuth.status, 200);
+  const studentToken = (await studentAuth.json()).accessToken;
+  await completeTestOrientation(async (endpoint, method, body) => {
+    const response = await fetch(api + endpoint, {
+      method,
+      headers: { authorization: `Bearer ${studentToken}`, 'content-type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    assert.equal(response.status, method === 'POST' ? 201 : 200);
+    return response.json();
+  });
   const teacherEmail = 'instructor@phase715.test';
   async function teacherCall(url, method = 'GET', body) {
     const auth = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: teacherEmail, password: process.env.LIVE_PASSWORD }) });

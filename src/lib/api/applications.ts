@@ -5,6 +5,7 @@ export const applicationLabels: Record<string, string> = {
   unverified: "Chờ xác minh email",
   queued: "Chờ phân tích",
   analyzing: "Agent đang phân tích",
+  cv_rejected: "CV chưa đạt yêu cầu",
   needs_information: "Cần bổ sung CV",
   waitlisted: "Đang chờ khung giờ",
   booked: "Đã có lịch phỏng vấn",
@@ -37,6 +38,8 @@ export function parseApplication(raw: unknown) {
     matchedRole: p.nullable(r.matchedRole, p.string),
     revision: p.number(r.revision),
     hasCv: p.boolean(r.hasCv),
+    ...(typeof r.credentialMailStatus === "string" ? { credentialMailStatus: r.credentialMailStatus } : {}),
+    ...(typeof r.credentialCanResend === "boolean" ? { credentialCanResend: r.credentialCanResend } : {}),
     booking,
     timeline: p.array(r.timeline, (raw) => {
       const e = p.record(raw);
@@ -49,6 +52,8 @@ export function parseApplication(raw: unknown) {
   };
 }
 export type Application = ReturnType<typeof parseApplication>;
+export const requestMyCredentialResend = () =>
+  apiFetch("/applications/me/resend-credentials", { method: "POST", body: {} });
 export const publicRounds = (signal?: AbortSignal) =>
   apiFetch("/applications/rounds", { signal }).then((raw) =>
     p.array(p.record(raw).items, (raw) => {

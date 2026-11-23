@@ -16,6 +16,7 @@ import {
   verifyApplication,
   myApplication,
   requestApplicationAccess,
+  requestMyCredentialResend,
   supplementCv,
   downloadMyCv,
   leaveCandidateSession,
@@ -43,6 +44,7 @@ const statusTones: Record<
   queued: "gray",
   analyzing: "blue",
   needs_information: "amber",
+  cv_rejected: "red",
   waitlisted: "amber",
   booked: "green",
   cancelled: "red",
@@ -95,10 +97,11 @@ export function ApplicationTimeline({
             Múi giờ {booking.timezone}, Lịch lần {booking.version}
           </p>
           <p className="mt-3 text-body leading-6">
-            Email lịch và thông tin đăng nhập được gửi riêng. Đăng nhập bằng tài
-            khoản trong email; đổi mật khẩu tạm trước khi phỏng vấn. Đến trễ từ
-            15 phút khi chưa bắt đầu: chờ đợt tiếp theo.
+            Hệ thống xếp gửi email lịch hẹn và email đăng nhập riêng ngay khi xác nhận lịch.
+            Đến giờ hẹn, đăng nhập bằng tài khoản trong email và đổi mật khẩu tạm nếu được yêu cầu.
+            Nếu đến trễ từ 15 phút khi chưa bắt đầu, hồ sơ chờ đợt tiếp theo.
           </p>
+          {application.credentialMailStatus && <p className="mt-2 text-sm">{["accepted", "delivered"].includes(application.credentialMailStatus) ? "Email đăng nhập đã được chuyển tới dịch vụ gửi thư." : ["dead", "bounced", "expired", "uncertain"].includes(application.credentialMailStatus) ? "Nếu chưa nhận được email, hãy kiểm tra mục Spam và liên hệ người phụ trách để gửi lại trước giờ hẹn." : "Email đăng nhập đang chờ gửi."}</p>}
           {showLoginLink && (
             <Link
               className="mt-4 inline-block font-semibold text-primary"
@@ -230,6 +233,13 @@ export function PublicApplication() {
             <StarDoodle className="pointer-events-none absolute right-5 top-4 h-5 w-5 text-ink-faint/70" />
             <ApplicationTimeline application={application} />
             <div className="flex flex-wrap items-center gap-3">
+              {application.booking?.status === "confirmed" && application.credentialCanResend && (
+                <button className={btn("secondary")} disabled={action.busy} onClick={() => void action.run(async () => {
+                  await requestMyCredentialResend();
+                  setApplication(await myApplication());
+                  setNotice("Đã yêu cầu gửi lại thông tin đăng nhập tới email xác minh.");
+                })}>Gửi lại email đăng nhập</button>
+              )}
               <button
                 className={buttonClass}
                 disabled={action.busy}

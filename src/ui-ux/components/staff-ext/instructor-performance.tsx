@@ -9,6 +9,7 @@
  *   · GET /performance/interns/{userId}/ai-recommendations (404 khi chưa
  *     có snapshot — AI_RECOMMENDATION_NOT_AVAILABLE đã có message map)
  * ===================================================================== */
+import { StudentCv } from "@/ui-ux/components/workspace/student-cv";
 import { useState } from "react";
 import { ApiError } from "@/ui-ux/lib/api/api-client";
 import {
@@ -189,6 +190,7 @@ function InternDetailPanel({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-4">
+      {detail.data && <StudentCv key={userId} id={userId} cv={detail.data.cv} />}
       {/* Hồ sơ + metrics */}
       <SketchCard hover={false} className="relative space-y-3 p-4 sm:p-5">
         <Tape variant="mint" rotate={-3} className="-top-3 right-8 !w-14 !h-5" />

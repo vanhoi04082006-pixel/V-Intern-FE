@@ -10,6 +10,7 @@ import { getTask, updateOwnTask } from "@/lib/api/work";
 import { ActionError, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
 import { getInternOverview } from "@/ui-ux/lib/api/work";
+import { StudentOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import type { InternOverview, Task } from "@/ui-ux/lib/types";
 import { cn } from "@/ui-ux/lib/utils";
@@ -95,7 +96,7 @@ export default function StudentOverview() {
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!overview) return null;
 
-  if (overview.internState === "waiting") return <WaitingView data={overview} />;
+  if (overview.internState === "waiting") return <StudentOrientation><WaitingView data={overview} /></StudentOrientation>;
   if (overview.internState === "finished") return <FinishedView data={overview} />;
   return <ActiveView data={overview} />;
 }
