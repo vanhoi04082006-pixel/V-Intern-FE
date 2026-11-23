@@ -20,7 +20,7 @@ jobs:
     env:
       LIVE_BE_ROOT: ${{ github.workspace }}/V-INTERN-BE
       # Update only through a reviewed compatibility PR; see docs/testing/project-first-fullstack-gate.md.
-      COMPATIBLE_BE_SHA: 5761bb862def16a3015bcca8b9a3363d411ba718
+      COMPATIBLE_BE_SHA: 098dc6d57fc4d41f43458a8d2b5933460a4cdeef
       NODE_ENV: test
       DB_HOST: localhost
       DB_PORT: "1433"
