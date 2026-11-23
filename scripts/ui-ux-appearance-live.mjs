@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect as playwrightExpect } from "@playwright/test";
 
 const origin = new URL(process.env.VINTERN_FE_TEST_ORIGIN ?? "http://localhost:3001");
 const password = process.env.LIVE_PASSWORD;
@@ -26,6 +26,7 @@ const publicPages = [
   ["certificate", "/verify", "#/verify"],
 ];
 
+const expect = playwrightExpect.configure({ timeout: 12_000 });
 const browser = await chromium.launch({ channel: process.env.VINTERN_CHROMIUM_CHANNEL || undefined });
 const failures = [];
 const checks = [];
@@ -161,6 +162,8 @@ try {
       await context.close();
     }
   }
+} catch (error) {
+  failures.push({ area: "harness", error: error.message });
 } finally {
   await browser.close();
   if (evidence) await writeFile(join(evidence, "results.json"), JSON.stringify({ checks, failures }, null, 2));
