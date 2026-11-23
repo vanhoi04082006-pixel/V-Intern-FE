@@ -592,13 +592,12 @@ function InterviewRoom({
     if (!currentQ || !answerText.trim()) return;
     setBusy("save");
     try {
-      const res = isFollowUp
-        ? await answerInterviewFollowUp(sessionId, currentQ.id, answerText.trim())
-        : await saveInterviewAnswer(sessionId, currentQ.id, answerText.trim());
-      applyView(res);
+      await (isFollowUp
+        ? answerInterviewFollowUp(sessionId, currentQ.id, answerText.trim())
+        : saveInterviewAnswer(sessionId, currentQ.id, answerText.trim()));
       toast.success(isFollowUp ? "Đã lưu câu trả lời follow-up" : "Đã lưu câu trả lời");
       setAnswerText("");
-      void refreshAll();
+      await refreshAll();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {

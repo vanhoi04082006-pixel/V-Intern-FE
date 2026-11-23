@@ -370,7 +370,11 @@ export async function listMyInterviews(
 
 /** POST /recruitment/me/interviews — tạo phiên mới (10 câu, backend timer). */
 export async function startInterview(): Promise<InterviewSession> {
-  return request("/recruitment/me/interviews", parseSession, { method: "POST" });
+  return request("/recruitment/me/interviews", (value) => {
+    const session = parseSession(record(value).session);
+    if (!session.id) throw new ApiError(0, "INVALID_RESPONSE", "Phản hồi thiếu mã phiên phỏng vấn.");
+    return session;
+  }, { method: "POST" });
 }
 
 /** GET /recruitment/me/interviews/{id} — chi tiết phiên (own only, 404-safe). */
@@ -427,10 +431,10 @@ export async function saveInterviewAnswer(
   id: string,
   questionId: string,
   answerText: string,
-): Promise<ConversationView | null> {
+): Promise<void> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/answers/${encodeURIComponent(questionId)}`,
-    (value) => (value === null || value === undefined ? null : parseConversationView(value)),
+    () => undefined,
     { method: "PUT", body: { answerText } },
   );
 }
@@ -440,10 +444,10 @@ export async function answerInterviewFollowUp(
   id: string,
   questionId: string,
   answerText: string,
-): Promise<ConversationView | null> {
+): Promise<void> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/follow-ups/${encodeURIComponent(questionId)}`,
-    (value) => (value === null || value === undefined ? null : parseConversationView(value)),
+    () => undefined,
     { method: "PUT", body: { answerText } },
   );
 }
