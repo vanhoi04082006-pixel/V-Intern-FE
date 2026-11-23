@@ -266,7 +266,7 @@ export default function AdminOverview() {
 
       {/* Hàng số liệu đếm chạy — ô AI mang hào quang vàng */}
       <div
-        className="nb-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+        className="nb-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
         style={{ "--glow-tone": "var(--gold)" } as CSSProperties}
       >
         {COUNTERS.map(({ key, label, icon: Icon, hint }) => (
@@ -280,7 +280,7 @@ export default function AdminOverview() {
           >
             <div className="flex items-center gap-2 text-[var(--ink-soft)]">
               <Icon size={16} className="shrink-0 text-[var(--royal)]" />
-              <span className="truncate text-[0.68rem] font-bold uppercase tracking-wide">
+              <span className="text-[0.68rem] font-bold uppercase leading-tight tracking-wide">
                 {label}
               </span>
             </div>

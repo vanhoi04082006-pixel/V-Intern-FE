@@ -388,8 +388,8 @@ function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           </li>
           <li className="hidden sm:inline">V-Intern</li>
           <li aria-hidden="true" className="hidden sm:inline">/</li>
-          <li>{ROLE_LABEL[user.role]}</li>
-          <li aria-hidden="true">/</li>
+          <li className="hidden shrink-0 sm:inline">{ROLE_LABEL[user.role]}</li>
+          <li aria-hidden="true" className="hidden sm:inline">/</li>
           <li className="truncate font-bold text-[var(--ink)]">{routeLabel(user.role, route)}</li>
         </ol>
       </nav>
@@ -402,7 +402,7 @@ function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           aria-label="Mở bảng lệnh nhanh"
           aria-keyshortcuts="Control+K"
           title="Bảng lệnh nhanh — ⌘K hoặc /"
-          className="focus-ink inline-flex h-10 items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 text-[var(--ink)] shadow-ink-2 transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)]"
+          className="focus-ink hidden h-10 items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 text-[var(--ink)] shadow-ink-2 transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] sm:inline-flex"
         >
           <VSearch size={16} />
           <kbd className="hidden rounded-md border-2 border-[color-mix(in_srgb,var(--ink)_45%,transparent)] px-1.5 py-px font-geist-mono text-[0.62rem] font-bold text-[var(--ink-soft)] sm:inline-block">
