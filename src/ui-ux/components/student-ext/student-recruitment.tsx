@@ -820,6 +820,7 @@ function InterviewRoom({
                   <input
                     value={clarifyText}
                     onChange={(e) => setClarifyText(e.target.value)}
+                    maxLength={300}
                     placeholder="Chưa rõ câu hỏi? Nhập điều cần làm rõ…"
                     aria-label="Nhập yêu cầu làm rõ câu hỏi"
                     className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[10px_12px_11px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_45%,transparent)] bg-[var(--paper-raised)] px-3 py-2 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
