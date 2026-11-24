@@ -65,7 +65,9 @@ jobs:
       - name: Build and start same-origin production frontend
         run: |
           set -euo pipefail
-          docker build --build-arg NEXT_PUBLIC_API_BASE_URL=/api/v1 -t vintern-web:ci .
+          docker build --build-arg NEXT_PUBLIC_API_BASE_URL=/api/v1 \
+            --build-arg NEXT_PUBLIC_APP_URL=https://localhost:8443 \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t vintern-web:ci .
           docker run -d --name vintern-web-ci -p 127.0.0.1:3001:3001 vintern-web:ci
           trap 'docker logs vintern-web-ci; docker rm -f vintern-web-ci' EXIT
           for attempt in $(seq 1 30); do
@@ -76,3 +78,16 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Package tested image for Local Staging
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          docker image save vintern-web:ci | gzip -1 > "$RUNNER_TEMP/vintern-web-image.tar.gz"
+      - name: Retain staging image for one day
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vintern-web-image
+          path: ${{ runner.temp }}/vintern-web-image.tar.gz
+          retention-days: 1
+          compression-level: 0
