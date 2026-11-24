@@ -128,11 +128,12 @@ export interface OptionUser {
   email: string | null;
 }
 
-/** Phần tử tham gia — shape BE chưa công bố (QA rỗng) → giữ raw + best-effort. */
 export interface ParticipationIncident {
   id: string | null;
   kind: string | null;
   status: string | null;
+  deadlineVersion: number | null;
+  replacementEligible: boolean;
   raw: Record<string, unknown>;
 }
 
@@ -316,6 +317,8 @@ function parseIncident(value: unknown): ParticipationIncident {
     id: nullable(v.id, string) ?? nullable(v.incidentId, string),
     kind: nullable(v.kind, string) ?? nullable(v.type, string),
     status: nullable(v.status, string),
+    deadlineVersion: nullable(v.deadlineVersion, number),
+    replacementEligible: v.replacementEligible === true,
     raw: v,
   };
 }
@@ -326,8 +329,8 @@ function parseParticipationEntry(value: unknown): ParticipationEntry {
     userId: nullable(v.userId, string) ?? nullable(v.internId, string),
     displayName:
       nullable(v.displayName, string) ?? nullable(v.internName, string) ?? nullable(v.name, string),
-    status: nullable(v.status, string) ?? nullable(v.participationStatus, string),
-    incidents: array(v.incidents ?? [], parseIncident),
+    status: nullable(v.participationStatus, string) ?? (Array.isArray(v.incidents) ? nullable(v.status, string) : null),
+    incidents: Array.isArray(v.incidents) ? array(v.incidents, parseIncident) : [parseIncident(v)],
     raw: v,
   };
 }
@@ -553,8 +556,15 @@ export async function getSessionParticipation(
     (v) => {
       const r = record(v);
       const summary = r.summary === null || r.summary === undefined ? {} : record(r.summary);
+      const grouped = new Map<string | number, ParticipationEntry>();
+      array(r.items ?? [], parseParticipationEntry).forEach((entry, index) => {
+        const key = entry.userId?.toLowerCase() ?? index;
+        const prior = grouped.get(key);
+        if (prior) prior.incidents.push(...entry.incidents);
+        else grouped.set(key, entry);
+      });
       return {
-        items: array(r.items ?? [], parseParticipationEntry),
+        items: [...grouped.values()],
         total: nullable(summary.total, number) ?? 0,
         active: nullable(summary.active, number) ?? 0,
         registeredPenalty: nullable(summary.registeredPenalty, number) ?? 0,

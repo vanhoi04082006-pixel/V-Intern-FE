@@ -88,7 +88,6 @@ import {
   updateMilestone,
   updateSession,
   type OptionUser,
-  type ParticipationEntry,
   type ParticipationReport,
   type SessionDetail,
   type SessionListItem,
@@ -856,12 +855,12 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
     }
   }
 
-  async function resolveIncidentAction(entry: ParticipationEntry, incidentId: string, action: "excused" | "reversed") {
+  async function resolveIncidentAction(incidentId: string, expectedDeadlineVersion: number, action: "excused" | "reversed") {
     setBusy(true);
     try {
       await resolveIncident(sessionId, incidentId, {
         action,
-        expectedDeadlineVersion: 1,
+        expectedDeadlineVersion,
         reason: action === "excused" ? "Xin phép có lý do" : "Đảo ngược phạt",
       });
       toast.success(action === "excused" ? "Đã miễn trừ sự cố" : "Đã đảo ngược phạt");
@@ -993,27 +992,29 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
                         <InkButton
                           variant="outline"
                           size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && resolveIncidentAction(entry, incident.id, "excused")}
+                          disabled={busy || !incident.id || incident.deadlineVersion === null}
+                          onClick={() => incident.id && incident.deadlineVersion !== null && resolveIncidentAction(incident.id, incident.deadlineVersion, "excused")}
                         >
                           Miễn trừ
                         </InkButton>
                         <InkButton
                           variant="outline"
                           size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && resolveIncidentAction(entry, incident.id, "reversed")}
+                          disabled={busy || !incident.id || incident.deadlineVersion === null}
+                          onClick={() => incident.id && incident.deadlineVersion !== null && resolveIncidentAction(incident.id, incident.deadlineVersion, "reversed")}
                         >
                           Đảo phạt
                         </InkButton>
-                        <InkButton
-                          variant="outline"
-                          size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && askAdvice(incident.id)}
-                        >
-                          Hỏi AI
-                        </InkButton>
+                        {incident.replacementEligible && (
+                          <InkButton
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || !incident.id}
+                            onClick={() => incident.id && askAdvice(incident.id)}
+                          >
+                            Hỏi AI
+                          </InkButton>
+                        )}
                       </div>
                     </div>
                   ))}
