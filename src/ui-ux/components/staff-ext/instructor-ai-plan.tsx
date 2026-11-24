@@ -10,7 +10,7 @@
  * Selector dùng GET /projects + GET /sessions (adapter operations).
  * Lưu ý AI throttle 5-15 lượt/phút — nút disable khi busy.
  * ===================================================================== */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -104,11 +104,47 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [requestId, setRequestId] = useState("");
   const [planId, setPlanId] = useState<string>();
+  const [pendingPlanId, setPendingPlanId] = useState<string>();
   const [sprintNames, setSprintNames] = useState<Record<number, string>>({});
+  const taskTitles = new Map(draft?.sprints.flatMap(sprint =>
+    sprint.tasks.flatMap(task => task.key ? [[task.key, task.title] as const] : []),
+  ));
 
   const hasScope = (projects.data?.items.length ?? 0) > 0 && (sessions.data?.items.length ?? 0) > 0;
   const scopeMissing =
     (projects.data?.items.length ?? 0) === 0 || (sessions.data?.items.length ?? 0)  === 0;
+
+  useEffect(() => {
+    if (!pendingPlanId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + 210_000;
+    async function readPlan(id: string) {
+      try {
+        const plan = await getAiPlan(id);
+        if (stopped) return;
+        if (plan.status === "generating" && Date.now() < deadline) {
+          timer = setTimeout(() => void readPlan(id), 2_500);
+          return;
+        }
+        if (plan.status === "ready" && plan.draft) {
+          setDraft(plan.draft);
+          setRequestId(newRequestId());
+          toast.success("Đã lưu nháp AI. Hãy kiểm tra trước khi chốt.");
+        } else {
+          toast.error(plan.error ?? "Kế hoạch chưa sẵn sàng. Xem trạng thái trong thư viện plan.");
+        }
+      } catch (error) {
+        if (!stopped) toast.error(errorMessage(error));
+      }
+      if (!stopped) {
+        setPendingPlanId(undefined);
+        setBusy(null);
+      }
+    }
+    timer = setTimeout(() => void readPlan(pendingPlanId), 2_500);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [pendingPlanId]);
 
   async function runDraft() {
     if (!projectId || !sessionId) {
@@ -169,6 +205,9 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
       return;
     }
     setBusy("generate");
+    setDraft(null);
+    setPlanId(undefined);
+    setSprintNames({});
     try {
       const plan = await generatePlan({
         projectId,
@@ -176,16 +215,24 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
         sprintCount: sprintCount ? Number(sprintCount) : undefined,
         startDate: startDate ? new Date(startDate).toISOString() : undefined,
       });
-      toast.success(`Đã sinh và lưu plan AI (${plan.sprintCount ?? 0} sprint).`);
+      if (plan.status === "generating") {
+        setPlanId(plan.planId);
+        setPendingPlanId(plan.planId);
+        return;
+      }
+      if (plan.status !== "ready" || !plan.draft) {
+        toast.error(plan.error ?? "Kế hoạch này không có bản nháp đang chờ duyệt.");
+        setBusy(null);
+        return;
+      }
       setDraft(plan.draft);
       setPlanId(plan.planId);
-      setSprintNames({});
       setRequestId(newRequestId());
+      toast.success("Đã tải nháp AI. Hãy kiểm tra trước khi chốt.");
     } catch (err) {
       toast.error(errorMessage(err));
-    } finally {
-      setBusy(null);
     }
+    setBusy(null);
   }
 
   return (
@@ -352,6 +399,11 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
                           )}
                         </div>
                         {task.description && <p className="mt-0.5 text-[0.72rem] text-[var(--ink-soft)]">{task.description}</p>}
+                        {task.dependsOn.length > 0 && (
+                          <p className="mt-1 text-[0.72rem] text-[var(--ink-soft)]">
+                            Phụ thuộc vào {task.dependsOn.map(key => taskTitles.get(key) ?? key).join(", ")}
+                          </p>
+                        )}
                         {task.acceptanceCriteria.length > 0 && (
                           <ul className="mt-1 list-inside list-disc text-[0.7rem] text-[var(--ink-soft)]">
                             {task.acceptanceCriteria.map((a) => <li key={a}>{a}</li>)}
