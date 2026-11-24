@@ -283,30 +283,32 @@ export async function getInternPerformanceDetail(
 
 /** Khuyến nghị AI mới nhất của một SV — 404 khi chưa từng refresh. */
 export async function getInternAiRecommendations(userId: string): Promise<AiRecommendations> {
-  return request(`/performance/interns/${encodeURIComponent(userId)}/ai-recommendations`, (v) => {
-    const r = record(v);
-    const body = r.recommendations === null || r.recommendations === undefined ? {} : record(r.recommendations);
-    return {
-      id: string(r.id),
-      userId: nullable(r.userId, string) ?? "",
-      promptVersion: nullable(r.promptVersion, string),
-      createdAt: nullable(r.createdAt, string),
-      reused: r.reused === true,
-      items: array(body.recommendations ?? [], (raw) => {
-        const rec = record(raw);
-        return {
-          type: nullable(rec.type, string),
-          priority: nullable(rec.priority, string),
-          title: nullable(rec.title, string),
-          reason: nullable(rec.reason, string),
-          actions: Array.isArray(rec.actions)
-            ? rec.actions.filter((x): x is string => typeof x === "string")
-            : [],
-          evidenceMetricCodes: Array.isArray(rec.evidenceMetricCodes)
-            ? rec.evidenceMetricCodes.filter((x): x is string => typeof x === "string")
-            : [],
-        };
-      }),
-    };
-  });
+  return request(`/performance/interns/${encodeURIComponent(userId)}/ai-recommendations`, parseAiRecommendations);
+}
+
+export function parseAiRecommendations(value: unknown): AiRecommendations {
+  const r = record(value);
+  const body = r.recommendations === null || r.recommendations === undefined ? {} : record(r.recommendations);
+  return {
+    id: string(r.id),
+    userId: nullable(r.userId, string) ?? "",
+    promptVersion: nullable(r.promptVersion, string),
+    createdAt: nullable(r.createdAt, string),
+    reused: r.reused === true,
+    items: array(body.recommendations ?? [], (raw) => {
+      const rec = record(raw);
+      return {
+        type: nullable(rec.type, string),
+        priority: nullable(rec.priority, string),
+        title: nullable(rec.title, string),
+        reason: nullable(rec.reason, string),
+        actions: Array.isArray(rec.actions)
+          ? rec.actions.filter((x): x is string => typeof x === "string")
+          : [],
+        evidenceMetricCodes: Array.isArray(rec.evidenceMetricCodes)
+          ? rec.evidenceMetricCodes.filter((x): x is string => typeof x === "string")
+          : [],
+      };
+    }),
+  };
 }

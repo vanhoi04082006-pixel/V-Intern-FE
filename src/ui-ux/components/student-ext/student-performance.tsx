@@ -239,6 +239,20 @@ function MetricsBoard({ data }: { data: MyPerformance }) {
 
 /* --------------------------- khuyến nghị AI --------------------------- */
 
+const recommendationMetricLabels: Record<string, string> = {
+  taskCompletionRate: "Tỷ lệ hoàn thành nhiệm vụ",
+  storyPointCompletionRate: "Tỷ lệ hoàn thành story point",
+  onTimeCompletionRate: "Tỷ lệ hoàn thành đúng hạn",
+  averageEvaluationScore: "Điểm đánh giá trung bình",
+  kpiFinalScore: "Điểm KPI đã chốt",
+  overdueOpenTaskCount: "Nhiệm vụ quá hạn chưa hoàn thành",
+  activeSprintProgress: "Tiến độ sprint hiện tại",
+  completedTaskCount: "Số nhiệm vụ hoàn thành",
+  totalTaskCount: "Tổng số nhiệm vụ",
+  completedStoryPoints: "Story point đã hoàn thành",
+  committedStoryPoints: "Story point đã cam kết",
+};
+
 function RecommendationsSection({
   recs,
   onRefresh,
@@ -306,6 +320,16 @@ function RecommendationsSection({
               {item.message && (
                 <p className="mt-1.5 whitespace-pre-wrap text-[0.8rem] leading-relaxed text-[var(--ink-soft)]">
                   {item.message}
+                </p>
+              )}
+              {item.actions.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-[0.8rem] text-[var(--ink)]">
+                  {item.actions.map((action, index) => <li key={index}>{action}</li>)}
+                </ul>
+              )}
+              {item.evidenceMetricCodes.length > 0 && (
+                <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">
+                  Chỉ số làm căn cứ · {item.evidenceMetricCodes.map(code => recommendationMetricLabels[code] ?? code).join(", ")}
                 </p>
               )}
               {item.extras.length > 0 && (
@@ -434,7 +458,9 @@ export default function StudentPerformance() {
     try {
       const next = await refreshMyAiRecommendations();
       toast.success(
-        next && next.items.length > 0
+        next?.reused
+          ? "Chỉ số chưa đổi, đang hiển thị khuyến nghị đã lưu."
+          : next && next.items.length > 0
           ? "AI đã soạn xong khuyến nghị mới!"
           : "Đã yêu cầu tạo khuyến nghị — chỉ số chưa đủ sẽ thông báo sau.",
       );
@@ -460,7 +486,7 @@ export default function StudentPerformance() {
       {!perfQ.loading && !perfQ.error && perfQ.data && <MetricsBoard data={perfQ.data} />}
 
       {recsQ.loading ? (
-        <LoadingPanel rows={1} label="Đang hỏi AI Mentor..." />
+        <LoadingPanel rows={1} label="Đang tải khuyến nghị..." />
       ) : recsQ.error ? (
         <ErrorPanel message={recsQ.error} onRetry={recsQ.reload} />
       ) : (
