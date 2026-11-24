@@ -154,6 +154,7 @@ export default function ApplyPortal() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvFieldError, setCvFieldError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [applyBusy, setApplyBusy] = useState(false);
   const cvInputRef = useRef<HTMLInputElement>(null);
@@ -270,12 +271,14 @@ export default function ApplyPortal() {
       return;
     }
     if (!cvFile) {
-      toast.error("Hãy đính kèm CV (PDF hoặc DOCX, tối đa 5 MB).");
+      setCvFieldError("Hãy đính kèm CV (PDF hoặc DOCX, tối đa 5 MB).");
+      cvInputRef.current?.focus();
       return;
     }
     const cvError = validateCvFile(cvFile);
     if (cvError) {
-      toast.error(cvError);
+      setCvFieldError(cvError);
+      cvInputRef.current?.focus();
       return;
     }
     if (!consent) {
@@ -383,6 +386,7 @@ export default function ApplyPortal() {
       setFullName("");
       setEmail("");
       setCvFile(null);
+      setCvFieldError(null);
       setConsent(false);
       setPhase("rounds");
       rounds.reload();
@@ -603,7 +607,7 @@ export default function ApplyPortal() {
                   </p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+                  <span id="apply-cv-caption" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
                     CV (PDF hoặc DOCX, tối đa 5 MB)
                   </span>
                   <input
@@ -611,17 +615,21 @@ export default function ApplyPortal() {
                     id="apply-cv"
                     type="file"
                     accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    className="sr-only"
+                    className="peer sr-only"
+                    aria-labelledby="apply-cv-caption"
+                    aria-invalid={Boolean(cvFieldError)}
+                    aria-describedby={cvFieldError ? "apply-cv-error" : undefined}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const cvError = validateCvFile(file);
                         if (cvError) {
-                          toast.error(cvError);
+                          setCvFieldError(cvError);
                           setCvFile(null);
                           e.target.value = "";
                           return;
                         }
+                        setCvFieldError(null);
                         setCvFile(file);
                       }
                     }}
@@ -629,7 +637,7 @@ export default function ApplyPortal() {
                   <label
                     htmlFor="apply-cv"
                     className={cn(
-                      "focus-ink flex cursor-pointer items-center gap-3 rounded-[9px_11px_10px_12px] border-2 border-dashed p-3.5 transition-colors",
+                      "flex cursor-pointer items-center gap-3 rounded-[9px_11px_10px_12px] border-2 border-dashed p-3.5 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--paper)]",
                       cvFile
                         ? "border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_8%,transparent)]"
                         : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--blue-mist)]",
@@ -660,6 +668,7 @@ export default function ApplyPortal() {
                     </span>
                     {!cvFile && <VUpload size={16} className="shrink-0 text-[var(--ink-soft)]" />}
                   </label>
+                  {cvFieldError && <p id="apply-cv-error" role="alert" className="mt-2 text-sm text-[var(--danger)]">{cvFieldError}</p>}
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-[9px_11px_10px_12px] border-2 border-[color-mix(in_srgb,var(--ink)_25%,transparent)] bg-[var(--paper)] p-3">
