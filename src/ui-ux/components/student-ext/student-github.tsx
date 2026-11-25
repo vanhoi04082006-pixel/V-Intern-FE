@@ -115,7 +115,7 @@ function StatusCard({
             <dl className="mt-2.5 space-y-1 text-[0.82rem]">
               <div className="flex gap-2">
                 <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">Tài khoản</dt>
-                <dd className="font-geist-mono font-bold">{status.login ? `@${status.login}` : "—"}</dd>
+                <dd className="font-geist-mono min-w-0 break-words font-bold">{status.login ? `@${status.login}` : "—"}</dd>
               </div>
               <div className="flex gap-2">
                 <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">GitHub ID</dt>
@@ -127,7 +127,7 @@ function StatusCard({
               <b> Quyền truy cập repo</b> bên dưới.
             </p>
           </div>
-          <div className="flex shrink-0 flex-col gap-2">
+          <div className="flex shrink-0 basis-full flex-col gap-2 sm:basis-auto">
             <InkButton variant="outline" size="sm" onClick={onDisconnect} disabled={busy}>
               <VLock size={15} /> Ngắt kết nối
             </InkButton>
@@ -184,7 +184,7 @@ function StatusCard({
             ))}
           </ol>
         </div>
-        <div className="flex shrink-0 flex-col gap-2">
+        <div className="flex shrink-0 basis-full flex-col gap-2 sm:basis-auto">
           <InkButton variant="royal" size="md" onClick={onConnect} disabled={busy || !status.configured}>
             {busy ? <span className="spinner-ink" aria-hidden="true" /> : <VLink size={16} />} Kết nối GitHub
           </InkButton>
