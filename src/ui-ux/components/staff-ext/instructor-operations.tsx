@@ -17,7 +17,7 @@
  *   · GET /sessions/{id}/github · POST .../github/provision|invite|reconcile|webhook
  *   · POST .../github/members/{userId}/invite · GET .../github/activity
  * ===================================================================== */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -841,6 +841,7 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
   const report = useApi(() => getSessionParticipation(sessionId), [sessionId]);
   const [busy, setBusy] = useState(false);
   const [advice, setAdvice] = useState<ReplacementAdvice | null>(null);
+  const adviceTrigger = useRef<HTMLButtonElement>(null);
   const suggestedCandidate = advice?.candidates.find(
     (candidate) => candidate.userId === advice.advice.candidateId,
   );
@@ -882,7 +883,6 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
     try {
       const res = await requestReplacementAdvice(sessionId, incidentId);
       setAdvice(res);
-      toast.success("AI đã trả lời lời khuyên thay người");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -1014,7 +1014,11 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
                             variant="outline"
                             size="sm"
                             disabled={busy || !incident.id}
-                            onClick={() => incident.id && askAdvice(incident.id)}
+                            onClick={(event) => {
+                              if (!incident.id) return;
+                              adviceTrigger.current = event.currentTarget;
+                              void askAdvice(incident.id);
+                            }}
                           >
                             Hỏi AI
                           </InkButton>
@@ -1047,7 +1051,15 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
 
       {/* Lời khuyên AI */}
       <Dialog open={advice !== null} onOpenChange={(next) => !next && setAdvice(null)}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[var(--paper)] text-[var(--ink)] sm:max-w-lg">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[var(--paper)] text-[var(--ink)] sm:max-w-lg"
+          onCloseAutoFocus={(event) => {
+            const trigger = adviceTrigger.current;
+            if (!trigger?.isConnected) return;
+            event.preventDefault();
+            trigger.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Lời khuyên thay người (AI)</DialogTitle>
             <DialogDescription className="text-[var(--ink-soft)]">
