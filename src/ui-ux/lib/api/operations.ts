@@ -27,6 +27,7 @@
  * ===================================================================== */
 import { request } from "./client";
 import { array, nullable, number, parsePage, record, string } from "./parse";
+import { parseReplacementAdvice } from "@/lib/api/replacements";
 
 /* ------------------------------- shapes --------------------------------- */
 
@@ -634,10 +635,10 @@ export async function resolveIncident(
 export async function requestReplacementAdvice(
   id: string,
   incidentId: string,
-): Promise<Record<string, unknown>> {
+) {
   return request(
     `/sessions/${encodeURIComponent(id)}/participation/incidents/${encodeURIComponent(incidentId)}/replacement-advice`,
-    (v) => record(v),
+    parseReplacementAdvice,
     { method: "POST", body: {} },
   );
 }
