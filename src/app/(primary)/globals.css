@@ -564,24 +564,6 @@
     border-radius: 1px;
   }
 
-  /* --- Gáy lò xo sổ tay (spiral binding) --- */
-  .spiral-edge {
-    position: relative;
-  }
-  .spiral-edge::before {
-    content: "";
-    position: absolute;
-    left: 10px;
-    top: 14px;
-    bottom: 14px;
-    width: 12px;
-    background-image: radial-gradient(circle at 6px 7px, var(--paper-raised) 3.4px, var(--ink) 3.4px, var(--ink) 4.6px, transparent 5px);
-    background-size: 12px 24px;
-    background-repeat: repeat-y;
-    pointer-events: none;
-    opacity: 0.85;
-  }
-
   /* --- Góc gấp trang (dog-ear) --- */
   .dog-ear {
     position: relative;

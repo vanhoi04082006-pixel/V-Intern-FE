@@ -659,7 +659,7 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "reports": return permissions.includes("performance.view") ? <InstructorReports /> : denied;
     case "recruitment": return permissions.includes("applications.manage") ? <AdminRecruitment /> : denied;
     case "notifications": return <StaffNotifications />;
-    case "github": return <StaffGithub />;
+    case "github": return <StaffGithub repositoryAdmin={role === "admin"} />;
     case "users": return <AdminUsers />;
     case "groups": return <AdminGroups />;
     case "audit": return <AdminAudit />;
@@ -708,12 +708,8 @@ export default function AppShell() {
         >
           Chuyển đến nội dung chính
         </a>
-        {/* Sidebar desktop — gáy lò xo chỉ cho sinh viên */}
-        <aside
-          className={`no-print fixed inset-y-0 left-0 z-40 hidden w-60 border-r-2 border-[var(--ink)] bg-[var(--sidebar)] lg:block ${
-            user.role === "intern" ? "spiral-edge" : ""
-          }`}
-        >
+        {/* Sidebar desktop */}
+        <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-60 border-r-2 border-[var(--ink)] bg-[var(--sidebar)] lg:block">
           <div className="h-full pt-0 pl-2">
             <SidebarContent />
           </div>

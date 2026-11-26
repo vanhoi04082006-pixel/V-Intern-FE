@@ -496,6 +496,28 @@ function ActivityList({ items }: { items: InternOverview["recentActivity"] }) {
 function WaitingView({ data }: { data: InternOverview }) {
   const navigate = useApp((s) => s.navigate);
   const firstName = greetingName(data.userName);
+  const roleLabels: Record<string, string> = { backend: "Backend Intern", frontend: "Frontend Intern", qa: "QA Intern", fullstack: "Fullstack Intern" };
+  const selectedRole = data.recruitment?.selectedRole ?? null;
+  const roleLabel = selectedRole ? roleLabels[selectedRole.toLowerCase()] ?? selectedRole : "Chưa xác định";
+  const recruitedAt = data.recruitment?.recruitedAt ? new Date(data.recruitment.recruitedAt) : null;
+  const recruitedLabel = recruitedAt && !Number.isNaN(recruitedAt.getTime())
+    ? recruitedAt.toLocaleDateString("vi-VN")
+    : "Chưa cập nhật";
+  /* "waiting" chỉ là trạng thái gộp của FE; nội dung phải theo hồ sơ tuyển dụng thật,
+   * tránh báo "đã đậu phỏng vấn" cho người chưa phỏng vấn. */
+  const recruitmentStatus = data.recruitment?.status ?? "not_started";
+  const passed = recruitmentStatus === "passed";
+  const grading = recruitmentStatus === "interview_in_progress" || recruitmentStatus === "evaluation_pending";
+  const failed = recruitmentStatus === "failed";
+  const eyebrow = passed ? "CHỜ PHÂN CÔNG DỰ ÁN" : grading ? "ĐANG CHẤM PHỎNG VẤN" : failed ? "KẾT QUẢ PHỎNG VẤN" : "SẴN SÀNG PHỎNG VẤN AI";
+  const heading = passed
+    ? "Bạn đã đậu phỏng vấn — chỉ còn chờ phân công dự án!"
+    : grading
+      ? "Buổi phỏng vấn AI đang được xử lý — bạn chờ kết quả nhé!"
+      : failed
+        ? "Kết quả phỏng vấn chưa đạt — xem phản hồi để cải thiện nhé."
+        : "Bạn đã chọn vai trò — sẵn sàng vào phỏng vấn AI!";
+  const statusLabel = passed ? "Chờ phân công" : grading ? "Đang chấm phỏng vấn" : failed ? "Chưa đạt" : "Chưa phỏng vấn";
 
   const steps = [
     {
@@ -515,7 +537,7 @@ function WaitingView({ data }: { data: InternOverview }) {
   return (
     <div className="space-y-5">
       <header className="nb-rise">
-        <Eyebrow>TRANG TỔNG QUAN · CHỜ PHÂN CÔNG DỰ ÁN</Eyebrow>
+        <Eyebrow>TRANG TỔNG QUAN · {eyebrow}</Eyebrow>
         <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
           {timeGreetingVN()}, {firstName}!
         </h1>
@@ -537,24 +559,24 @@ function WaitingView({ data }: { data: InternOverview }) {
             />
             <div className="min-w-0">
               <h2 className="text-xl font-extrabold leading-snug text-[var(--ink)]">
-                Bạn đã đậu phỏng vấn — chỉ còn chờ phân công dự án!
+                {heading}
               </h2>
               <dl className="mt-4 inline-flex flex-col gap-2 rounded-[10px_13px_11px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_30%,transparent)] px-4 py-3 text-[0.85rem]">
                 <div className="flex gap-2">
                   <dt className="w-32 shrink-0 font-bold text-[var(--ink-soft)]">Vai trò</dt>
-                  <dd className="font-semibold">Frontend Intern</dd>
+                  <dd className="font-semibold">{roleLabel}</dd>
                 </div>
                 <div className="flex gap-2">
                   <dt className="w-32 shrink-0 font-bold text-[var(--ink-soft)]">Trạng thái</dt>
                   <dd>
                     <InkBadge tone="amber" dot>
-                      Chờ phân công
+                      {statusLabel}
                     </InkBadge>
                   </dd>
                 </div>
                 <div className="flex gap-2">
-                  <dt className="w-32 shrink-0 font-bold text-[var(--ink-soft)]">Đợt tuyển dụng</dt>
-                  <dd className="tabular font-semibold">2026-02</dd>
+                  <dt className="w-32 shrink-0 font-bold text-[var(--ink-soft)]">Trúng tuyển</dt>
+                  <dd className="tabular font-semibold">{recruitedLabel}</dd>
                 </div>
               </dl>
             </div>

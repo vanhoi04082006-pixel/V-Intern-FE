@@ -1,13 +1,17 @@
 "use client";
 
 /* =====================================================================
- * STAFF GITHUB — "Liên kết GitHub" (instructor, route "github").
- * BE redirect sau OAuth về /instructor/github?connected=1 — hydrate() đọc
- * param, đưa về màn này và bật cờ githubCallback để toast + reload status.
+ * STAFF GITHUB — "Liên kết GitHub" (instructor/admin, route "github").
+ * BE redirect sau OAuth về /instructor/github?connected=1 (staff) hoặc
+ * /admin/settings?github=connected (admin) — hydrate() đưa về màn này và
+ * bật cờ githubCallback để toast + reload status.
  * Endpoint BE cover (giống intern — liên kết danh tính cá nhân):
- *  · GET    /github/me                — trạng thái liên kết
- *  · POST   /github/connect           — 201 { authorizeUrl } (OAuth)
- *  · DELETE /github/me                — ngắt liên kết
+ *  · GET    /github/me                     — trạng thái liên kết
+ *  · POST   /github/connect                — 201 { authorizeUrl } (OAuth)
+ *  · DELETE /github/me                     — ngắt liên kết
+ * Admin bổ sung (repositoryAdmin):
+ *  · GET    /github/repository-account     — tài khoản tạo repo chung
+ *  · POST   /github/repository-account     — chọn tài khoản tạo repo chung
  * ===================================================================== */
 
 import { useEffect, useState } from "react";
@@ -16,6 +20,8 @@ import {
   connectGithub,
   disconnectGithub,
   getGithubStatus,
+  getRepositoryAccount,
+  selectRepositoryAccount,
   type GithubStatus,
 } from "@/ui-ux/lib/api/github";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
@@ -41,12 +47,13 @@ import {
 
 /* ------------------------------ màn hình ------------------------------ */
 
-export default function StaffGithub() {
+export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdmin?: boolean }) {
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
 
   const statusQ = useApi<GithubStatus>(() => getGithubStatus(), []);
-  const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
+  const accountQ = useApi(() => (repositoryAdmin ? getRepositoryAccount() : Promise.resolve(null)), [repositoryAdmin]);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | "repo" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   /* BE redirect về với ?connected=1 → toast + tải lại trạng thái liên kết. */
@@ -55,6 +62,7 @@ export default function StaffGithub() {
     if (githubCallback === "connected") {
       toast.success("Đã kết nối GitHub — trạng thái được tải lại từ hệ thống.");
       statusQ.reload();
+      accountQ.reload();
     } else {
       toast.error("Liên kết GitHub chưa thành công — vui lòng thử lại.");
     }
@@ -87,14 +95,33 @@ export default function StaffGithub() {
     }
   };
 
+  const chooseRepositoryAccount = async () => {
+    setBusy("repo");
+    try {
+      await selectRepositoryAccount();
+      toast.success("Đã chọn tài khoản tạo repository chung.");
+      accountQ.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const status = statusQ.data;
+  const account = accountQ.data;
+  const accountReady = Boolean(account?.configured && account?.connected);
 
   return (
     <div className="space-y-5">
       <StaffPageHeader
         eyebrow="CÁ NHÂN · TÍCH HỢP GIT"
         title="Liên kết GitHub"
-        note="giảng viên liên kết để đồng bộ repo phiên và hoạt động commit của sinh viên"
+        note={
+          repositoryAdmin
+            ? "admin liên kết tài khoản GitHub có quyền tạo public repo, rồi chọn làm tài khoản tạo repository chung"
+            : "giảng viên liên kết để đồng bộ repo phiên và hoạt động commit của sinh viên"
+        }
       />
 
       {statusQ.loading && (
@@ -198,6 +225,65 @@ export default function StaffGithub() {
               )}
             </div>
           </div>
+        </SketchCard>
+      )}
+
+      {/* Admin: chọn tài khoản tạo repository chung */}
+      {repositoryAdmin && (
+        <SketchCard hover={false} className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="eyebrow !text-[0.62rem]">QUẢN TRỊ · REPOSITORY</p>
+              <h3 className="mt-1 text-base font-extrabold">Tài khoản tạo repository chung</h3>
+              <p className="mt-1.5 max-w-xl text-[0.8rem] leading-relaxed text-[var(--ink-soft)]">
+                Hệ thống dùng tài khoản GitHub này để tạo repo public cho từng phiên thực tập và
+                gửi lời mời cho giảng viên, sinh viên. Cần quyền <b>public_repo</b>.
+              </p>
+              {accountQ.loading ? (
+                <p className="mt-2 text-[0.78rem] text-[var(--ink-soft)]">Đang tải…</p>
+              ) : accountQ.error ? (
+                <p role="alert" className="mt-2 text-[0.78rem] font-semibold text-[var(--danger)]">
+                  {accountQ.error}
+                </p>
+              ) : (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.8rem]">
+                  {account?.configured ? (
+                    <>
+                      <InkBadge tone={accountReady ? "green" : "amber"} dot>
+                        {accountReady ? "Sẵn sàng" : "Cần kiểm tra"}
+                      </InkBadge>
+                      <span>
+                        Đã chọn: <b className="font-geist-mono">@{account.login ?? "—"}</b>
+                      </span>
+                    </>
+                  ) : (
+                    <InkBadge tone="amber" dot>
+                      Chưa chọn tài khoản
+                    </InkBadge>
+                  )}
+                </p>
+              )}
+            </div>
+            <InkButton
+              variant={account?.configured ? "outline" : "royal"}
+              size="sm"
+              onClick={chooseRepositoryAccount}
+              disabled={busy !== null || !status?.connected || !status?.canCreatePublicRepo}
+            >
+              {busy === "repo" ? (
+                <VRefresh size={15} className="animate-spin" />
+              ) : (
+                <VCheck size={15} />
+              )}
+              {account?.configured ? "Chọn lại tài khoản này" : "Chọn làm tài khoản tạo repo"}
+            </InkButton>
+          </div>
+          {status && !status.canCreatePublicRepo && (
+            <p className="mt-3 rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--warning)_55%,transparent)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-3 text-[0.78rem] font-semibold leading-relaxed">
+              Tài khoản GitHub hiện tại chưa có quyền <b>public_repo</b>. Ngắt liên kết rồi kết nối
+              lại để cấp quyền tạo repository public.
+            </p>
+          )}
         </SketchCard>
       )}
 

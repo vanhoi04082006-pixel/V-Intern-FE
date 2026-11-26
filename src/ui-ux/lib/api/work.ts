@@ -203,6 +203,7 @@ interface WorkspaceView {
   hasAssignment: boolean;
   taskSummary: { total: number; todo: number; doing: number; review: number; done: number };
   focusedTask: Task | null;
+  recruitment: { status: string; selectedRole: string | null; recruitedAt: string | null } | null;
 }
 
 async function getWorkspace(): Promise<WorkspaceView | null> {
@@ -222,6 +223,13 @@ async function getWorkspace(): Promise<WorkspaceView | null> {
           done: pickNum(summary.done) ?? 0,
         },
         focusedTask: v.focusedTask == null ? null : parsePreviewTask(v.focusedTask),
+        recruitment: isRec(v.recruitment)
+          ? {
+              status: pickStr(v.recruitment.status) ?? "",
+              selectedRole: pickStr(v.recruitment.selectedRole),
+              recruitedAt: pickStr(v.recruitment.recruitedAt),
+            }
+          : null,
       };
     });
   } catch {
@@ -279,6 +287,7 @@ export async function getInternOverview(userName: string): Promise<InternOvervie
     nextTasks,
     focusedTask,
     recentActivity,
+    recruitment: workspace?.recruitment ?? null,
   };
 }
 

@@ -13,7 +13,8 @@ import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { EmptyState, PencilLines, SectionError, StaffPageHeader } from "@/ui-ux/components/staff/staff-kit";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
-import { LearningFiles } from "./template-guide";
+import { LearningFiles, TemplateGuide } from "./template-guide";
+import { parseTemplateDefinition } from "@/ui-ux/lib/api/projects";
 
 export function StudentProject() {
   const workspace = useApi(getWorkspace, []);
@@ -43,6 +44,14 @@ export function StudentProject() {
               <div className="flex flex-wrap gap-2">{project.data.technologies.map(tech => <InkBadge key={tech} tone="blue">{tech}</InkBadge>)}</div>
               {learning.error && <SectionError message={learning.error} onRetry={learning.reload} />}
               {learning.data?.learningPackage && <LearningFiles material={learning.data.learningPackage} code={learning.data.templateCode} />}
+              {learning.data?.definition && (() => {
+                const definition = parseTemplateDefinition(learning.data.definition);
+                if (!definition) return null;
+                return <>
+                  <p className="border-t border-dashed pt-3 text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">Đề bài dự án và quy chuẩn</p>
+                  <TemplateGuide definition={definition} code={learning.data.templateCode} />
+                </>;
+              })()}
               <div className="flex flex-wrap gap-2"><InkLink href="/intern/work">Công việc</InkLink><InkLink href="/intern/sprint">Sprint Board</InkLink><InkLink href="/intern/github">Kho mã GitHub</InkLink></div>
             </SketchCard>}
   </div>;

@@ -20,19 +20,21 @@
  *  · GET   /recruitment/me/result                   — kết quả chính thức (404 → trống)
  * ===================================================================== */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   clarifyInterviewQuestion,
   getInterviewConversation,
   getInterviewQuestions,
+  getInterviewSession,
   getMyRecruitment,
   getMyRecruitmentResult,
   listMyInterviews,
   listPublicCareerRoles,
   nextInterviewQuestion,
   answerInterviewFollowUp,
+  recruitmentResultFromRaw,
   retryInterviewEvaluation,
   saveInterviewAnswer,
   selectRecruitmentRole,
@@ -42,10 +44,12 @@ import {
   type ConversationView,
   type InterviewHistoryItem,
   type InterviewQuestion,
+  type InterviewSession,
+  type InterviewSubmitResponse,
   type RecruitmentMe,
   type RecruitmentResult,
 } from "@/ui-ux/lib/api/recruitment-interview";
-import { errorMessage } from "@/ui-ux/lib/api/api-client";
+import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
 import {
@@ -64,7 +68,6 @@ import {
   StampMoc,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
-import { SquiggleUnderline } from "@/ui-ux/components/notebook/doodles";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import {
   VAlert,
@@ -73,6 +76,8 @@ import {
   VCheck,
   VCircleCheck,
   VCircleDot,
+  VCircleX,
+  VChevronDown,
   VFlag,
   VGraduation,
   VHistory,
@@ -86,6 +91,7 @@ import {
   VStar,
   VTimer,
   VTrophy,
+  VUser,
 } from "@/ui-ux/components/icons/v-icons";
 import {
   EmptyFigure,
@@ -148,7 +154,9 @@ const INTERVIEW_STATUS_META: Record<string, { label: string; tone: string }> = {
   in_progress: { label: "Đang làm", tone: "blue" },
   expired: { label: "Quá hạn", tone: "neutral" },
   submitted: { label: "Đã nộp", tone: "amber" },
+  evaluating: { label: "Đang chấm", tone: "amber" },
   evaluated: { label: "Đã chấm", tone: "green" },
+  completed: { label: "Đã có kết quả", tone: "green" },
   evaluation_failed: { label: "Lỗi chấm", tone: "red" },
 };
 
@@ -474,6 +482,175 @@ function useNowTick(active: boolean): number {
   return now;
 }
 
+/* ------- Hiển thị nội dung chat an toàn: không dùng innerHTML ------- */
+
+type MessageBlock =
+  | { kind: "p"; text: string }
+  | { kind: "ul"; items: string[] }
+  | { kind: "ol"; items: string[] }
+  | { kind: "code"; text: string };
+
+const BULLET_LINE = /^\s*[-*•]\s+/;
+const ORDERED_LINE = /^\s*\d+[.)]\s+/;
+const INLINE_TOKEN = /(https?:\/\/[^\s<>"'`]+|`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+
+/** Chia văn bản AI thành đoạn / danh sách / khối code — thuần dữ liệu. */
+function splitMessageBlocks(text: string): MessageBlock[] {
+  const blocks: MessageBlock[] = [];
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.trimStart().startsWith("```")) {
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].trimStart().startsWith("```")) {
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      blocks.push({ kind: "code", text: body.join("\n") });
+      continue;
+    }
+    if (BULLET_LINE.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && BULLET_LINE.test(lines[i])) {
+        items.push(lines[i].replace(BULLET_LINE, ""));
+        i += 1;
+      }
+      blocks.push({ kind: "ul", items });
+      continue;
+    }
+    if (ORDERED_LINE.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && ORDERED_LINE.test(lines[i])) {
+        items.push(lines[i].replace(ORDERED_LINE, ""));
+        i += 1;
+      }
+      blocks.push({ kind: "ol", items });
+      continue;
+    }
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+    const para: string[] = [line];
+    i += 1;
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !lines[i].trimStart().startsWith("```") &&
+      !BULLET_LINE.test(lines[i]) &&
+      !ORDERED_LINE.test(lines[i])
+    ) {
+      para.push(lines[i]);
+      i += 1;
+    }
+    blocks.push({ kind: "p", text: para.join("\n") });
+  }
+  return blocks;
+}
+
+/** In đậm / code / liên kết — mọi thứ render bằng React, không chèn HTML. */
+function renderInline(text: string, keyPrefix: string, inverted: boolean): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = new RegExp(INLINE_TOKEN.source, "g");
+  let last = 0;
+  let count = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text))) {
+    const token = match[0];
+    if (match.index > last) out.push(text.slice(last, match.index));
+    if (token.startsWith("http")) {
+      const trailing = /[.,;:!?)\]]+$/.exec(token)?.[0] ?? "";
+      const href = trailing ? token.slice(0, -trailing.length) : token;
+      out.push(
+        <a
+          key={`${keyPrefix}-l${count}`}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className={cn(
+            "break-all font-semibold underline decoration-dotted underline-offset-2",
+            inverted ? "text-white dark:text-[#101018]" : "text-[var(--royal)]",
+          )}
+        >
+          {href}
+        </a>,
+      );
+      if (trailing) out.push(trailing);
+    } else if (token.startsWith("`")) {
+      out.push(
+        <code
+          key={`${keyPrefix}-c${count}`}
+          className={cn(
+            "rounded px-1 py-0.5 font-geist-mono text-[0.9em]",
+            inverted
+              ? "bg-white/20"
+              : "bg-[color-mix(in_srgb,var(--ink)_9%,transparent)]",
+          )}
+        >
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else {
+      out.push(<strong key={`${keyPrefix}-s${count}`}>{token.slice(2, -2)}</strong>);
+    }
+    last = match.index + token.length;
+    count += 1;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function MessageBody({ text, inverted = false }: { text: string; inverted?: boolean }) {
+  const blocks = useMemo(() => splitMessageBlocks(text), [text]);
+  return (
+    <div className="space-y-1.5">
+      {blocks.map((block, index) => {
+        if (block.kind === "code") {
+          return (
+            <pre
+              key={`code-${index}`}
+              className={cn(
+                "max-w-full overflow-x-auto rounded-[8px_10px_8px_10px] p-2.5 text-[0.78rem] leading-relaxed",
+                inverted
+                  ? "bg-[color-mix(in_srgb,#000_35%,transparent)] text-white"
+                  : "bg-[color-mix(in_srgb,var(--ink)_88%,transparent)] text-[var(--paper)]",
+              )}
+            >
+              <code className="font-geist-mono">{block.text}</code>
+            </pre>
+          );
+        }
+        if (block.kind === "ul") {
+          return (
+            <ul key={`ul-${index}`} className="list-disc space-y-0.5 pl-5">
+              {block.items.map((item, j) => (
+                <li key={j}>{renderInline(item, `u${index}-${j}`, inverted)}</li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.kind === "ol") {
+          return (
+            <ol key={`ol-${index}`} className="list-decimal space-y-0.5 pl-5">
+              {block.items.map((item, j) => (
+                <li key={j}>{renderInline(item, `o${index}-${j}`, inverted)}</li>
+              ))}
+            </ol>
+          );
+        }
+        return (
+          <p key={`p-${index}`} className="whitespace-pre-wrap break-words">
+            {renderInline(block.text, `p${index}`, inverted)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function ChatBubble({
   from,
   text,
@@ -486,31 +663,37 @@ function ChatBubble({
   const mine = from === "me";
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.21, 0.47, 0.32, 0.98] }}
+      transition={{ duration: 0.24, ease: [0.21, 0.47, 0.32, 0.98] }}
       className={cn("flex items-end gap-2", mine && "flex-row-reverse")}
     >
-      {!mine && (
-        <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]">
-          <VBot size={14} />
-        </span>
-      )}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)]",
+          mine
+            ? "bg-[var(--ink)] text-[var(--paper)]"
+            : "bg-[var(--royal)] text-white dark:text-[#101018]",
+        )}
+      >
+        {mine ? <VUser size={14} /> : <VBot size={14} />}
+      </span>
       <div
         title={at ? `Lúc ${formatDateTimeVN(at)}` : undefined}
         className={cn(
-          "animate-pop-in max-w-[85%] border-2 border-[var(--ink)] p-3 text-[0.84rem] leading-relaxed sm:max-w-[75%]",
+          "min-w-0 max-w-[86%] border-2 border-[var(--ink)] px-3 py-2.5 text-[0.86rem] leading-relaxed shadow-ink-2",
           mine
             ? "rounded-[14px_14px_4px_14px] bg-[var(--royal)] text-white dark:text-[#101018]"
-            : "rounded-[4px_14px_14px_14px] bg-[var(--paper-raised)] text-[var(--ink)] shadow-ink-2",
+            : "rounded-[4px_14px_14px_14px] bg-[var(--paper-raised)] text-[var(--ink)]",
         )}
       >
-        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <MessageBody text={text} inverted={mine} />
         {at && (
           <p
             className={cn(
-              "tabular mt-1 text-right text-[0.62rem]",
-              mine ? "text-white/70 dark:text-[#101018]/60" : "text-[var(--ink-soft)]",
+              "tabular mt-1 text-right text-[0.6rem]",
+              mine ? "text-white/75 dark:text-[#101018]/60" : "text-[var(--ink-soft)]",
             )}
           >
             {shortTimeVN(at)}
@@ -518,6 +701,482 @@ function ChatBubble({
         )}
       </div>
     </motion.div>
+  );
+}
+
+function TypingBubble() {
+  return (
+    <div className="flex items-end gap-2">
+      <span
+        aria-hidden="true"
+        className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
+      >
+        <VBot size={14} />
+      </span>
+      <div
+        className="sketch-border-thin flex items-center gap-1.5 bg-[var(--paper-raised)] px-3.5 py-3"
+        role="status"
+        aria-label="Người phỏng vấn AI đang soạn"
+      >
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="h-2 w-2 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
+            style={{ animationDelay: `${i * 0.22}s` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Luồng nộp bài → chấm điểm → kết quả ---------------- */
+
+type FlowPhase = "submitting" | "evaluating" | "completed" | "evaluation_failed" | "expired";
+
+interface SubmitFlow {
+  phase: FlowPhase;
+  backendStatus: string | null;
+  startedAt: number;
+  result: RecruitmentResult | null;
+  errorCode: string | null;
+  requestSettled: boolean;
+  message: string | null;
+}
+
+function emptyFlow(
+  overrides: Pick<SubmitFlow, "phase" | "backendStatus"> & Partial<SubmitFlow>,
+): SubmitFlow {
+  return {
+    startedAt: Date.now(),
+    result: null,
+    errorCode: null,
+    requestSettled: false,
+    message: null,
+    ...overrides,
+  };
+}
+
+function interviewErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (
+      error.code.startsWith("INTERVIEW_") ||
+      error.code.startsWith("AI_") ||
+      error.code === "RECRUITMENT_ALREADY_PASSED"
+    ) {
+      return error.message;
+    }
+  }
+  return errorMessage(error);
+}
+
+/** Lỗi chắc chắn không được máy chủ ghi nhận (4xx nghiệp vụ) → quay lại chat. */
+function isDefiniteRejection(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const status = error.statusCode;
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** Đọc kết quả đúng của phiên: ưu tiên lịch sử phiên, sau đó hồ sơ hiện tại. */
+async function loadCompletedResult(sessionId: string): Promise<RecruitmentResult | null> {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const items = await listMyInterviews(1, 50);
+      const item = items.find((it) => it.id.toLowerCase() === sessionId.toLowerCase());
+      const raw = item?.result?.raw ?? null;
+      if (raw) {
+        const parsed = recruitmentResultFromRaw(raw);
+        if (parsed) return parsed;
+      }
+    } catch {
+      /* thử nguồn tiếp theo */
+    }
+    try {
+      const me = await getMyRecruitment();
+      if (me.currentInterviewSessionId?.toLowerCase() === sessionId.toLowerCase()) {
+        const current = await getMyRecruitmentResult();
+        if (current) return current;
+      }
+    } catch {
+      /* giữ nhịp thử lại */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+  return null;
+}
+
+function InterviewWaitingScreen({
+  flow,
+  elapsed,
+  onRefresh,
+  onExit,
+}: {
+  flow: SubmitFlow;
+  elapsed: number;
+  onRefresh: () => void;
+  onExit: () => void;
+}) {
+  const recorded = flow.backendStatus !== null && flow.backendStatus !== "in_progress";
+  const steps: Array<{ label: string; state: "done" | "live" | "pending" }> = [
+    { label: "Ghi nhận bài nộp và khóa câu trả lời", state: recorded ? "done" : "live" },
+    { label: "AI chấm điểm từng câu theo tiêu chí", state: recorded ? "live" : "pending" },
+    { label: "Tổng hợp điểm và quyết định đạt/không đạt", state: "pending" },
+  ];
+  return (
+    <div className="mx-auto w-full max-w-xl py-4">
+      <SketchCard hover={false} className="p-6 text-center">
+        <div className="relative mx-auto grid size-20 place-items-center">
+          <span className="absolute inset-0 animate-ping rounded-full bg-[color-mix(in_srgb,var(--royal)_18%,transparent)]" />
+          <span className="relative grid size-16 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white shadow-ink-3 dark:text-[#101018]">
+            <VBot size={28} />
+          </span>
+        </div>
+        <h2 className="mt-4 text-xl font-extrabold">
+          {flow.phase === "submitting" || !recorded ? "Đang nộp bài…" : "AI đang chấm bài…"}
+        </h2>
+        <p className="mx-auto mt-1 max-w-md text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+          Bài làm đã được khóa. Giữ tab này mở để xem kết quả ngay khi máy chủ chấm xong — bạn
+          không cần nộp lại.
+        </p>
+        <p className="tabular mt-3 text-[0.8rem] font-semibold text-[var(--ink-soft)]">
+          Đã chờ {clockLabel(elapsed)}
+        </p>
+
+        <ol className="mx-auto mt-4 max-w-sm space-y-2 text-left">
+          {steps.map((step) => (
+            <li key={step.label} className="flex items-start gap-2.5 text-[0.8rem]">
+              <span
+                className={cn(
+                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2",
+                  step.state === "done"
+                    ? "border-[var(--success)] bg-[var(--success)] text-white"
+                    : step.state === "live"
+                      ? "border-[var(--royal)] bg-[var(--blue-mist)] text-[var(--royal)]"
+                      : "border-[color-mix(in_srgb,var(--ink)_25%,transparent)] text-[var(--ink-faint)]",
+                )}
+                aria-hidden="true"
+              >
+                {step.state === "done" ? <VCheck size={12} /> : <VCircleDot size={10} />}
+              </span>
+              <span
+                className={cn(
+                  "min-w-0 flex-1",
+                  step.state === "pending" ? "text-[var(--ink-faint)]" : "font-semibold",
+                )}
+              >
+                {step.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+
+        {flow.message && (
+          <p className="mx-auto mt-3 max-w-md rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--amber)_55%,transparent)] bg-[color-mix(in_srgb,var(--amber)_9%,transparent)] p-2.5 text-left text-[0.75rem] leading-relaxed">
+            Kết nối bị ngắt giữa lúc gửi bài. Hệ thống đang đối chiếu trạng thái thật trên máy
+            chủ — <b>không nộp lại</b>, chỉ cần chờ hoặc bấm “Kiểm tra lại”.
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+          <InkButton variant="outline" size="sm" onClick={onRefresh}>
+            <VRefresh size={14} /> Kiểm tra lại
+          </InkButton>
+          <InkButton variant="ghost" size="sm" onClick={onExit}>
+            Về hub
+          </InkButton>
+        </div>
+        <p className="mt-3 text-[0.7rem] leading-relaxed text-[var(--ink-faint)]">
+          Nếu lỡ đóng tab, mở lại phiên này — trạng thái được khôi phục từ máy chủ, không mất bài.
+        </p>
+      </SketchCard>
+    </div>
+  );
+}
+
+function ScoreMeter({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div className="rounded-[10px_12px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[0.66rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+          {label}
+        </p>
+        <p className="tabular text-[0.95rem] font-extrabold">
+          {value === null ? "—" : value.toLocaleString("vi-VN")}
+        </p>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)]">
+        <div
+          className="h-full rounded-full transition-[width] duration-700"
+          style={{
+            width: `${Math.max(0, Math.min(100, value ?? 0))}%`,
+            background: scoreColor((value ?? 0) / 10),
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function InterviewResultScreen({
+  result,
+  session,
+  onExit,
+  onReview,
+  onReload,
+}: {
+  result: RecruitmentResult | null;
+  session: InterviewSession;
+  onExit: () => void;
+  onReview: () => void;
+  onReload: () => void;
+}) {
+  if (!result) {
+    return (
+      <div className="mx-auto w-full max-w-xl py-4">
+        <SketchCard hover={false} className="p-6">
+          <div className="flex items-start gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] text-[var(--amber)]">
+              <VHourglass size={22} />
+            </span>
+            <div>
+              <h2 className="text-xl font-extrabold">Phiên đã chấm xong</h2>
+              <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+                Máy chủ báo phiên đã hoàn tất nhưng chưa tải được bảng điểm. Bài làm vẫn an toàn —
+                bấm tải lại kết quả.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            <InkButton variant="royal" size="sm" onClick={onReload}>
+              <VRefresh size={15} /> Tải lại kết quả
+            </InkButton>
+            <InkButton variant="ghost" size="sm" onClick={onExit}>
+              Về hub
+            </InkButton>
+          </div>
+        </SketchCard>
+      </div>
+    );
+  }
+
+  const passed = result.passed === true || (result.passed === null && result.decision === "passed");
+  const overall = result.overallScore;
+  const recommendation = !passed ? result.recommendedRole : null;
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-3 pb-2">
+      <SketchCard hover={false} className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start gap-4">
+          <span
+            className={cn(
+              "grid size-16 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] shadow-ink-3",
+              passed ? "bg-[var(--success)] text-[var(--paper)]" : "bg-[var(--danger)] text-white",
+            )}
+            aria-hidden="true"
+          >
+            {passed ? <VTrophy size={30} /> : <VCircleX size={30} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">
+              KẾT QUẢ PHỎNG VẤN · LẦN {session.attemptNumber ?? "?"} · VAI TRÒ{" "}
+              {(result.roleCode ?? session.roleCode ?? "—").toUpperCase()}
+            </p>
+            <h2 className="mt-1 text-2xl font-extrabold leading-tight">
+              {passed ? "Chúc mừng — bạn đã đạt!" : "Chưa đạt lần này"}
+            </h2>
+            <p className="mt-1 max-w-xl text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+              {passed
+                ? "Hồ sơ của bạn đã vượt ngưỡng đạt của vai trò này. Theo dõi trang tuyển dụng để nhận các bước tiếp theo."
+                : "Kết quả dựa trên chính câu trả lời của bạn — không phải lỗi kỹ thuật. Xem phần cần cải thiện bên dưới trước khi dùng lượt thử tiếp theo."}
+            </p>
+          </div>
+          {overall !== null && (
+            <div className="text-right">
+              <p className="text-[0.66rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+                Tổng điểm
+              </p>
+              <p
+                className="tabular text-[2.2rem] font-extrabold leading-none"
+                style={{ color: scoreColor(overall / 10) }}
+              >
+                <CountUpNumber value={overall} decimals={overall % 1 === 0 ? 0 : 1} />
+                <span className="text-base text-[var(--ink-soft)]">/100</span>
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          <ScoreMeter label="Chuyên môn (70%)" value={result.technicalScore} />
+          <ScoreMeter label="Kỹ năng mềm (30%)" value={result.softScore} />
+          <ScoreMeter label="Tiếng Anh" value={result.englishScore} />
+        </div>
+
+        {result.criteria.length > 0 && (
+          <div className="mt-4">
+            <h3 className="text-sm font-extrabold">Điểm theo tiêu chí</h3>
+            <ul className="mt-2 space-y-1.5">
+              {result.criteria.map((criterion, index) => (
+                <li
+                  key={`${criterion.code}-${index}`}
+                  className="sketch-border-thin rounded-[10px_12px_10px_12px] bg-[var(--paper)] p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-geist-mono text-[0.72rem] font-bold uppercase tracking-wide">
+                      {criterion.code || `Tiêu chí ${index + 1}`}
+                    </p>
+                    <p className="tabular text-[0.82rem] font-extrabold">
+                      {criterion.score.toLocaleString("vi-VN")}
+                    </p>
+                  </div>
+                  {criterion.feedback && (
+                    <p className="mt-1 text-[0.78rem] leading-relaxed text-[var(--ink-soft)]">
+                      {criterion.feedback}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(result.strengths.length > 0 || result.weaknesses.length > 0) && (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {result.strengths.length > 0 && (
+              <div className="rounded-[10px_12px_10px_12px] border-2 border-[color-mix(in_srgb,var(--success)_45%,transparent)] bg-[color-mix(in_srgb,var(--success)_7%,transparent)] p-3">
+                <p className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[var(--success)]">
+                  <VStar size={13} /> Điểm mạnh
+                </p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[0.8rem] leading-relaxed">
+                  {result.strengths.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {result.weaknesses.length > 0 && (
+              <div className="rounded-[10px_12px_10px_12px] border-2 border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--danger)_6%,transparent)] p-3">
+                <p className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[var(--danger)]">
+                  <VAlert size={13} /> Cần cải thiện
+                </p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[0.8rem] leading-relaxed">
+                  {result.weaknesses.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {result.feedback && (
+          <blockquote className="mt-4 rounded-[10px_12px_10px_12px] border-l-4 border-[var(--royal)] bg-[var(--paper)] p-3 text-[0.82rem] leading-relaxed">
+            {result.feedback}
+          </blockquote>
+        )}
+
+        {recommendation && (
+          <p className="mt-3 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--royal)_45%,transparent)] bg-[var(--blue-mist)] p-3 text-[0.8rem] leading-relaxed">
+            Hệ thống gợi ý bạn phù hợp hơn với vai trò <b>{recommendation}</b>.
+          </p>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-3">
+          <p className="text-[0.68rem] text-[var(--ink-faint)]">
+            {result.evaluatedAt ? `Chấm lúc ${formatDateTimeVN(result.evaluatedAt)}` : "Đã chấm tự động"}
+            {result.evaluationSource ? ` · nguồn ${result.evaluationSource}` : ""}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <InkButton variant="outline" size="sm" onClick={onReview}>
+              <VHistory size={14} /> Xem lại hội thoại
+            </InkButton>
+            <InkButton variant="royal" size="sm" onClick={onExit}>
+              Về hub tuyển dụng
+            </InkButton>
+          </div>
+        </div>
+      </SketchCard>
+    </div>
+  );
+}
+
+function InterviewErrorScreen({
+  flow,
+  onRetry,
+  onExit,
+  retrying,
+}: {
+  flow: SubmitFlow;
+  onRetry: () => void;
+  onExit: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <div className="mx-auto w-full max-w-xl py-4">
+      <SketchCard hover={false} className="p-6">
+        <div className="flex items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]">
+            <VAlert size={22} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-extrabold">Chấm điểm gặp sự cố kỹ thuật</h2>
+            <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+              Đây <b>không phải lỗi của bạn</b> và <b>không phải kết quả không đạt</b>. Toàn bộ câu
+              trả lời đã được lưu trên máy chủ. Bạn có thể yêu cầu chấm lại — lần chấm lại
+              <b> không tính thêm lượt thử</b> và không làm mất bài.
+            </p>
+          </div>
+        </div>
+        {flow.errorCode && (
+          <p className="mt-3 font-geist-mono text-[0.7rem] text-[var(--ink-faint)]">
+            Mã lỗi: {flow.errorCode}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <InkButton variant="royal" size="sm" onClick={onRetry} disabled={retrying}>
+            <VRefresh size={15} /> {retrying ? "Đang gửi…" : "Chấm lại ngay"}
+          </InkButton>
+          <InkButton variant="ghost" size="sm" onClick={onExit}>
+            Về hub
+          </InkButton>
+        </div>
+      </SketchCard>
+    </div>
+  );
+}
+
+function InterviewExpiredScreen({
+  flow,
+  onExit,
+}: {
+  flow: SubmitFlow;
+  onExit: () => void;
+}) {
+  return (
+    <div className="mx-auto w-full max-w-xl py-4">
+      <SketchCard hover={false} className="p-6">
+        <div className="flex items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] text-[var(--ink-soft)]">
+            <VTimer size={22} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-extrabold">Phiên đã hết thời gian</h2>
+            <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+              Đồng hồ máy chủ đã đóng phiên trước khi bài được nộp, nên lần này không có điểm.
+              Liên hệ giảng viên phụ trách nếu bạn cần xếp lịch mới.
+            </p>
+            {flow.message && (
+              <p className="mt-2 text-[0.78rem] text-[var(--ink-faint)]">{flow.message}</p>
+            )}
+          </div>
+        </div>
+        <div className="mt-4">
+          <InkButton variant="ghost" size="sm" onClick={onExit}>
+            Về hub
+          </InkButton>
+        </div>
+      </SketchCard>
+    </div>
   );
 }
 
@@ -537,31 +1196,107 @@ function InterviewRoom({
   const [viewOverride, setViewOverride] = useState<ConversationView | null>(null);
   /* view = phản hồi gần nhất của hành động (ưu tiên) hoặc lần tải đầu. */
   const view = viewOverride ?? convQ.data ?? null;
+  const session = view?.session ?? null;
 
   const [answerText, setAnswerText] = useState("");
   const [clarifyText, setClarifyText] = useState("");
+  const [clarifyOpen, setClarifyOpen] = useState(false);
   const [busy, setBusy] = useState<"next" | "save" | "clarify" | "submit" | "retry" | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [flow, setFlow] = useState<SubmitFlow | null>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [review, setReview] = useState(false);
+  const [pollNonce, setPollNonce] = useState(0);
 
-  const session = view?.session ?? null;
-  const live = session?.status === "in_progress";
-  /* Đồng hồ đếm ngược từ mốc tuyệt đối expiresAt — tự chỉnh theo tick. */
-  const now = useNowTick(live);
-  const secondsLeft = live ? secondsLeftAt(session?.expiresAt ?? null, now) : null;
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const forceScrollRef = useRef(true);
+  const finishedRef = useRef(onFinished);
 
-  const questions: InterviewQuestion[] = questionsQ.data?.questions ?? [];
-  const currentQ = view?.currentQuestion ?? null;
-  const currentPhase = phaseMeta(currentQ?.phase ?? null);
-  const isFollowUp = currentQ?.kind != null && currentQ.kind !== "main";
-
-  /* Tự cuộn xuống tin cuối. */
-  const msgCount = view?.messages.length ?? 0;
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [msgCount, busy]);
+    finishedRef.current = onFinished;
+  }, [onFinished]);
+
+  const status = session?.status ?? null;
+  const flowPhase = flow?.phase ?? null;
+  const live = status === "in_progress" && flow === null;
+  const flowRunning =
+    flow !== null &&
+    flow.phase !== "completed" &&
+    flow.phase !== "expired" &&
+    flow.phase !== "evaluation_failed";
+  /* Đồng hồ đếm ngược + đồng hồ chờ chấm dùng chung một tick. */
+  const now = useNowTick(live || flowRunning);
+
+  /* Khôi phục trạng thái nộp/chấm/kết quả từ máy chủ sau khi tải lại. */
+  useEffect(() => {
+    if (!status) return;
+    setFlow((prev) => {
+      if (prev) return prev;
+      if (status === "submitted" || status === "evaluating" || status === "completed") {
+        return emptyFlow({ phase: "evaluating", backendStatus: status, requestSettled: true });
+      }
+      if (status === "evaluation_failed") {
+        return emptyFlow({ phase: "evaluation_failed", backendStatus: status, requestSettled: true });
+      }
+      if (status === "expired") {
+        return emptyFlow({ phase: "expired", backendStatus: status, requestSettled: true });
+      }
+      return null;
+    });
+  }, [status]);
+
+  /* Poll trạng thái thật của phiên khi đang nộp / đang chấm. */
+  useEffect(() => {
+    if (flowPhase !== "submitting" && flowPhase !== "evaluating") return;
+    let cancelled = false;
+
+    const settle = async () => {
+      const result = await loadCompletedResult(sessionId);
+      if (cancelled) return;
+      setFlow((prev) =>
+        prev ? { ...prev, phase: "completed", backendStatus: "completed", result } : prev,
+      );
+      finishedRef.current();
+    };
+
+    const check = async () => {
+      try {
+        const current = await getInterviewSession(sessionId);
+        if (cancelled) return;
+        if (current.status === "completed") {
+          await settle();
+          return;
+        }
+        if (current.status === "evaluation_failed") {
+          setFlow((prev) =>
+            prev ? { ...prev, phase: "evaluation_failed", backendStatus: current.status } : prev,
+          );
+          return;
+        }
+        if (current.status === "expired") {
+          setFlow((prev) =>
+            prev ? { ...prev, phase: "expired", backendStatus: current.status } : prev,
+          );
+          return;
+        }
+        setFlow((prev) =>
+          prev ? { ...prev, phase: "evaluating", backendStatus: current.status } : prev,
+        );
+      } catch {
+        /* mạng chập chờn — giữ nguyên và thử lại vòng sau */
+      }
+    };
+
+    void check();
+    const timer = setInterval(() => {
+      void check();
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [flowPhase, sessionId, pollNonce]);
 
   const applyView = (next: ConversationView | null) => {
     if (next) setViewOverride(next);
@@ -572,114 +1307,395 @@ function InterviewRoom({
       const next = await getInterviewConversation(sessionId);
       setViewOverride(next);
     } catch {
-      /* im lặng — useApi reload ở hub */
+      /* giữ khung hiện tại — useApi reload ở hub */
     }
     questionsQ.reload();
   };
 
   const askNext = async () => {
+    if (busy || !live) return;
     setBusy("next");
     try {
       applyView(await nextInterviewQuestion(sessionId));
     } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const saveAnswer = async () => {
-    if (!currentQ || !answerText.trim()) return;
-    setBusy("save");
-    try {
-      await (isFollowUp
-        ? answerInterviewFollowUp(sessionId, currentQ.id, answerText.trim())
-        : saveInterviewAnswer(sessionId, currentQ.id, answerText.trim()));
-      toast.success(isFollowUp ? "Đã lưu câu trả lời follow-up" : "Đã lưu câu trả lời");
-      setAnswerText("");
-      await refreshAll();
-    } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(interviewErrorMessage(error));
+      void refreshAll();
     } finally {
       setBusy(null);
     }
   };
 
   const askClarify = async () => {
+    if (busy || !live) return;
     setBusy("clarify");
     try {
       applyView(await clarifyInterviewQuestion(sessionId, clarifyText.trim() || undefined));
       setClarifyText("");
+      setClarifyOpen(false);
       toast.success("Đã gửi yêu cầu làm rõ");
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(interviewErrorMessage(error));
     } finally {
       setBusy(null);
     }
   };
 
+  const applySubmitResponse = (response: InterviewSubmitResponse) => {
+    const backendStatus = response.session?.status ?? null;
+    if (response.result) {
+      setFlow((prev) => ({
+        ...(prev ?? emptyFlow({ phase: "evaluating", backendStatus: backendStatus ?? "completed" })),
+        phase: "completed",
+        backendStatus: backendStatus ?? "completed",
+        result: response.result,
+        errorCode: response.errorCode,
+        requestSettled: true,
+      }));
+      finishedRef.current();
+      return;
+    }
+    if (backendStatus === "evaluation_failed") {
+      setFlow((prev) => ({
+        ...(prev ?? emptyFlow({ phase: "evaluating", backendStatus })),
+        phase: "evaluation_failed",
+        backendStatus,
+        errorCode: response.errorCode,
+        requestSettled: true,
+      }));
+      return;
+    }
+    if (backendStatus === "expired") {
+      setFlow((prev) => ({
+        ...(prev ?? emptyFlow({ phase: "evaluating", backendStatus })),
+        phase: "expired",
+        backendStatus,
+        requestSettled: true,
+      }));
+      return;
+    }
+    setFlow((prev) => ({
+      ...(prev ?? emptyFlow({ phase: "evaluating", backendStatus: "submitted" })),
+      phase: "evaluating",
+      backendStatus: backendStatus ?? "submitted",
+      errorCode: response.errorCode,
+      requestSettled: true,
+    }));
+  };
+
   const submitAll = async () => {
-    setBusy("submit");
+    if (flow || busy) return;
     setSubmitOpen(false);
+    setBusy("submit");
+    setFlow(emptyFlow({ phase: "submitting", backendStatus: "in_progress" }));
     try {
-      await submitInterview(sessionId);
-      toast.success("Đã nộp bài — hệ thống đang chấm, xem kết quả ở hub.");
-      onFinished();
-      onExit();
+      applySubmitResponse(await submitInterview(sessionId));
     } catch (error) {
-      toast.error(errorMessage(error));
+      const code = error instanceof ApiError ? error.code : null;
+      if (code === "INTERVIEW_EXPIRED") {
+        setFlow((prev) =>
+          prev
+            ? {
+                ...prev,
+                phase: "expired",
+                backendStatus: "expired",
+                requestSettled: true,
+                message: interviewErrorMessage(error),
+              }
+            : prev,
+        );
+      } else if (isDefiniteRejection(error)) {
+        setFlow(null);
+        toast.error(interviewErrorMessage(error));
+        void refreshAll();
+      } else {
+        /* Không rõ máy chủ đã nhận bài chưa → chuyển sang dò trạng thái thật. */
+        setFlow((prev) =>
+          prev
+            ? {
+                ...prev,
+                phase: "evaluating",
+                requestSettled: true,
+                message: interviewErrorMessage(error),
+              }
+            : prev,
+        );
+      }
     } finally {
       setBusy(null);
     }
   };
 
   const retryEvaluation = async () => {
+    if (busy) return;
     setBusy("retry");
+    setFlow(emptyFlow({ phase: "submitting", backendStatus: "evaluation_failed" }));
     try {
-      await retryInterviewEvaluation(sessionId);
-      toast.success("Đã gửi yêu cầu chấm lại");
-      void refreshAll();
-      onFinished();
+      applySubmitResponse(await retryInterviewEvaluation(sessionId));
     } catch (error) {
-      toast.error(errorMessage(error));
+      if (isDefiniteRejection(error)) {
+        setFlow(
+          emptyFlow({
+            phase: "evaluation_failed",
+            backendStatus: "evaluation_failed",
+            requestSettled: true,
+            errorCode: error instanceof ApiError ? error.code : null,
+          }),
+        );
+        toast.error(interviewErrorMessage(error));
+      } else {
+        setFlow((prev) =>
+          prev
+            ? {
+                ...prev,
+                phase: "evaluating",
+                requestSettled: true,
+                message: interviewErrorMessage(error),
+              }
+            : prev,
+        );
+      }
     } finally {
       setBusy(null);
     }
   };
 
+  const messages = view?.messages ?? [];
+  const msgCount = messages.length;
+  const questions = useMemo<InterviewQuestion[]>(
+    () => questionsQ.data?.questions ?? [],
+    [questionsQ.data],
+  );
+  const answered = view?.answeredCount ?? 0;
+  const totalQ = session?.questionCount ?? questions.length;
+  const currentQ = view?.currentQuestion ?? null;
+  const currentPhase = phaseMeta(currentQ?.phase ?? null);
+  const isFollowUp = currentQ?.kind === "follow_up";
+  const aiFailed = currentQ?.status === "failed";
+  const questionReady = currentQ?.status === "ready";
+  const needQuestion = live && (!currentQ || currentQ.status === "not_started");
+  const allAnswered = totalQ > 0 && answered >= totalQ;
+  const secondsLeft = live ? secondsLeftAt(session?.expiresAt ?? null, now) : null;
+  const progressPct = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
+  const followUpCount = Math.max(0, messages.filter((m) => m.from === "me").length - answered);
+  const busyAny = busy !== null;
+  const canSend = questionReady && answerText.trim().length > 0 && !busyAny;
+
+  /* Bản đồ câu hỏi: dùng dữ liệu phiên; nếu chưa tải được thì hiện đúng số ô thật. */
+  const questionRows = useMemo(() => {
+    if (questions.length > 0) {
+      return questions.map((q) => {
+        const phase = phaseMeta(q.phase ?? q.category);
+        return {
+          key: q.id,
+          position: q.position ?? 0,
+          label: phase?.label ?? q.category ?? "Câu hỏi",
+          answered: Boolean(q.answered),
+          active: q.id === currentQ?.id,
+        };
+      });
+    }
+    return Array.from({ length: Math.max(0, totalQ) }, (_, index) => {
+      const active = currentQ?.position === index + 1;
+      return {
+        key: `slot-${index + 1}`,
+        position: index + 1,
+        label: index < answered ? "Đã trả lời" : active ? "Đang hỏi" : "Chưa mở",
+        answered: index < answered,
+        active,
+      };
+    });
+  }, [questions, totalQ, answered, currentQ?.id, currentQ?.position]);
+
+  const saveAnswer = async () => {
+    const text = answerText.trim();
+    if (!currentQ || !text || busy || !live) return;
+    setBusy("save");
+    forceScrollRef.current = true;
+    try {
+      if (isFollowUp) {
+        await answerInterviewFollowUp(sessionId, currentQ.id, text);
+      } else {
+        await saveInterviewAnswer(sessionId, currentQ.id, text);
+      }
+      setAnswerText("");
+      setBusy("next");
+      applyView(await nextInterviewQuestion(sessionId));
+    } catch (error) {
+      /* Giữ nguyên bản nháp để người học gửi lại. */
+      toast.error(interviewErrorMessage(error));
+    } finally {
+      setBusy(null);
+      taRef.current?.focus();
+    }
+  };
+
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setAtBottom(true);
+  };
+
+  /* Chỉ tự cuộn khi người học đang ở cuối — không giật khi đang đọc lại. */
+  useEffect(() => {
+    if (msgCount === 0) return;
+    if (!forceScrollRef.current && !atBottom) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: forceScrollRef.current ? "smooth" : "auto",
+    });
+    forceScrollRef.current = false;
+  }, [msgCount, busy, currentQ?.status, atBottom]);
+
+  /* Phiên mới: tự mở câu hỏi đầu tiên (lời chào do máy chủ sinh một lần duy nhất). */
+  const autoKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!live || busy || !needQuestion) return;
+    const key = currentQ?.id ?? "first";
+    if (autoKeyRef.current === key) return;
+    autoKeyRef.current = key;
+    void (async () => {
+      setBusy("next");
+      try {
+        setViewOverride(await nextInterviewQuestion(sessionId));
+      } catch (error) {
+        toast.error(interviewErrorMessage(error));
+      } finally {
+        setBusy(null);
+      }
+    })();
+  }, [live, busy, needQuestion, currentQ?.id, sessionId]);
+
+  /* Câu hỏi đang được máy chủ sinh (kể cả câu phụ) → dò lại trạng thái thật. */
+  const questionGenerating =
+    live && currentQ !== null && (currentQ.status === "generating" || currentQ.status === "not_started");
+  useEffect(() => {
+    if (!questionGenerating) return;
+    let cancelled = false;
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+      void (async () => {
+        try {
+          const next = await getInterviewConversation(sessionId);
+          if (cancelled) return;
+          setViewOverride(next);
+          const q = next.currentQuestion;
+          if (!q || (q.status !== "generating" && q.status !== "not_started") || ticks >= 24) {
+            clearInterval(timer);
+          }
+        } catch {
+          if (ticks >= 24) clearInterval(timer);
+        }
+      })();
+    }, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [questionGenerating, sessionId]);
+
+  /* Lỗi AI tạm thời: tự thử lại 2 lần trước khi bắt người học bấm tay. */
+  const retryRef = useRef(0);
+  useEffect(() => {
+    if (!live || !aiFailed) {
+      retryRef.current = 0;
+      return;
+    }
+    const code = currentQ?.errorCode ?? "";
+    const transient = [
+      "AI_PROVIDER_TIMEOUT",
+      "AI_PROVIDER_UNAVAILABLE",
+      "AI_RATE_LIMITED",
+    ].includes(code);
+    if (!transient || retryRef.current >= 2) return;
+    const timer = setTimeout(() => {
+      retryRef.current += 1;
+      void (async () => {
+        setBusy("next");
+        try {
+          setViewOverride(await nextInterviewQuestion(sessionId));
+        } catch (error) {
+          toast.error(interviewErrorMessage(error));
+        } finally {
+          setBusy(null);
+        }
+      })();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [live, aiFailed, currentQ?.errorCode, currentQ?.id, sessionId]);
+
   if (convQ.loading && !view) return <LoadingPanel rows={2} label="Đang mở phòng phỏng vấn..." />;
   if (convQ.error && !view) return <ErrorPanel message={convQ.error} onRetry={convQ.reload} />;
   if (!session) return <ErrorPanel message="Không đọc được phiên phỏng vấn." onRetry={convQ.reload} />;
 
+  if (flow && !review) {
+    if (flow.phase === "completed") {
+      return (
+        <InterviewResultScreen
+          result={flow.result}
+          session={session}
+          onExit={onExit}
+          onReview={() => setReview(true)}
+          onReload={() => {
+            setFlow(emptyFlow({ phase: "evaluating", backendStatus: "completed", requestSettled: true }));
+            setPollNonce((n) => n + 1);
+          }}
+        />
+      );
+    }
+    if (flow.phase === "evaluation_failed") {
+      return (
+        <InterviewErrorScreen
+          flow={flow}
+          retrying={busy === "retry"}
+          onRetry={retryEvaluation}
+          onExit={onExit}
+        />
+      );
+    }
+    if (flow.phase === "expired") {
+      return <InterviewExpiredScreen flow={flow} onExit={onExit} />;
+    }
+    return (
+      <InterviewWaitingScreen
+        flow={flow}
+        elapsed={Math.max(0, Math.round((now - flow.startedAt) / 1000))}
+        onRefresh={() => setPollNonce((n) => n + 1)}
+        onExit={onExit}
+      />
+    );
+  }
+
   const meta = interviewStatusMeta(session.status);
-  const answered = view?.answeredCount ?? 0;
-  const totalQ = session.questionCount ?? questions.length;
-  const progressPct = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
-  const busyAny = busy !== null;
-  const aiFailed = currentQ?.status === "failed";
-  const needFirstQuestion = msgCount === 0 && !aiFailed;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-10.5rem)] lg:min-h-[30rem]">
       {/* Thanh tiêu đề phòng */}
-      <header className="nb-rise flex flex-wrap items-center gap-3">
+      <header className="flex shrink-0 flex-wrap items-center gap-2.5">
         <InkButton variant="ghost" size="sm" onClick={onExit} aria-label="Về hub phỏng vấn">
           <VArrowLeft size={16} /> Hub
         </InkButton>
         <div className="min-w-0 flex-1">
           <p className="eyebrow">PHÒNG PHỎNG VẤN AI · LẦN {session.attemptNumber ?? "?"}</p>
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xl font-extrabold leading-tight">
+          <h1 className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
             Vai trò {session.roleCode ?? "—"}
             <InkBadge tone={meta.tone} dot={live}>
               {meta.label}
             </InkBadge>
           </h1>
-          <SquiggleUnderline className="mt-1 h-2.5 w-36 text-[var(--royal)]" />
         </div>
+        {review && (
+          <InkButton variant="outline" size="sm" onClick={() => setReview(false)}>
+            <VArrowLeft size={14} /> Về kết quả
+          </InkButton>
+        )}
         {live && secondsLeft !== null && (
           <div
             className={cn(
-              "tabular flex items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-[0.9rem] font-extrabold",
+              "tabular flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-[0.88rem] font-extrabold",
               secondsLeft <= 300
                 ? "border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]"
                 : "border-[var(--ink)] bg-[var(--paper-raised)]",
@@ -692,55 +1708,76 @@ function InterviewRoom({
         )}
       </header>
 
-      {!live && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px_15px_13px_14px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_30%,transparent)] bg-[var(--paper-raised)] p-3.5"
-        >
-          <InkBadge tone={meta.tone}>{meta.label}</InkBadge>
-          <p className="min-w-0 flex-1 text-[0.82rem] font-semibold leading-relaxed text-[var(--ink-soft)]">
-            {session.status === "expired"
-              ? "Phiên đã quá hạn theo đồng hồ máy chủ — nội dung chỉ xem lại được, không sửa nữa."
-              : session.status === "evaluation_failed"
-                ? "Lần chấm gần nhất gặp lỗi — dùng nút “Chấm lại” để yêu cầu hệ thống chấm lại."
-                : "Phiên đã đóng — bạn xem lại hội thoại và điểm bên dưới."}
-          </p>
-          {session.status === "evaluation_failed" && (
-            <InkButton variant="outline" size="sm" onClick={retryEvaluation} disabled={busyAny}>
-              <VRefresh size={14} /> Chấm lại
-            </InkButton>
-          )}
-        </div>
-      )}
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        {/* ------------------------- Cột chat ------------------------- */}
+        <section className="flex min-h-[26rem] min-w-0 flex-col overflow-hidden rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:min-h-0">
+          <div className="flex shrink-0 items-center gap-2 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-3 py-2">
+            <span
+              aria-hidden="true"
+              className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
+            >
+              <VBot size={14} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[0.78rem] font-extrabold">Người phỏng vấn AI</p>
+              <p className="truncate text-[0.65rem] text-[var(--ink-soft)]">
+                {!live
+                  ? "Phiên đã đóng — chỉ xem lại"
+                  : aiFailed
+                    ? "Đang gặp sự cố tạo câu hỏi"
+                    : busy === "save" || busy === "next"
+                      ? "Đang chuẩn bị câu tiếp theo…"
+                      : questionReady
+                        ? "Đang chờ câu trả lời của bạn"
+                        : "Đang soạn câu hỏi…"}
+              </p>
+            </div>
+            {live && currentQ ? (
+              <InkBadge tone={isFollowUp ? "amber" : "blue"}>
+                {isFollowUp ? "Hỏi thêm" : `Câu ${currentQ.position ?? "?"}/${totalQ || "?"}`}
+              </InkBadge>
+            ) : (
+              <InkBadge tone={allAnswered ? "green" : "neutral"}>
+                {allAnswered ? "Đủ câu" : `${answered}/${totalQ || "?"}`}
+              </InkBadge>
+            )}
+          </div>
 
-      <SketchCard hover={false} className="overflow-hidden">
-        <div className="grid lg:grid-cols-[1fr_270px]">
-          {/* ------------------------- Cột chat ------------------------- */}
-          <div className="flex min-h-[480px] flex-col border-[color-mix(in_srgb,var(--ink)_25%,transparent)] lg:border-r-2 lg:border-dashed">
+          <div className="relative min-h-0 flex-1">
             <div
               ref={scrollRef}
               role="log"
+              aria-live="polite"
               aria-label="Hội thoại với người phỏng vấn AI"
-              className="paper-grid min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-width:thin]"
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 64);
+              }}
+              className="paper-grid h-full space-y-3 overflow-y-auto p-3 [scrollbar-width:thin] sm:p-4"
             >
               <AnimatePresence initial={false}>
-                {(view?.messages ?? []).map((m) => (
+                {messages.map((m) => (
                   <ChatBubble key={m.id} from={m.from} text={m.text} at={m.at} />
                 ))}
               </AnimatePresence>
 
-              {needFirstQuestion && live && (
+              {(busy === "save" || busy === "next" || currentQ?.status === "generating") && (
+                <TypingBubble />
+              )}
+
+              {needQuestion && (
                 <div className="flex flex-col items-center gap-3 py-8 text-center">
                   <span className="grid size-14 place-items-center rounded-[14px_17px_15px_16px] border-2 border-[var(--ink)] bg-[var(--royal)] text-white shadow-ink-3 dark:text-[#101018]">
                     <VBot size={26} />
                   </span>
                   <p className="max-w-72 font-hand text-xl leading-snug text-[var(--ink-soft)]">
-                    Sẵn sàng chưa? Bấm nút để nhận câu hỏi đầu tiên — đồng hồ bắt đầu chạy từ lúc
-                    tạo phiên, đừng chờ lâu nhé!
+                    {messages.length === 0
+                      ? "Sẵn sàng chưa? Bấm để nhận câu hỏi đầu tiên — đồng hồ đã chạy từ lúc mở phiên."
+                      : "Câu hỏi trước đã lưu. Bấm để nhận câu hỏi tiếp theo."}
                   </p>
                   <InkButton variant="royal" size="md" onClick={askNext} disabled={busyAny}>
-                    {busy === "next" ? <span className="spinner-ink" aria-hidden="true" /> : <VPlay size={16} />}
-                    Nhận câu hỏi đầu tiên
+                    <VPlay size={16} />
+                    {messages.length === 0 ? "Nhận câu hỏi đầu tiên" : "Nhận câu hỏi tiếp theo"}
                   </InkButton>
                 </div>
               )}
@@ -754,194 +1791,275 @@ function InterviewRoom({
                   <p className="min-w-0 flex-1 text-[0.8rem] font-semibold leading-relaxed">
                     Câu hỏi chưa tạo được
                     {currentQ?.errorCode ? ` (mã ${currentQ.errorCode})` : ""} — dịch vụ AI đang
-                    bận, thử lại sau ít giây.
+                    bận. Câu trả lời trước của bạn vẫn được giữ.
                   </p>
                   <InkButton variant="outline" size="sm" onClick={askNext} disabled={busyAny}>
                     <VRefresh size={14} /> Thử lại
                   </InkButton>
                 </div>
               )}
-
-              {busy && busy !== "submit" && (
-                <div className="flex items-end gap-2">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]">
-                    <VBot size={14} />
-                  </span>
-                  <div className="sketch-border-thin flex items-center gap-1.5 bg-[var(--paper-raised)] px-3.5 py-3">
-                    {[0, 1, 2].map((i) => (
-                      <span
-                        key={i}
-                        className="h-2 w-2 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
-                        style={{ animationDelay: `${i * 0.22}s` }}
-                      />
-                    ))}
-                    <span className="sr-only">AI đang soạn câu hỏi</span>
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Ô trả lời + hành động */}
-            {live && currentQ && !needFirstQuestion && !aiFailed && (
-              <div className="shrink-0 space-y-2.5 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)] p-3">
-                <div className="flex flex-wrap items-center gap-2">
+            {!atBottom && (
+              <button
+                type="button"
+                onClick={() => scrollToLatest()}
+                className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3 py-1.5 text-[0.75rem] font-bold shadow-ink-2"
+              >
+                <VChevronDown size={14} /> Về mới nhất
+              </button>
+            )}
+          </div>
+
+          {/* Ô trả lời + hành động */}
+          <div className="shrink-0 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2.5 sm:p-3">
+            {live && questionReady && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <InkBadge tone={isFollowUp ? "amber" : "blue"}>
-                    Câu {currentQ.position ?? "?"}/{totalQ || "?"}
-                    {isFollowUp ? " · follow-up" : ""}
+                    {isFollowUp ? "Hỏi thêm" : `Câu ${currentQ?.position ?? "?"}/${totalQ || "?"}`}
                   </InkBadge>
                   {currentPhase && <InkBadge tone={currentPhase.tone}>{currentPhase.label}</InkBadge>}
+                  <span className="tabular ml-auto text-[0.66rem] text-[var(--ink-faint)]">
+                    {answerText.length}/5000
+                  </span>
                 </div>
                 <div className="flex items-end gap-2">
                   <textarea
                     ref={taRef}
                     value={answerText}
-                    rows={3}
-                    onChange={(e) => setAnswerText(e.target.value)}
+                    onChange={(event) => setAnswerText(event.target.value.slice(0, 5000))}
+                    disabled={busyAny}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        if (canSend) void saveAnswer();
+                      }
+                    }}
+                    rows={2}
+                    maxLength={5000}
                     placeholder={
                       isFollowUp
-                        ? "Trả lời câu hỏi follow-up của người phỏng vấn…"
-                        : "Viết câu trả lời của bạn (1–5000 ký tự)…"
+                        ? "Trả lời ngắn gọn, đúng trọng tâm câu hỏi thêm…"
+                        : "Viết câu trả lời của bạn — càng cụ thể càng tốt…"
                     }
                     aria-label="Ô câu trả lời phỏng vấn"
-                    className="focus-ink max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none rounded-[10px_12px_11px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[0.85rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
+                    className="focus-ink max-h-40 min-h-12 w-full min-w-0 flex-1 resize-none overflow-y-auto rounded-[12px_14px_12px_14px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[0.86rem] leading-snug outline-none placeholder:text-[var(--ink-faint)] disabled:cursor-wait disabled:opacity-70 [scrollbar-width:thin]"
                   />
                   <InkButton
                     variant="royal"
                     size="md"
                     onClick={saveAnswer}
-                    disabled={!answerText.trim() || busyAny}
-                    aria-label="Lưu câu trả lời"
-                    className="ink-ripple"
+                    disabled={!canSend}
+                    aria-label="Gửi câu trả lời"
+                    className="shrink-0"
                   >
-                    {busy === "save" ? <span className="spinner-ink" aria-hidden="true" /> : <VCheck size={16} />} Lưu
+                    <VSend size={16} />
+                    <span className="hidden sm:inline">Gửi</span>
                   </InkButton>
                 </div>
-                <div className="flex items-end gap-2">
-                  <input
-                    value={clarifyText}
-                    onChange={(e) => setClarifyText(e.target.value)}
-                    maxLength={300}
-                    placeholder="Chưa rõ câu hỏi? Nhập điều cần làm rõ…"
-                    aria-label="Nhập yêu cầu làm rõ câu hỏi"
-                    className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[10px_12px_11px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_45%,transparent)] bg-[var(--paper-raised)] px-3 py-2 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
-                  />
-                  <InkButton variant="outline" size="sm" onClick={askClarify} disabled={busyAny}>
-                    {busy === "clarify" ? <span className="spinner-ink" aria-hidden="true" /> : <VSend size={14} />} Làm rõ
-                  </InkButton>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.66rem] text-[var(--ink-faint)]">
+                  <span>
+                    <b>Enter</b> gửi · <b>Shift+Enter</b> xuống dòng
+                  </span>
+                  {!isFollowUp && (
+                    <button
+                      type="button"
+                      onClick={() => setClarifyOpen((open) => !open)}
+                      className="ml-auto font-semibold text-[var(--royal)] underline decoration-dotted underline-offset-2"
+                    >
+                      {clarifyOpen ? "Đóng phần làm rõ" : "Chưa rõ câu hỏi?"}
+                    </button>
+                  )}
                 </div>
-                <p className="text-[0.65rem] leading-relaxed text-[var(--ink-faint)]">
-                  Trả lời xong bấm <b>Lưu</b>, rồi <b>Câu tiếp theo</b> ở thanh bên — AI giới hạn
-                  5–15 lượt/phút, hãy chờ vài giây giữa các bước.
-                </p>
+                {clarifyOpen && !isFollowUp && (
+                  <div className="flex flex-wrap items-end gap-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_38%,transparent)] bg-[var(--paper)] p-2">
+                    <input
+                      value={clarifyText}
+                      onChange={(event) => setClarifyText(event.target.value)}
+                      maxLength={300}
+                      placeholder="Nhập phần bạn chưa rõ (không bắt buộc)…"
+                      aria-label="Nhập yêu cầu làm rõ câu hỏi"
+                      className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 py-1.5 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
+                    />
+                    <InkButton variant="outline" size="sm" onClick={askClarify} disabled={busyAny}>
+                      <VInfo size={14} /> {busy === "clarify" ? "Đang hỏi…" : "Làm rõ"}
+                    </InkButton>
+                  </div>
+                )}
               </div>
+            )}
+
+            {live && allAnswered && !currentQ && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <p className="min-w-0 flex-1 text-[0.8rem] font-semibold leading-relaxed">
+                  Bạn đã trả lời đủ{" "}
+                  <b className="tabular">
+                    {answered}/{totalQ}
+                  </b>{" "}
+                  câu. Nộp bài để AI chấm điểm.
+                </p>
+                <InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}>
+                  <VFlag size={14} /> Nộp bài
+                </InkButton>
+              </div>
+            )}
+
+            {live && !questionReady && !allAnswered && !needQuestion && (
+              <p className="flex items-center gap-2 text-[0.78rem] text-[var(--ink-soft)]">
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="h-1.5 w-1.5 animate-blink-dot rounded-full bg-[var(--ink-soft)]" />
+                  <span
+                    className="h-1.5 w-1.5 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
+                    style={{ animationDelay: "0.2s" }}
+                  />
+                  <span
+                    className="h-1.5 w-1.5 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
+                    style={{ animationDelay: "0.4s" }}
+                  />
+                </span>
+                {aiFailed
+                  ? "Không tạo được câu hỏi — bấm “Thử lại” ở trên."
+                  : "AI đang chuẩn bị câu hỏi tiếp theo…"}
+              </p>
+            )}
+
+            {!live && (
+              <p className="flex flex-wrap items-center gap-2 text-[0.78rem] font-semibold text-[var(--ink-soft)]">
+                <VInfo size={14} /> Phiên đã đóng — bạn chỉ xem lại được hội thoại.
+              </p>
             )}
           </div>
+        </section>
 
-          {/* ------------------------- Sidebar phải ------------------------- */}
-          <aside className="flex flex-col gap-4 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)] p-4 lg:border-t-0">
-            <div>
-              <p className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                <VStar size={13} /> Tiến độ
-              </p>
-              <p className="tabular mt-1.5 text-2xl font-extrabold leading-none">
-                <CountUpNumber value={answered} />
-                <span className="text-base text-[var(--ink-soft)]">/{totalQ || "?"} câu</span>
-              </p>
-              <div className="mt-2 h-2.5 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-[var(--paper)]">
-                <div
-                  className="bar-grow h-full rounded-full bg-[var(--royal)] transition-[width] duration-500"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
+        {/* ------------------------- Sidebar phải ------------------------- */}
+        <aside className="min-h-0 overflow-y-auto rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 shadow-ink-2 [scrollbar-width:thin]">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[0.68rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+              Tiến độ
+            </p>
+            <p className="tabular text-[0.85rem] font-extrabold">
+              {answered}/{totalQ || "?"}
+            </p>
+          </div>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)]">
+            <div
+              className="h-full rounded-full bg-[var(--royal)] transition-[width] duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
 
-            {questions.length > 0 && (
-              <div className="min-h-0">
-                <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                  Bộ câu hỏi
-                </p>
-                <ol className="mt-1.5 max-h-64 space-y-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
-                  {questions.map((q) => {
-                    const active = currentQ?.id === q.id;
-                    const phase = phaseMeta(q.phase ?? q.category);
-                    return (
-                      <li
-                        key={q.id}
-                        className={cn(
-                          "flex items-center gap-2 rounded-[8px_10px_8px_10px] border-2 px-2 py-1.5 text-[0.75rem] font-semibold",
-                          active
-                            ? "border-[var(--royal)] bg-[var(--blue-mist)] text-[var(--ink)]"
-                            : "border-transparent text-[var(--ink-soft)]",
-                        )}
-                        aria-current={active ? "step" : undefined}
-                      >
-                        {q.answered ? (
-                          <VCircleCheck size={14} className="shrink-0 text-[var(--success)]" />
-                        ) : (
-                          <VCircleDot size={14} className="shrink-0 text-[var(--ink-faint)]" />
-                        )}
-                        <span className="tabular shrink-0">#{q.position ?? "?"}</span>
-                        {phase && <span className="min-w-0 truncate">{phase.label}</span>}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
+          {questionRows.length > 0 ? (
+            <ol className="mt-3 space-y-1">
+              {questionRows.map((row) => (
+                <li
+                  key={row.key}
+                  className={cn(
+                    "flex items-center gap-2 rounded-[8px_10px_8px_10px] border-2 px-2 py-1.5 text-[0.74rem] font-semibold",
+                    row.active
+                      ? "border-[var(--royal)] bg-[var(--blue-mist)] text-[var(--ink)]"
+                      : "border-transparent text-[var(--ink-soft)]",
+                  )}
+                  aria-current={row.active ? "step" : undefined}
+                >
+                  {row.answered ? (
+                    <VCircleCheck size={13} className="shrink-0 text-[var(--success)]" />
+                  ) : (
+                    <VCircleDot size={13} className="shrink-0 text-[var(--ink-faint)]" />
+                  )}
+                  <span className="tabular shrink-0">#{row.position || "?"}</span>
+                  <span className="min-w-0 truncate">{row.label}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-3 text-[0.72rem] text-[var(--ink-faint)]">Chưa có bộ câu hỏi.</p>
+          )}
+
+          <div className="mt-3 space-y-2 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-3">
+            {live && (
+              <>
+                <InkButton
+                  variant="royal"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setSubmitOpen(true)}
+                  disabled={!allAnswered || busyAny}
+                >
+                  <VFlag size={14} /> Nộp bài
+                </InkButton>
+                {!allAnswered && (
+                  <p className="text-[0.68rem] leading-relaxed text-[var(--ink-faint)]">
+                    Còn <b>{Math.max(0, totalQ - answered)}</b> câu chưa trả lời — trả lời đủ mới
+                    nộp được.
+                  </p>
+                )}
+              </>
             )}
+            {review && (
+              <InkButton
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setReview(false)}
+              >
+                Về kết quả
+              </InkButton>
+            )}
+            <p className="flex items-start gap-1.5 text-[0.65rem] leading-relaxed text-[var(--ink-faint)]">
+              <VInfo size={12} className="mt-0.5 shrink-0" /> Nộp bài là không sửa được — máy chủ
+              tự chấm và khóa phiên.
+            </p>
+          </div>
+        </aside>
+      </div>
 
-            <div className="mt-auto space-y-2">
-              {live && (
-                <>
-                  <InkButton
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={askNext}
-                    disabled={busyAny || needFirstQuestion || aiFailed}
-                  >
-                    {busy === "next" ? <span className="spinner-ink" aria-hidden="true" /> : <VPlay size={14} />} Câu
-                    tiếp theo
-                  </InkButton>
-                  <InkButton
-                    variant="royal"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setSubmitOpen(true)}
-                    disabled={busyAny}
-                  >
-                    <VFlag size={14} /> Nộp bài
-                  </InkButton>
-                </>
-              )}
-              <p className="flex items-start gap-1.5 text-[0.65rem] leading-relaxed text-[var(--ink-faint)]">
-                <VInfo size={12} className="mt-0.5 shrink-0" />
-                Sau khi nộp bài không thể sửa — hệ thống chấm tự động và khóa phiên.
-              </p>
-            </div>
-          </aside>
-        </div>
-      </SketchCard>
-
-      {/* Xác nhận nộp bài */}
+      {/* Xác nhận nộp bài — số liệu thật từ phiên hiện tại */}
       <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="max-w-sm border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-ink-6"
+          className="max-w-md border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-ink-6"
         >
           <DialogHeader className="text-left">
             <DialogTitle className="font-hand text-xl">Nộp bài phỏng vấn?</DialogTitle>
           </DialogHeader>
-          <p className="text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
-            Bạn đã trả lời <b className="tabular">{answered}/{totalQ || "?"}</b> câu.
-            Sau khi nộp, <b>không thể sửa</b> câu trả lời nữa và hệ thống sẽ chấm tự động
-            (tổng = 70% chuyên môn + 30% kỹ năng mềm, đạt trên 70 điểm).
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {[
+              { label: "Đã trả lời", value: `${answered}/${totalQ || "?"}` },
+              { label: "Hỏi thêm", value: String(followUpCount) },
+              { label: "Còn lại", value: secondsLeft !== null ? clockLabel(secondsLeft) : "—" },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_26%,transparent)] bg-[var(--paper-raised)] p-2"
+              >
+                <dt className="text-[0.62rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+                  {item.label}
+                </dt>
+                <dd className="tabular mt-0.5 text-[0.95rem] font-extrabold">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[0.82rem] leading-relaxed text-[var(--ink-soft)]">
+            Sau khi nộp, bạn <b>không thể sửa</b> câu trả lời. Máy chủ chấm tự động (tổng = 70%
+            chuyên môn + 30% kỹ năng mềm; đạt khi tổng <b>trên 70</b>). Bạn sẽ thấy màn hình chờ
+            chấm và kết quả ngay sau đó.
           </p>
+          {secondsLeft !== null && secondsLeft <= 300 && (
+            <p className="mt-2 flex items-center gap-1.5 text-[0.78rem] font-semibold text-[var(--danger)]">
+              <VAlert size={14} /> Chỉ còn {clockLabel(secondsLeft)} — nộp ngay trước khi hết giờ.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap justify-end gap-2.5">
             <InkButton variant="ghost" size="sm" onClick={() => setSubmitOpen(false)}>
               Xem lại đã
             </InkButton>
             <InkButton variant="royal" size="sm" onClick={submitAll} disabled={busy === "submit"}>
-              {busy === "submit" ? <span className="spinner-ink" aria-hidden="true" /> : <VFlag size={15} />} Nộp bài
+              <VFlag size={15} /> Nộp bài
             </InkButton>
           </div>
         </DialogContent>
@@ -971,6 +2089,28 @@ export default function StudentRecruitment() {
     () => (historyQ.data ?? []).find((it) => it.status === "in_progress") ?? null,
     [historyQ.data],
   );
+
+  /* Tải lại trang giữa phiên: tự vào lại phiên đang mở / đang chấm (trạng thái từ BE). */
+  const [resumeDismissed, setResumeDismissed] = useState<string | null>(null);
+  const [latchedId, setLatchedId] = useState<string | null>(null);
+  const resumedId = useMemo(() => {
+    const current = me?.currentInterviewSessionId;
+    if (!current || current === resumeDismissed) return null;
+    const item = (historyQ.data ?? []).find(
+      (it) => it.id.toLowerCase() === current.toLowerCase(),
+    );
+    return item && ["in_progress", "submitted", "evaluating", "evaluation_failed"].includes(item.status)
+      ? current
+      : null;
+  }, [me?.currentInterviewSessionId, historyQ.data, resumeDismissed]);
+  const roomId = activeId ?? latchedId ?? resumedId;
+
+  /* Giữ phòng đang mở kể cả khi dữ liệu hub đổi trạng thái (nộp/chấm xong). */
+  useEffect(() => {
+    if (!resumedId || latchedId === resumedId) return;
+    const id = resumedId;
+    void Promise.resolve().then(() => setLatchedId(id));
+  }, [resumedId, latchedId]);
 
   const changeRole = async (code: string) => {
     setRoleBusy(true);
@@ -1003,11 +2143,15 @@ export default function StudentRecruitment() {
   };
 
   /* ------------------------- Màn phòng phỏng vấn ------------------------- */
-  if (activeId) {
+  if (roomId) {
     return (
       <InterviewRoom
-        sessionId={activeId}
-        onExit={() => setActiveId(null)}
+        sessionId={roomId}
+        onExit={() => {
+          setResumeDismissed(roomId);
+          setActiveId(null);
+          setLatchedId(null);
+        }}
         onFinished={() => {
           historyQ.reload();
           meQ.reload();
@@ -1069,7 +2213,7 @@ export default function StudentRecruitment() {
               disabled={startBusy || !canStart}
               title={canStart ? undefined : "Đang chờ thời gian thi lại hoặc đã hết lượt"}
             >
-              {startBusy ? <span className="spinner-ink" aria-hidden="true" /> : <VSparkles size={17} />} Bắt đầu
+              {startBusy ? null : <VSparkles size={17} />} Bắt đầu
               phỏng vấn mới
             </InkButton>
           )}
@@ -1140,7 +2284,7 @@ export default function StudentRecruitment() {
               Để sau
             </InkButton>
             <InkButton variant="royal" size="sm" onClick={startNew} disabled={startBusy}>
-              {startBusy ? <span className="spinner-ink" aria-hidden="true" /> : <VTrophy size={15} />} Bắt đầu ngay
+              {startBusy ? null : <VTrophy size={15} />} Bắt đầu ngay
             </InkButton>
           </div>
         </DialogContent>
