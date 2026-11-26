@@ -229,7 +229,7 @@ export function SketchInput({ className, ...props }: InputHTMLAttributes<HTMLInp
     <input
       {...props}
       className={cn(
-        "focus-ink w-full rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[color-mix(in_srgb,var(--ink-soft)_70%,transparent)]",
+        "focus-ink w-full rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-ink-faint",
         className,
       )}
     />
@@ -242,7 +242,7 @@ export function SketchTextarea({ className, ...props }: TextareaHTMLAttributes<H
     <textarea
       {...props}
       className={cn(
-        "focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:text-[color-mix(in_srgb,var(--ink-soft)_70%,transparent)]",
+        "focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:text-ink-faint",
         className,
       )}
     />

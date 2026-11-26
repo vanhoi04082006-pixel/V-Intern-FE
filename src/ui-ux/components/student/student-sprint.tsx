@@ -204,7 +204,7 @@ export default function StudentSprint() {
             onDragEnd={onDragEnd}
             onDragCancel={() => setActiveTask(null)}
           >
-            <div className="grid gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
               {COLUMNS.map((col) => (
                 <BoardColumn
                   key={col.key}
@@ -266,7 +266,7 @@ function BoardColumn({
       ref={setNodeRef}
       aria-label={`Cột ${label}`}
       className={cn(
-        "sketch-card relative flex min-h-56 flex-col p-3 pt-7 transition-colors",
+        "sketch-card relative flex min-h-56 min-w-0 flex-col p-3 pt-7 transition-colors",
         isOver && "bg-[color-mix(in_srgb,var(--blue-mist)_40%,transparent)]",
       )}
     >
@@ -330,12 +330,12 @@ function BoardCard({
           : `Thẻ nhiệm vụ ${task.code}: ${task.title}. Dùng các nút mũi tên để chuyển cột.`
       }
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <CodeChip code={task.code} />
         <InkBadge tone={PRIORITY_META[task.priority].tone} className="!px-1.5 !py-0 !text-[0.62rem]">
           {PRIORITY_META[task.priority].label}
         </InkBadge>
-        <span className="tabular ml-auto shrink-0 whitespace-nowrap text-[0.68rem] font-semibold text-[var(--ink-soft)]">{task.sprint.replace("Sprint ", "SP")}</span>
+        <span className="tabular ml-auto min-w-0 text-[0.68rem] font-semibold wrap-anywhere text-[var(--ink-soft)]">{task.sprint.replace("Sprint ", "SP")}</span>
       </div>
       <p
         className={cn(

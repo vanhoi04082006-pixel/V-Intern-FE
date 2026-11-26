@@ -64,6 +64,8 @@ export interface InternOverview {
   nextTasks: Task[];
   focusedTask: Task | null;
   recentActivity: { at: string; label: string; kind: string }[];
+  /** Hồ sơ tuyển dụng thật (vai trò đã chọn, ngày trúng tuyển) — không hardcode. */
+  recruitment?: { status: string; selectedRole: string | null; recruitedAt: string | null } | null;
 }
 
 export interface Evaluation {
@@ -222,7 +224,7 @@ export interface AdminUserRow {
   email: string;
   /** BE thật không trả role trong danh sách — null khi không xác định. */
   role: Role | null;
-  status: AccountStatus | "pending";
+  status: AccountStatus | "pending" | "deleted";
   createdAt: string;
   lastActive: string;
 }

@@ -97,6 +97,8 @@ export function extractVerificationToken(raw: string): string {
       const url = new URL(trimmed);
       const fromQuery = url.searchParams.get("token") ?? url.searchParams.get("code");
       if (fromQuery) return fromQuery.trim();
+      const fromFragment = new URLSearchParams(url.hash.slice(1)).get("verify");
+      if (fromFragment) return fromFragment.trim();
       const segments = url.pathname.split("/").filter(Boolean);
       const last = segments[segments.length - 1];
       if (last) return decodeURIComponent(last);

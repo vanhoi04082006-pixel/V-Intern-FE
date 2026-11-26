@@ -84,7 +84,8 @@ export function TemplateGuide({ definition, code }: { definition: TemplateDefini
           </div>
         </details>)}
       </div>)}
-      {d.milestones.map((milestone, index) => <div key={index} className="space-y-2 border-t border-dashed pt-3">
+      {d.milestones.length > 0 && <p className="border-t border-dashed pt-3 text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">Mốc bàn giao</p>}
+      {d.milestones.map((milestone, index) => <div key={index} className="space-y-2">
         <p className="font-bold">{milestone.title}{milestone.day !== null && ` · ngày ${milestone.day}`}</p>
         {milestone.acceptance && <p>{milestone.acceptance}</p>}
         <Items label="Nhiệm vụ liên quan" items={milestone.taskKeys.map(key => taskNames.get(key) ?? key)} />

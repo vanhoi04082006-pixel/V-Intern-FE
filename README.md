@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/vanhoi04082006-pixel/V-Intern-FE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanhoi04082006-pixel/V-Intern-FE/actions/workflows/ci.yml)
 [![Full-stack SQL 2019](https://github.com/vanhoi04082006-pixel/V-Intern-FE/actions/workflows/phase7-fullstack.yml/badge.svg?branch=main)](https://github.com/vanhoi04082006-pixel/V-Intern-FE/actions/workflows/phase7-fullstack.yml)
-![Next.js](https://img.shields.io/badge/Next.js-16.4.2-000?logo=nextdotjs)
+![Next.js](https://img.shields.io/badge/Next.js-16.4.6-000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?logo=tailwindcss)
@@ -30,6 +30,8 @@ V-Intern mô phỏng một kỳ thực tập phần mềm có đầy đủ vòng
 Thiết kế hiện tại là **Journey Notebook**: nền giấy kem, nét mực, băng dính washi, con dấu mộc và typography viết tay có kiểm soát. Chi tiết token và quy tắc sử dụng nằm trong [UI System](docs/UI-SYSTEM.md).
 
 Frontend chính sử dụng giao diện từ UI-UX. Các trang và liên kết sâu của ba vai trò mở trong cùng giao diện, với dữ liệu và thao tác qua API NestJS. Xem [repo UI-UX](https://github.com/vanhoi04082006-pixel/UI-UX-/tree/d143e0931d48b8d7501bd07ed62e04673ec5d338) và [hướng dẫn chuyển đổi](docs/testing/ui-ux-primary.md).
+
+`next.config.ts` rewrite `/`, `/login`, `/forgot-password`, `/change-password`, `/apply`, `/verify`, `/github/invitation`, `/admin/*`, `/instructor/*`, `/intern/*` về `/interface` — shell UI-UX là giao diện mặc định. Cây route classic nằm dưới `src/app/(classic)` và chỉ được dùng khi đặt `VINTERN_CLASSIC_ROUTES=1` (khi đó `/` rewrite về `/classic`).
 
 ## Kiến trúc trong 30 giây
 
@@ -55,7 +57,7 @@ flowchart LR
 
 | Lớp | Công nghệ |
 |---|---|
-| Framework | Next.js 16.4.2 (App Router), React 19.2.3 |
+| Framework | Next.js 16.4.6 (App Router), React 19.2.3 |
 | Ngôn ngữ | TypeScript 5, strict mode |
 | Giao diện | Tailwind CSS 4, CSS variables, Framer Motion, bộ icon notebook vẽ tay |
 | Dữ liệu | Fetch API, adapter/parser thủ công, `useResource` cho abort/error/reload |
@@ -116,7 +118,7 @@ Các harness trình duyệt/live nằm trong `scripts/*.mjs` và được gọi 
 
 ```text
 src/
-├─ app/                  # 80 route: public 8 · admin 31 · instructor 18 · intern 23
+├─ app/                  # 81 page source: (classic) 80 + (primary)/interface 1
 ├─ components/
 │  ├─ auth/              # đăng nhập, guard, quyền hiển thị
 │  ├─ intern/            # shell, dashboard, onboarding, bài làm
@@ -148,7 +150,7 @@ git diff --check
 
 CI `verify` chạy lint → typecheck → test → audit dependency production → build trên mọi PR vào `main`. Workflow `sql2019` dựng SQL Server 2019, checkout đúng BE contract SHA và chạy bộ kiểm tra full-stack. **Không merge khi một trong hai gate đỏ.**
 
-Trạng thái gần nhất (02/11/2026): **117 file test / 672 test đạt**; lint, typecheck và build đạt trên `main`.
+Trạng thái gần nhất (26/11/2026): **hơn 800 test Vitest**; lint, typecheck và build đạt trên nhánh `codex/production-readiness-20261123`.
 
 ## Tài liệu
 
@@ -157,7 +159,7 @@ Trạng thái gần nhất (02/11/2026): **117 file test / 672 test đạt**; li
 | [Mục lục tài liệu](docs/README.md) | Toàn bộ tài liệu, chia theo nhu cầu đọc |
 | [Getting started](docs/GETTING-STARTED.md) | Cài đặt, cấu hình, chạy, xác nhận môi trường |
 | [Kiến trúc](docs/ARCHITECTURE.md) | Routing, shell, auth, data layer, lifecycle |
-| [Bản đồ route](docs/ROUTE-MAP.md) | 80 route và component tương ứng |
+| [Bản đồ route](docs/ROUTE-MAP.md) | 81 page source và component tương ứng |
 | [API contract](docs/API-CONTRACTS.md) | Hợp đồng FE ↔ BE theo domain |
 | [UI System](docs/UI-SYSTEM.md) | Token, utility, icon, component, accessibility |
 | [Kiểm thử](docs/TESTING.md) | Unit, browser, live harness và CI |
@@ -184,11 +186,12 @@ Trạng thái gần nhất (02/11/2026): **117 file test / 672 test đạt**; li
 
 | Hạng mục | Giá trị |
 |---|---|
-| Nhánh chính | `main` |
-| Commit | `063c3d5` |
-| Route | 80 page source |
-| Test | 672 Vitest test |
+| Nhánh làm việc | `codex/production-readiness-20261123` |
+| Commit | `05810af` |
+| Route | 81 page source (80 classic + 1 primary shell) |
+| Test | hơn 800 Vitest test |
 | API | NestJS `/api/v1`, Swagger `/api/docs` |
+| Giao diện chính | UI-UX shell tại `/interface`; classic sau `VINTERN_CLASSIC_ROUTES=1` |
 | Thiết kế | Journey Notebook, dark mode “chalkboard night” |
 
 > Đây là repository nội bộ. Thông tin đăng nhập, khóa và cấu hình môi trường được bàn giao qua kênh riêng, không nằm trong README.

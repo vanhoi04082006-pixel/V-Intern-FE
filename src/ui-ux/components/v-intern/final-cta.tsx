@@ -18,7 +18,7 @@ import {
 
 /** Lời chào cuối trang — trang bìa xanh trước khi gấp sổ lại. */
 export function FinalCta() {
-  const enterAuth = useApp((s) => s.enterAuth);
+  const goApply = useApp((s) => s.goApply);
   return (
     <section
       className="relative overflow-hidden py-20 lg:py-24"
@@ -28,7 +28,7 @@ export function FinalCta() {
           trên trang bìa, 18s/vòng, tự ngắt khi giảm chuyển động. */}
       <GradientBackground
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-br from-[#5b8df6] via-[#2060f0] to-[#0f2a86] bg-[length:200%_200%]"
+        className="absolute inset-0 bg-gradient-to-br from-[#2555cb] via-[#1743c4] to-[#0f2a86] bg-[length:200%_200%]"
         transition={{ duration: 18, ease: "easeInOut", repeat: Infinity }}
       />
 
@@ -61,18 +61,18 @@ export function FinalCta() {
           </h2>
 
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/95">
-            Tạo tài khoản, chọn lĩnh vực bạn yêu thích và để AI hướng bạn qua
-            từng bước — hoàn toàn miễn phí cho sinh viên.
+            Chọn lĩnh vực bạn yêu thích và nộp CV để ứng tuyển. Nếu hồ sơ đạt
+            và đã có lịch phỏng vấn, bạn sẽ nhận thông tin đăng nhập qua email.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <LiquidButton
               delay="0.35s"
               fillHeight="4px"
-              onClick={enterAuth}
-              className="group inline-flex h-[52px] items-center gap-2 rounded-xl border-2 border-coal bg-white px-8 text-sm font-extrabold text-coal shadow-coal-4 hover:shadow-coal-6 active:shadow-coal-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-royal [--liquid-button-background-color:var(--paper)] [--liquid-button-color:var(--coal)] hover:text-white"
+              onClick={goApply}
+              className="group inline-flex h-[52px] items-center gap-2 rounded-xl border-2 border-coal bg-chalk px-8 text-sm font-extrabold text-coal shadow-coal-4 hover:shadow-coal-6 active:shadow-coal-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-coal [--liquid-button-background-color:var(--chalk)] [--liquid-button-color:var(--coal)] hover:text-chalk"
             >
-              Viết trang đầu tiên
+              Nộp CV ứng tuyển
               <IconArrowRight
                 className="h-4 w-4 transition-transform group-hover:translate-x-1"
                 aria-hidden="true"

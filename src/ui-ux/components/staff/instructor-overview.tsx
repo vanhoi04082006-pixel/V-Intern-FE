@@ -88,8 +88,8 @@ export default function InstructorOverview() {
     reload: reloadBoard,
   } = useApi<SprintBoard | null>(fetchPreviewBoard);
 
-  const loading = dashboard.loading || sessions.loading || boardLoading;
-  const error = dashboard.error ?? sessions.error ?? boardError;
+  const loading = dashboard.loading || sessions.loading || grading.loading || boardLoading;
+  const error = dashboard.error ?? sessions.error ?? grading.error ?? boardError;
 
   const updatedAt = useMemo(() => formatDateTimeVN(new Date().toISOString()), []);
   const sessionList = sessions.data ?? [];
@@ -160,25 +160,31 @@ export default function InstructorOverview() {
         <MetaStrip
           items={[
             "Giảng viên",
-            user?.name ?? "TS. Phạm Thu Lan",
-            "SS-2026-01 Sprint 3",
+            ...(user?.name ? [user.name] : []),
+            ...(nextSession ? [nextSession.code] : []),
             `cập nhật ${updatedAt}`,
           ]}
         />
-        {/* ===== Dải "tuần này": việc sắp tới mắt ===== */}
+        {/* ===== Phiên và bài nộp cần theo dõi ===== */}
         <FadeIn delay={0.03}>
           <SketchCard hover={false} className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
             <span className="font-geist-mono text-[0.64rem] font-bold uppercase tracking-[0.18em] text-[var(--ink-soft)]">
-              Tuần này
+              Cần theo dõi
             </span>
-            <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold">
-              <VCalendarCheck size={14} className="text-[var(--royal)]" />
-              Buổi hướng dẫn <b>Thứ 4 · 14:00</b> — nhóm SS-2026-01
-            </span>
-            <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold">
-              <VStopwatch size={14} className="text-[var(--warning)]" />
-              Hạn chấm <b>48h</b> · {pendingItems.length} bài chờ
-            </span>
+            {nextSession ? (
+              <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold">
+                <VCalendarCheck size={14} className="shrink-0 text-[var(--royal)]" />
+                <span>Phiên <b>{nextSession.code}</b> · Kết thúc {formatDateVN(nextSession.endDate)}</span>
+              </span>
+            ) : !sessions.loading ? (
+              <span className="text-[0.76rem] text-ink-soft">Chưa có phiên đang diễn ra.</span>
+            ) : null}
+            {dashboard.data && (
+              <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold">
+                <VStopwatch size={14} className="shrink-0 text-[var(--warning)]" />
+                <span><b>{dashboard.data.metrics.pendingReviews}</b> bài chờ duyệt</span>
+              </span>
+            )}
             {board && (
               <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold">
                 <VHourglass size={14} className="text-[var(--success)]" />
@@ -209,7 +215,7 @@ export default function InstructorOverview() {
               label="Sinh viên đang hướng dẫn"
               value={stats.interns}
               countUp={{ to: stats.interns }}
-              sub="2 phiên đang mở"
+              sub={`${stats.sessions} phiên đang diễn ra`}
               tone="green"
               onClick={() => navigate("sessions")}
             />
@@ -236,7 +242,6 @@ export default function InstructorOverview() {
               label="Bài chờ duyệt"
               value={stats.pendingReviews}
               countUp={{ to: stats.pendingReviews }}
-              note="xử lý trong 48h"
               tone="amber"
               onClick={() => navigate("grading")}
             />
@@ -245,9 +250,9 @@ export default function InstructorOverview() {
       </div>
 
       {/* ===== 2 cột: phiên + hàng chờ | tiến độ sprint ===== */}
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Cột trái */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <FadeIn>
             <SketchCard as="section" className="overflow-hidden">
               <header className="flex items-center justify-between gap-3 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-4 py-3 sm:px-5">
@@ -358,7 +363,7 @@ export default function InstructorOverview() {
         </div>
 
         {/* Cột phải */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <FadeIn delay={0.05}>
             <SketchCard as="section" className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -379,8 +384,8 @@ export default function InstructorOverview() {
                   <blockquote className="mt-3 border-l-4 border-[color-mix(in_srgb,var(--royal)_55%,transparent)] pl-3 font-hand text-[1.02rem] leading-snug text-[var(--ink)]">
                     “{board.goal}”
                   </blockquote>
-                  <div className="chart-ink mt-3 h-[140px]">
-                    <ResponsiveContainer width="100%" height="100%">
+                  <div className="chart-ink mt-3 h-[140px] min-w-0">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <AreaChart data={burndownData} margin={{ top: 8, right: 4, bottom: 0, left: -14 }}>
                         <defs>
                           <linearGradient id="ovBurndownFill" x1="0" y1="0" x2="0" y2="1">

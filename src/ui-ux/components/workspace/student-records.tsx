@@ -6,13 +6,15 @@ import { getWorkspace } from "@/lib/api/workspace";
 import { getOwnProjectPackage } from "@/lib/api/template-materials";
 import { ApiError } from "@/lib/auth/api-client";
 import { ownParticipation } from "@/lib/api/participation";
+import { ownReplacements } from "@/lib/api/replacements";
 import { getCertificate, getCertificatePdf, getEvaluation, getKpi } from "@/lib/api/outcomes";
 import { InkBadge, SketchCard, formatDateVN } from "@/ui-ux/components/notebook/ui";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { EmptyState, PencilLines, SectionError, StaffPageHeader } from "@/ui-ux/components/staff/staff-kit";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
-import { LearningFiles } from "./template-guide";
+import { LearningFiles, TemplateGuide } from "./template-guide";
+import { parseTemplateDefinition } from "@/ui-ux/lib/api/projects";
 
 export function StudentProject() {
   const workspace = useApi(getWorkspace, []);
@@ -42,6 +44,14 @@ export function StudentProject() {
               <div className="flex flex-wrap gap-2">{project.data.technologies.map(tech => <InkBadge key={tech} tone="blue">{tech}</InkBadge>)}</div>
               {learning.error && <SectionError message={learning.error} onRetry={learning.reload} />}
               {learning.data?.learningPackage && <LearningFiles material={learning.data.learningPackage} code={learning.data.templateCode} />}
+              {learning.data?.definition && (() => {
+                const definition = parseTemplateDefinition(learning.data.definition);
+                if (!definition) return null;
+                return <>
+                  <p className="border-t border-dashed pt-3 text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">Đề bài dự án và quy chuẩn</p>
+                  <TemplateGuide definition={definition} code={learning.data.templateCode} />
+                </>;
+              })()}
               <div className="flex flex-wrap gap-2"><InkLink href="/intern/work">Công việc</InkLink><InkLink href="/intern/sprint">Sprint Board</InkLink><InkLink href="/intern/github">Kho mã GitHub</InkLink></div>
             </SketchCard>}
   </div>;
@@ -71,7 +81,33 @@ export function StudentParticipation() {
           <InkButton variant="outline" disabled={page * report.data.pageSize >= report.data.summary.total} onClick={() => setPage(page + 1)}>Sau</InkButton>
         </nav>
       </>}
+    <StudentReplacementHistory />
   </div>;
+}
+
+function StudentReplacementHistory() {
+  const history = useApi(() => ownReplacements(), []);
+  return <section aria-labelledby="own-replacement-history" className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="own-replacement-history" className="text-lg font-extrabold">Thay đổi phân công</h2>
+      <InkButton type="button" variant="outline" size="sm" disabled={history.loading} onClick={history.reload}>Cập nhật lịch sử</InkButton>
+    </div>
+    {history.loading ? <div role="status"><span className="sr-only">Đang tải lịch sử phân công…</span><PencilLines rows={3} /></div>
+      : history.error ? <SectionError message={history.error} onRetry={history.reload} />
+        : history.data && (history.data.items.length ? <>
+          <ol className="space-y-3">
+            {history.data.items.map(({ result, sessionName, projectName }) => <li key={result.replacementId}>
+              <SketchCard hover={false} className="space-y-2 p-4">
+                <p className="text-sm text-[var(--ink-soft)]"><time dateTime={result.approvedAt}>{new Date(result.approvedAt).toLocaleString("vi-VN")}</time> · {sessionName}</p>
+                <h3 className="font-extrabold">{projectName}</h3>
+                <p className="whitespace-pre-wrap">{result.reason}</p>
+                <p className="text-sm text-[var(--ink-soft)]">{result.transferredTaskIds.length} nhiệm vụ được bàn giao · {result.preservedTaskCount} bài và phần lịch sử giữ nguyên</p>
+              </SketchCard>
+            </li>)}
+          </ol>
+          <p className="text-sm text-[var(--ink-soft)]">Hiển thị tối đa {history.data.limit} quyết định gần nhất.</p>
+        </> : <EmptyState title="Chưa có quyết định thay đổi phân công liên quan đến bạn" />)}
+  </section>;
 }
 
 function RecordPage({ title, collection, loading, error, reload, children }: {

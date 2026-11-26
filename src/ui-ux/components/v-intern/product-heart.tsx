@@ -70,7 +70,7 @@ function KanbanBoard() {
                   key={card.title}
                   className={
                     card.active
-                      ? "rounded-md border-2 border-royal bg-royal p-2 text-white"
+                      ? "rounded-md border-2 border-royal bg-royal p-2 text-royal-foreground"
                       : card.done
                         ? "rounded-md border-2 border-chalk/15 bg-coal-soft p-2"
                         : "rounded-md border-2 border-chalk/15 bg-coal-soft p-2"
@@ -80,7 +80,7 @@ function KanbanBoard() {
                     className={
                       "text-[11px] font-semibold leading-snug " +
                       (card.active
-                        ? "text-white"
+                        ? "text-royal-foreground"
                         : card.done
                           ? "text-chalk-soft line-through decoration-royal/70"
                           : "text-chalk")
@@ -93,7 +93,7 @@ function KanbanBoard() {
                       className={
                         "rounded px-1.5 py-px font-mono text-[9px] font-bold uppercase " +
                         (card.active
-                          ? "bg-white text-royal-deep"
+                          ? "bg-royal-foreground text-royal"
                           : "bg-royal/25 text-[#9db4ff]")
                       }
                     >
@@ -102,7 +102,7 @@ function KanbanBoard() {
                     <span
                       className={
                         "font-mono text-[9px] font-bold " +
-                        (card.active ? "text-white" : "text-chalk-soft")
+                        (card.active ? "text-royal-foreground" : "text-chalk-soft")
                       }
                     >
                       {card.points} SP

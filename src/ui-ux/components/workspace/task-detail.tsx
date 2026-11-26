@@ -51,14 +51,38 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
         <InkButton type="submit" variant="royal" disabled={action.busy}>Lưu tiến độ</InkButton>
       </form>}
     </SketchCard>
-    {spec.error ? <SectionError message={spec.error} onRetry={spec.reload} /> : spec.data && <SketchCard hover={false} className="space-y-3 p-5">
-      <h2 className="text-lg font-bold">Yêu cầu và điều kiện hoàn thành</h2>
-      {spec.data.blocked && <InkBadge tone="amber">Đang chờ nhiệm vụ phụ thuộc</InkBadge>}
-      <p className="whitespace-pre-wrap">{spec.data.requirements}</p>
-      {spec.data.expectedOutput && <p className="whitespace-pre-wrap">{spec.data.expectedOutput}</p>}
-      {spec.data.dod.length > 0 && <ul className="list-inside list-disc">{spec.data.dod.map((item, index) => <li key={index}>{item}</li>)}</ul>}
-      {spec.data.documentation && <p className="whitespace-pre-wrap break-words">{spec.data.documentation}</p>}
-      {spec.data.dependencies.map(item => <div key={item.taskId}><InkLink href={`/${role}/${role === "intern" ? "work" : "tasks"}/${item.taskId}`}>{item.code} · {item.title}</InkLink></div>)}
+    {spec.error ? <SectionError message={spec.error} onRetry={spec.reload} /> : spec.data && <SketchCard hover={false} className="space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">Tài liệu nhiệm vụ</h2>
+        {spec.data.blocked && <InkBadge tone="amber">Đang chờ nhiệm vụ phụ thuộc</InkBadge>}
+      </div>
+      <p className="text-xs font-semibold">
+        {[spec.data.role, spec.data.estimatedHours === null ? null : `${spec.data.estimatedHours} giờ`, spec.data.complexity].filter(Boolean).join(" · ")}
+      </p>
+      <div className="space-y-1">
+        <p className="font-bold">Yêu cầu</p>
+        <p className="whitespace-pre-wrap">{spec.data.requirements}</p>
+      </div>
+      {spec.data.expectedOutput && <div className="space-y-1">
+        <p className="font-bold">Kết quả mong đợi</p>
+        <p className="whitespace-pre-wrap">{spec.data.expectedOutput}</p>
+      </div>}
+      {spec.data.dod.length > 0 && <div className="space-y-1">
+        <p className="font-bold">Tiêu chí nghiệm thu</p>
+        <ul className="list-inside list-disc space-y-1">{spec.data.dod.map((item, index) => <li key={index} className="break-words">{item}</li>)}</ul>
+      </div>}
+      {spec.data.skillTags.length > 0 && <div className="flex flex-wrap gap-2">
+        {spec.data.skillTags.map(tag => <InkBadge key={tag} tone="blue">{tag}</InkBadge>)}
+      </div>}
+      {spec.data.documentation && <div className="space-y-1 border-t border-dashed pt-3">
+        <p className="font-bold">Quy chuẩn và hướng dẫn</p>
+        <p className="whitespace-pre-wrap break-words">{spec.data.documentation}</p>
+      </div>}
+      {spec.data.dependencies.length > 0 && <div className="space-y-1 border-t border-dashed pt-3">
+        <p className="font-bold">Nhiệm vụ phụ thuộc</p>
+        {spec.data.dependencies.map(item => <div key={item.taskId}><InkLink href={`/${role}/${role === "intern" ? "work" : "tasks"}/${item.taskId}`}>{item.code} · {item.title}</InkLink></div>)}
+      </div>}
+      {role === "intern" && <InkLink href="/intern/project">Đọc đề bài và quy chuẩn dự án</InkLink>}
     </SketchCard>}
     {canManage && <ManageTask task={task} returnPath={role === "admin" ? "/admin/tasks" : "/instructor/sprints"} reload={() => { reloadTask(); history.reload(); }} />}
     <ActionError message={action.error} />

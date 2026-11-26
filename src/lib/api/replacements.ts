@@ -14,7 +14,7 @@ function parseCandidate(value: unknown) {
     evidenceRef: p.string(v.evidenceRef),
   };
 }
-function parseAdvice(value: unknown) {
+export function parseReplacementAdvice(value: unknown) {
   const v = p.record(value),
     a = p.record(v.advice);
   return {
@@ -102,13 +102,13 @@ function parseResult(value: unknown) {
 }
 const scope = (id: string) =>
   `/sessions/${encodeURIComponent(id)}/participation`;
-export type ReplacementAdvice = ReturnType<typeof parseAdvice>;
+export type ReplacementAdvice = ReturnType<typeof parseReplacementAdvice>;
 export type ReplacementPreview = ReturnType<typeof parsePreview>;
 export type ReplacementResult = ReturnType<typeof parseResult>;
 export const replacementAdvice = (sessionId: string, incidentId: string) =>
   request(
     `${scope(sessionId)}/incidents/${encodeURIComponent(incidentId)}/replacement-advice`,
-    parseAdvice,
+    parseReplacementAdvice,
     { method: "POST" },
   );
 export const prepareReplacement = (

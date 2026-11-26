@@ -192,11 +192,18 @@ function parseBoard(value: unknown): SprintBoard {
   const daysLeft = endDate
     ? Math.max(0, Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000))
     : 0;
+  /* Dải nhận diện sprint hiển thị ngày thật (dd/MM) thay vì chuỗi ISO thô. */
+  const fmtDay = (iso?: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
   return {
     id: nullable(sprint.id, string) ?? "",
     name: nullable(sprint.name, string) ?? "",
     goal: nullable(sprint.goal, string) ?? "",
-    week: `${nullable(sprint.startDate, string) ?? ""} → ${endDate ?? ""}`,
+    week: `${fmtDay(nullable(sprint.startDate, string))} → ${fmtDay(endDate)}`,
     daysLeft,
     status: nullable(sprint.status, string) as SprintBoard["status"],
     columns: array(v.columns ?? [], (raw) => {
@@ -212,7 +219,7 @@ function parseBoard(value: unknown): SprintBoard {
             code: nullable(task.code, string) ?? "",
             title: nullable(task.title, string) ?? "",
             status: (nullable(task.status, string) ?? "todo") as TaskStatus,
-            assignee: nullable(task.assigneeId, string) ?? "",
+            assignee: nullable(task.assigneeName, string) ?? "",
             priority: (nullable(task.priority, string) ?? "medium") as "low" | "medium" | "high" | "urgent",
             points: nullable(task.storyPoints, number) ?? 0,
           };

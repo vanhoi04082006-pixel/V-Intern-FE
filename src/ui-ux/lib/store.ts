@@ -135,6 +135,7 @@ export const NAV_CONFIG: Record<
         label: "Cá nhân",
         items: [
           { key: "notifications", label: "Thông báo" },
+          { key: "github", label: "GitHub" },
           { key: "profile", label: "Hồ sơ" },
         ],
       },
@@ -231,19 +232,19 @@ function parseGithubCallback(): GithubCallback {
 }
 
 /** Map path BE redirect → route trong NAV_CONFIG của role đó:
- *  /admin/settings?github=connected  → admin "system" (Vận hành & Cấu hình)
+ *  /admin/settings?github=connected  → admin "github" (Liên kết + tài khoản repo chung)
  *  /instructor/github?connected=1    → instructor "github"
  *  /intern/github?connected=1        → intern "github" */
 function oauthRouteFor(role: Role, pathname: string): string | null {
   const p = pathname.replace(/\/+$/, "").toLowerCase();
   if (p.endsWith("/admin/settings") || p.endsWith("/admin/github"))
-    return "system";
+    return "github";
   if (p.endsWith("/instructor/github") || p.endsWith("/instructor/settings"))
     return "github";
   if (p.endsWith("/intern/github") || p.endsWith("/intern/settings"))
     return "github";
   // Path lạ nhưng role rõ — vẫn đưa về màn GitHub tương ứng
-  if (p.includes("/admin/")) return "system";
+  if (p.includes("/admin/")) return "github";
   if (p.includes("/instructor/") || p.includes("/intern/")) return "github";
   return null;
 }

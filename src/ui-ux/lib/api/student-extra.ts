@@ -9,6 +9,7 @@
 import { request } from "./client";
 import { ApiError } from "./api-client";
 import { array, record } from "./parse";
+import { parseAiRecommendations } from "./performance";
 
 /* --------------------- helpers parse defensive --------------------- */
 
@@ -104,12 +105,15 @@ export interface AiRecommendationItem {
   title: string | null;
   message: string | null;
   createdAt: string | null;
+  actions: string[];
+  evidenceMetricCodes: string[];
   /** Các cặp key/value bổ sung (BE có thể trả field ngoài dự kiến). */
   extras: { key: string; value: string }[];
 }
 
 export interface AiRecommendations {
   generatedAt: string | null;
+  reused: boolean;
   items: AiRecommendationItem[];
 }
 
@@ -132,14 +136,27 @@ function parseRecommendationItem(value: unknown): AiRecommendationItem {
     title: optStr(v, "title", "heading", "name"),
     message: optStr(v, "message", "content", "text", "summary", "description", "advice"),
     createdAt: optStr(v, "createdAt", "created_at", "generatedAt"),
+    actions: [],
+    evidenceMetricCodes: [],
     extras,
   };
 }
 
 /** Ép nhiều dạng response có thể ({items}, {recommendations}, hoặc chính nó là 1 gợi ý). */
 function parseRecommendations(value: unknown): AiRecommendations {
-  if (!isRec(value)) return { generatedAt: null, items: [] };
+  if (!isRec(value)) return { generatedAt: null, reused: false, items: [] };
+  if (isRec(value.recommendations)) {
+    const snapshot = parseAiRecommendations(value);
+    return {
+      generatedAt: snapshot.createdAt,
+      reused: snapshot.reused,
+      items: snapshot.items.map(({ title, reason, actions, evidenceMetricCodes }) => ({
+        title, message: reason, actions, evidenceMetricCodes, createdAt: null, extras: [],
+      })),
+    };
+  }
   const generatedAt = optStr(value, "generatedAt", "generated_at", "createdAt", "updated_at");
+  const reused = value.reused === true;
   const listRaw =
     Array.isArray(value.items)
       ? value.items
@@ -149,14 +166,14 @@ function parseRecommendations(value: unknown): AiRecommendations {
           ? value.entries
           : null;
   if (listRaw) {
-    return { generatedAt, items: array(listRaw, parseRecommendationItem) };
+    return { generatedAt, reused, items: array(listRaw, parseRecommendationItem) };
   }
   /* Object phẳng — nếu có nội dung giống một khuyến nghị thì coi là 1 mục. */
   const single = parseRecommendationItem(value);
   if (single.title || single.message) {
-    return { generatedAt: generatedAt ?? single.createdAt, items: [single] };
+    return { generatedAt: generatedAt ?? single.createdAt, reused, items: [single] };
   }
-  return { generatedAt, items: [] };
+  return { generatedAt, reused, items: [] };
 }
 
 /** GET /intern/me/ai-recommendations — 404 AI_RECOMMENDATION_NOT_AVAILABLE → null. */

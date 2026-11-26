@@ -115,7 +115,7 @@ export function AiInterviewShowcase() {
                   AN
                 </span>
                 <div className="min-w-0 max-w-[85%] text-right">
-                  <div className="rounded-2xl rounded-tr-md border-2 border-coal bg-royal px-4 py-3 text-left text-sm font-medium leading-relaxed text-white shadow-[2px_2px_0_0_var(--hard-shadow)]">
+                  <div className="rounded-2xl rounded-tr-md border-2 border-coal bg-royal px-4 py-3 text-left text-sm font-medium leading-relaxed text-royal-foreground shadow-[2px_2px_0_0_var(--hard-shadow)]">
                     Sẵn sàng ạ, em bắt đầu được ngay.
                   </div>
                   <p className="mt-1.5 pr-1 font-mono text-[11px] text-ink-faint">

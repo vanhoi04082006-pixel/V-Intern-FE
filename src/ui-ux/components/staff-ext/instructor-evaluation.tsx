@@ -182,7 +182,7 @@ function EvaluationsTab() {
           aria-label="Lọc theo kỳ đánh giá"
           value={cycleId}
           onChange={(e) => setCycleId(e.target.value)}
-          className="focus-ink rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1.5 text-xs font-bold"
+          className="focus-ink min-w-0 max-w-full rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1.5 text-xs font-bold"
         >
           <option value="all">Mọi kỳ đánh giá</option>
           {(cycles.data?.items ?? []).map((c) => (
@@ -211,7 +211,7 @@ function EvaluationsTab() {
         />
       ) : (
         <SketchCard hover={false} className="overflow-hidden p-0">
-          <div className="max-h-96 overflow-y-auto">
+          <div className="focus-ink relative max-h-96 overflow-auto" role="region" aria-label="Bảng phiếu đánh giá" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-[var(--paper-raised)]">
                 <tr className="font-geist-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--ink-soft)]">
@@ -1026,7 +1026,7 @@ function CyclesTab() {
         />
       ) : (
         <SketchCard hover={false} className="overflow-hidden p-0">
-          <div className="max-h-96 overflow-y-auto">
+          <div className="focus-ink relative max-h-96 overflow-auto" role="region" aria-label="Bảng kỳ đánh giá" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-[var(--paper-raised)]">
                 <tr className="font-geist-mono text-[0.62rem] uppercase tracking-[0.14em] text-[var(--ink-soft)]">

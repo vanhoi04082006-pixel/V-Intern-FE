@@ -92,7 +92,7 @@ function DashboardPolaroid() {
               key={item.label}
               className={
                 item.active
-                  ? "flex items-center gap-2.5 rounded-lg bg-royal px-3 py-2 text-xs font-semibold text-white"
+                  ? "flex items-center gap-2.5 rounded-lg bg-royal px-3 py-2 text-xs font-semibold text-royal-foreground"
                   : "flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-white/55"
               }
             >
@@ -229,7 +229,7 @@ export function Hero() {
                 delay="0.35s"
                 fillHeight="4px"
                 onClick={enterAuth}
-                className="group inline-flex h-[52px] items-center gap-2 rounded-xl border-2 border-ink bg-royal px-7 text-sm font-bold text-white shadow-ink-4 hover:shadow-ink-6 active:shadow-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--royal)] [--liquid-button-color:var(--ink)] hover:text-white"
+                className="group inline-flex h-[52px] items-center gap-2 rounded-xl border-2 border-ink bg-royal px-7 text-sm font-bold text-royal-foreground shadow-ink-4 hover:shadow-ink-6 active:shadow-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--royal)] [--liquid-button-color:var(--ink)] hover:text-paper"
               >
                 Bắt đầu ngay
                 <IconArrowRight
@@ -241,7 +241,7 @@ export function Hero() {
                 asChild
                 delay="0.35s"
                 fillHeight="4px"
-                className="inline-flex h-[52px] items-center rounded-xl border-2 border-ink bg-raised px-7 text-sm font-bold text-ink shadow-hard-4 hover:border-blue hover:shadow-hard-6 active:shadow-hard-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--paper-raised)] [--liquid-button-color:var(--blue)] hover:text-white"
+                className="inline-flex h-[52px] items-center rounded-xl border-2 border-ink bg-raised px-7 text-sm font-bold text-ink shadow-hard-4 hover:border-blue hover:shadow-hard-6 active:shadow-hard-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper [--liquid-button-background-color:var(--paper-raised)] [--liquid-button-color:var(--blue)] hover:text-royal-foreground"
               >
                 <a href="#how-it-works">Tìm hiểu thêm</a>
               </LiquidButton>

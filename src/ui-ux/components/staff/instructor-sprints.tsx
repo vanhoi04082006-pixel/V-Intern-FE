@@ -148,7 +148,8 @@ const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
 function fmtMD(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  /* dd/MM cố định — không phụ thuộc ICU của máy (toLocaleDateString có thể trả 13-12). */
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /** Tên ngắn của bảng ("Sprint 3 · SS-2026-01" → "Sprint 3"). */
@@ -250,16 +251,18 @@ export default function InstructorSprints() {
 
   const groups = useMemo(() => {
     const sessionsList = sessions ?? [];
+    // GUID từ SQL Server đọc ra có thể khác hoa/thường → so sánh không phân biệt.
+    const key = (value: string | null | undefined) => (value ?? "").toLowerCase();
     const bySession = new Map<string, Sprint[]>();
     for (const sp of sprints) {
-      const bucket = bySession.get(sp.sessionId);
+      const bucket = bySession.get(key(sp.sessionId));
       if (bucket) bucket.push(sp);
-      else bySession.set(sp.sessionId, [sp]);
+      else bySession.set(key(sp.sessionId), [sp]);
     }
     const result: { key: string; code: string; project: string; sprints: Sprint[] }[] = [];
     for (const s of sessionsList) {
-      result.push({ key: s.id, code: s.code, project: s.project, sprints: bySession.get(s.id) ?? [] });
-      bySession.delete(s.id);
+      result.push({ key: s.id, code: s.code, project: s.project, sprints: bySession.get(key(s.id)) ?? [] });
+      bySession.delete(key(s.id));
     }
     for (const [sid, list] of bySession) {
       result.push({ key: sid, code: sid, project: "Phiên chưa xếp", sprints: list });

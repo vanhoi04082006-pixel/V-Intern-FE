@@ -132,6 +132,12 @@ export interface ConversationView {
   currentQuestion: CurrentQuestionRef | null;
 }
 
+export interface RecruitmentResultCriterion {
+  code: string;
+  score: number;
+  feedback: string;
+}
+
 export interface RecruitmentResult {
   passed: boolean | null;
   decision: string | null;
@@ -142,7 +148,19 @@ export interface RecruitmentResult {
   roleCode: string | null;
   attemptNumber: number | null;
   evaluatedAt: string | null;
+  strengths: string[];
+  weaknesses: string[];
+  criteria: RecruitmentResultCriterion[];
+  feedback: string | null;
+  recommendedRole: string | null;
+  evaluationSource: string | null;
   raw: Record<string, unknown>;
+}
+
+export interface InterviewSubmitResponse {
+  session: InterviewSession | null;
+  result: RecruitmentResult | null;
+  errorCode: string | null;
 }
 
 export interface CareerRole {
@@ -301,11 +319,25 @@ function parseResult(value: unknown): RecruitmentResult {
     decision: optStr(v, "decision", "status", "outcome"),
     overallScore: optNum(v, "overallScore", "overall", "score", "finalScore"),
     technicalScore: optNum(v, "technicalScore", "technical"),
-    softScore: optNum(v, "softScore", "soft", "softskillsScore", "communicationScore"),
+    softScore: optNum(v, "softScore", "soft", "softSkillScore", "softskillsScore", "communicationScore"),
     englishScore: optNum(v, "englishScore", "english"),
     roleCode: optStr(v, "roleCode", "role"),
     attemptNumber: optNum(v, "attemptNumber", "attempt"),
     evaluatedAt: optStr(v, "evaluatedAt", "createdAt", "decidedAt"),
+    strengths: Array.isArray(v.strengths) ? v.strengths.filter((s): s is string => typeof s === "string") : [],
+    weaknesses: Array.isArray(v.weaknesses) ? v.weaknesses.filter((s): s is string => typeof s === "string") : [],
+    criteria: Array.isArray(v.criteria)
+      ? v.criteria
+          .filter((c): c is Record<string, unknown> => isRec(c))
+          .map((c) => ({
+            code: optStr(c, "code", "name", "label") ?? "",
+            score: optNum(c, "score", "value") ?? 0,
+            feedback: optStr(c, "feedback", "comment", "note") ?? "",
+          }))
+      : [],
+    feedback: optStr(v, "feedback", "comment", "summary"),
+    recommendedRole: optStr(v, "recommendedRole", "recommended_role"),
+    evaluationSource: optStr(v, "evaluationSource", "source"),
     raw: v,
   };
 }
@@ -370,7 +402,11 @@ export async function listMyInterviews(
 
 /** POST /recruitment/me/interviews — tạo phiên mới (10 câu, backend timer). */
 export async function startInterview(): Promise<InterviewSession> {
-  return request("/recruitment/me/interviews", parseSession, { method: "POST" });
+  return request("/recruitment/me/interviews", (value) => {
+    const session = parseSession(record(value).session);
+    if (!session.id) throw new ApiError(0, "INVALID_RESPONSE", "Phản hồi thiếu mã phiên phỏng vấn.");
+    return session;
+  }, { method: "POST" });
 }
 
 /** GET /recruitment/me/interviews/{id} — chi tiết phiên (own only, 404-safe). */
@@ -427,10 +463,10 @@ export async function saveInterviewAnswer(
   id: string,
   questionId: string,
   answerText: string,
-): Promise<ConversationView | null> {
+): Promise<void> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/answers/${encodeURIComponent(questionId)}`,
-    (value) => (value === null || value === undefined ? null : parseConversationView(value)),
+    () => undefined,
     { method: "PUT", body: { answerText } },
   );
 }
@@ -440,40 +476,43 @@ export async function answerInterviewFollowUp(
   id: string,
   questionId: string,
   answerText: string,
-): Promise<ConversationView | null> {
+): Promise<void> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/follow-ups/${encodeURIComponent(questionId)}`,
-    (value) => (value === null || value === undefined ? null : parseConversationView(value)),
+    () => undefined,
     { method: "PUT", body: { answerText } },
   );
 }
 
 /** POST .../submit — nộp bài (idempotent, BE tự chấm overall = 0.7kt + 0.3 mềm). */
-export async function submitInterview(id: string): Promise<InterviewSession | null> {
+export async function submitInterview(id: string): Promise<InterviewSubmitResponse> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/submit`,
     (value) => {
-      if (value === null || value === undefined) return null;
-      /* BE có thể trả session hoặc conversation view — lấy session nếu có. */
-      if (isRec(value) && (value.session !== undefined)) return parseSession(value.session);
-      if (isRec(value) && optStr(value, "id")) return parseSession(value);
-      return null;
+      const v = isRec(value) ? value : {};
+      const session = v.session !== undefined ? parseSession(v.session) : isRec(v) && optStr(v, "id") ? parseSession(v) : null;
+      const result = isRec(v.result) ? parseResult(v.result) : null;
+      return {
+        session,
+        result,
+        errorCode: optStr(v, "errorCode"),
+      };
     },
-    { method: "POST" },
+    { method: "POST", signal: AbortSignal.timeout(240_000) },
   );
 }
 
 /** POST .../retry-evaluation — yêu cầu chấm lại (chỉ khi evaluation_failed). */
-export async function retryInterviewEvaluation(id: string): Promise<InterviewSession | null> {
+export async function retryInterviewEvaluation(id: string): Promise<InterviewSubmitResponse> {
   return request(
     `/recruitment/me/interviews/${encodeURIComponent(id)}/retry-evaluation`,
     (value) => {
-      if (value === null || value === undefined) return null;
-      if (isRec(value) && value.session !== undefined) return parseSession(value.session);
-      if (isRec(value) && optStr(value, "id")) return parseSession(value);
-      return null;
+      const v = isRec(value) ? value : {};
+      const session = v.session !== undefined ? parseSession(v.session) : isRec(v) && optStr(v, "id") ? parseSession(v) : null;
+      const result = isRec(v.result) ? parseResult(v.result) : null;
+      return { session, result, errorCode: optStr(v, "errorCode") };
     },
-    { method: "POST" },
+    { method: "POST", signal: AbortSignal.timeout(240_000) },
   );
 }
 
@@ -485,6 +524,11 @@ export async function getMyRecruitmentResult(): Promise<RecruitmentResult | null
     if (error instanceof ApiError && error.statusCode === 404) return null;
     throw error;
   }
+}
+
+/** Chuẩn hóa payload kết quả thô (BE trả kèm trong lịch sử phiên). */
+export function recruitmentResultFromRaw(raw: Record<string, unknown> | null): RecruitmentResult | null {
+  return raw ? parseResult(raw) : null;
 }
 
 /* -------------------- career roles (public catalog) -------------------- */

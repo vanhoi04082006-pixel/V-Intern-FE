@@ -51,7 +51,6 @@ import {
   InkBadge,
   NoteCard,
   SketchCard,
-  formatDateVN,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
 import {
@@ -131,13 +130,18 @@ const SLOT_STATUS_META: Record<string, { label: string; tone: string }> = {
 const APP_STATUS_META: Record<string, { label: string; tone: string }> = {
   unverified: { label: "Chưa xác thực", tone: "amber" },
   verified: { label: "Đã xác thực", tone: "green" },
+  queued: { label: "Chờ chấm CV", tone: "blue" },
+  analyzing: { label: "Đang phân tích CV", tone: "blue" },
   analysing: { label: "Đang phân tích CV", tone: "blue" },
   analyzed: { label: "Đã phân tích CV", tone: "blue" },
+  needs_information: { label: "Cần bổ sung CV", tone: "amber" },
+  waitlisted: { label: "Đang chờ lịch phỏng vấn", tone: "amber" },
+  deferred: { label: "Chờ đợt tiếp theo", tone: "amber" },
   cv_rejected: { label: "CV chưa đạt yêu cầu", tone: "red" },
   booked: { label: "Đã đặt lịch", tone: "mint" },
   interviewing: { label: "Đang phỏng vấn", tone: "blue" },
   passed: { label: "Đạt", tone: "green" },
-  failed: { label: "Chưa đạt", tone: "red" },
+  failed: { label: "Cần kiểm tra lỗi xử lý", tone: "red" },
   hired: { label: "Đã tuyển", tone: "mint" },
   rejected: { label: "Loại", tone: "red" },
   withdrawn: { label: "Đã rút", tone: "neutral" },

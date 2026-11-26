@@ -1271,6 +1271,7 @@ function TemplatesTab({ role }: { role: StaffRole }) {
 
 export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }) {
   const user = useApp(state => state.user);
+  const navigate = useApp(state => state.navigate);
   const { data: template, loading, error, reload } = useApi(() => getTemplate(id), [id]);
   const assessment = useApi(() => getTemplateAssessment(id), [id]);
   const revisions = useApi(() => listTemplateRevisions(id, 1, 20), [id]);
@@ -1290,7 +1291,12 @@ export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }
         name: String(form.get("name")).trim(), startDate: String(form.get("start")), endDate: String(form.get("end")), requestId,
       });
       toast.success("Đã mở phiên thực tập từ mẫu.");
-      window.location.href = user?.role === "admin" ? `/admin/sessions/${created.sessionId}` : `/instructor/sessions/${created.sessionId}/setup`;
+      const sessionId = encodeURIComponent(created.sessionId);
+      if (role === "admin") {
+        navigate(`operations/${sessionId}`, `/admin/sessions/${sessionId}`);
+      } else {
+        navigate(`setup/${sessionId}`, `/instructor/sessions/${sessionId}/setup`);
+      }
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

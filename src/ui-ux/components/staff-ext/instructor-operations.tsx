@@ -17,7 +17,7 @@
  *   · GET /sessions/{id}/github · POST .../github/provision|invite|reconcile|webhook
  *   · POST .../github/members/{userId}/invite · GET .../github/activity
  * ===================================================================== */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -88,7 +88,6 @@ import {
   updateMilestone,
   updateSession,
   type OptionUser,
-  type ParticipationEntry,
   type ParticipationReport,
   type SessionDetail,
   type SessionListItem,
@@ -96,6 +95,7 @@ import {
 import { cn } from "@/ui-ux/lib/utils";
 import { InkLink } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
+import type { ReplacementAdvice } from "@/lib/api/replacements";
 
 /* ------------------------------ hiển thị ------------------------------- */
 
@@ -840,7 +840,11 @@ function MilestonesTab({ sessionId }: { sessionId: string }) {
 function ParticipationTab({ sessionId }: { sessionId: string }) {
   const report = useApi(() => getSessionParticipation(sessionId), [sessionId]);
   const [busy, setBusy] = useState(false);
-  const [advice, setAdvice] = useState<Record<string, unknown> | null>(null);
+  const [advice, setAdvice] = useState<ReplacementAdvice | null>(null);
+  const adviceTrigger = useRef<HTMLButtonElement>(null);
+  const suggestedCandidate = advice?.candidates.find(
+    (candidate) => candidate.userId === advice.advice.candidateId,
+  );
   const [extension, setExtension] = useState<{ taskId: string; until: string; reason: string; expectedVersion: number } | null>(null);
 
   async function refresh() {
@@ -856,12 +860,12 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
     }
   }
 
-  async function resolveIncidentAction(entry: ParticipationEntry, incidentId: string, action: "excused" | "reversed") {
+  async function resolveIncidentAction(incidentId: string, expectedDeadlineVersion: number, action: "excused" | "reversed") {
     setBusy(true);
     try {
       await resolveIncident(sessionId, incidentId, {
         action,
-        expectedDeadlineVersion: 1,
+        expectedDeadlineVersion,
         reason: action === "excused" ? "Xin phép có lý do" : "Đảo ngược phạt",
       });
       toast.success(action === "excused" ? "Đã miễn trừ sự cố" : "Đã đảo ngược phạt");
@@ -879,7 +883,6 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
     try {
       const res = await requestReplacementAdvice(sessionId, incidentId);
       setAdvice(res);
-      toast.success("AI đã trả lời lời khuyên thay người");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -993,27 +996,33 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
                         <InkButton
                           variant="outline"
                           size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && resolveIncidentAction(entry, incident.id, "excused")}
+                          disabled={busy || !incident.id || incident.deadlineVersion === null}
+                          onClick={() => incident.id && incident.deadlineVersion !== null && resolveIncidentAction(incident.id, incident.deadlineVersion, "excused")}
                         >
                           Miễn trừ
                         </InkButton>
                         <InkButton
                           variant="outline"
                           size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && resolveIncidentAction(entry, incident.id, "reversed")}
+                          disabled={busy || !incident.id || incident.deadlineVersion === null}
+                          onClick={() => incident.id && incident.deadlineVersion !== null && resolveIncidentAction(incident.id, incident.deadlineVersion, "reversed")}
                         >
                           Đảo phạt
                         </InkButton>
-                        <InkButton
-                          variant="outline"
-                          size="sm"
-                          disabled={busy || !incident.id}
-                          onClick={() => incident.id && askAdvice(incident.id)}
-                        >
-                          Hỏi AI
-                        </InkButton>
+                        {incident.replacementEligible && (
+                          <InkButton
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || !incident.id}
+                            onClick={(event) => {
+                              if (!incident.id) return;
+                              adviceTrigger.current = event.currentTarget;
+                              void askAdvice(incident.id);
+                            }}
+                          >
+                            Hỏi AI
+                          </InkButton>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1042,16 +1051,58 @@ function ParticipationTab({ sessionId }: { sessionId: string }) {
 
       {/* Lời khuyên AI */}
       <Dialog open={advice !== null} onOpenChange={(next) => !next && setAdvice(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[var(--paper)] text-[var(--ink)] sm:max-w-lg"
+          onCloseAutoFocus={(event) => {
+            const trigger = adviceTrigger.current;
+            if (!trigger?.isConnected) return;
+            event.preventDefault();
+            trigger.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Lời khuyên thay người (AI)</DialogTitle>
-            <DialogDescription>
-              Gợi ý từ AI dựa trên dữ liệu phiên — quyết định cuối cùng thuộc giảng viên.
+            <DialogDescription className="text-[var(--ink-soft)]">
+              Quyết định cuối cùng thuộc giảng viên.
             </DialogDescription>
           </DialogHeader>
-          <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-[9px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)] bg-[var(--paper-raised)] p-3 text-xs leading-relaxed">
-            {advice ? JSON.stringify(advice, null, 2) : ""}
-          </pre>
+          {advice && (
+            <div className="min-w-0 space-y-4 wrap-anywhere text-sm leading-relaxed">
+              <div className="rounded-lg border border-[var(--ink)] bg-[var(--paper-raised)] p-3">
+                <h3 className="font-semibold">
+                  {suggestedCandidate?.displayName ?? "Chưa có ứng viên được đề xuất"}
+                </h3>
+                <p className="mt-1">{advice.advice.reason}</p>
+              </div>
+              {advice.advice.evidenceRefs.length > 0 && (
+                <section aria-label="Dẫn chứng">
+                  <h3 className="font-semibold">Dẫn chứng</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-[var(--ink-soft)]">
+                    {advice.advice.evidenceRefs.map((ref, index) => {
+                      const candidate = advice.candidates.find((item) => item.evidenceRef === ref);
+                      return (
+                        <li key={`${ref}-${index}`}>
+                          {candidate ? `Hồ sơ tuyển dụng của ${candidate.displayName}` : "Ghi nhận tham gia của phiên"}
+                          {candidate?.technicalScore != null && ` · Kỹ thuật ${candidate.technicalScore}/100`}
+                          {candidate?.overallScore != null && ` · Tổng điểm ${candidate.overallScore}/100`}
+                          {!!candidate?.strengths.length && <p>{candidate.strengths.join(" · ")}</p>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+              {(advice.searchLimited || advice.advice.limitations.length > 0) && (
+                <section aria-label="Giới hạn của đề xuất">
+                  <h3 className="font-semibold">Giới hạn của đề xuất</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-[var(--ink-soft)]">
+                    {advice.searchLimited && <li>Lượt này đối chiếu tối đa 60 hồ sơ.</li>}
+                    {advice.advice.limitations.map((item, index) => <li key={index}>{item}</li>)}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

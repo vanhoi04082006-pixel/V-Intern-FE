@@ -38,6 +38,7 @@ import {
   VUser,
 } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { ThemeToggle } from "@/ui-ux/components/shared/theme-toggle";
 import {
   InkBadge,
   MarginNote,
@@ -153,6 +154,7 @@ export default function ApplyPortal() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvFieldError, setCvFieldError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [applyBusy, setApplyBusy] = useState(false);
   const cvInputRef = useRef<HTMLInputElement>(null);
@@ -269,12 +271,14 @@ export default function ApplyPortal() {
       return;
     }
     if (!cvFile) {
-      toast.error("Hãy đính kèm CV (PDF hoặc DOCX, tối đa 5 MB).");
+      setCvFieldError("Hãy đính kèm CV (PDF hoặc DOCX, tối đa 5 MB).");
+      cvInputRef.current?.focus();
       return;
     }
     const cvError = validateCvFile(cvFile);
     if (cvError) {
-      toast.error(cvError);
+      setCvFieldError(cvError);
+      cvInputRef.current?.focus();
       return;
     }
     if (!consent) {
@@ -382,6 +386,7 @@ export default function ApplyPortal() {
       setFullName("");
       setEmail("");
       setCvFile(null);
+      setCvFieldError(null);
       setConsent(false);
       setPhase("rounds");
       rounds.reload();
@@ -405,8 +410,8 @@ export default function ApplyPortal() {
     <div className="flex min-h-screen flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* ------------------------------ topbar ------------------------------ */}
       <header className="sticky top-0 z-40 border-b-2 border-[color-mix(in_srgb,var(--ink)_15%,transparent)] bg-[var(--paper)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 basis-full items-center gap-2.5 sm:flex-1">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]">
               <VSparkles size={18} />
             </span>
@@ -417,7 +422,8 @@ export default function ApplyPortal() {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <InkBadge tone="mint" className="!text-[0.65rem]">
                 <VUser size={12} /> Đã đăng nhập: {user.name}
@@ -601,7 +607,7 @@ export default function ApplyPortal() {
                   </p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
+                  <span id="apply-cv-caption" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
                     CV (PDF hoặc DOCX, tối đa 5 MB)
                   </span>
                   <input
@@ -609,17 +615,21 @@ export default function ApplyPortal() {
                     id="apply-cv"
                     type="file"
                     accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    className="sr-only"
+                    className="peer sr-only"
+                    aria-labelledby="apply-cv-caption"
+                    aria-invalid={Boolean(cvFieldError)}
+                    aria-describedby={cvFieldError ? "apply-cv-error" : undefined}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const cvError = validateCvFile(file);
                         if (cvError) {
-                          toast.error(cvError);
+                          setCvFieldError(cvError);
                           setCvFile(null);
                           e.target.value = "";
                           return;
                         }
+                        setCvFieldError(null);
                         setCvFile(file);
                       }
                     }}
@@ -627,7 +637,7 @@ export default function ApplyPortal() {
                   <label
                     htmlFor="apply-cv"
                     className={cn(
-                      "focus-ink flex cursor-pointer items-center gap-3 rounded-[9px_11px_10px_12px] border-2 border-dashed p-3.5 transition-colors",
+                      "flex cursor-pointer items-center gap-3 rounded-[9px_11px_10px_12px] border-2 border-dashed p-3.5 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--paper)]",
                       cvFile
                         ? "border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_8%,transparent)]"
                         : "border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--blue-mist)]",
@@ -658,6 +668,7 @@ export default function ApplyPortal() {
                     </span>
                     {!cvFile && <VUpload size={16} className="shrink-0 text-[var(--ink-soft)]" />}
                   </label>
+                  {cvFieldError && <p id="apply-cv-error" role="alert" className="mt-2 text-sm text-[var(--danger)]">{cvFieldError}</p>}
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-[9px_11px_10px_12px] border-2 border-[color-mix(in_srgb,var(--ink)_25%,transparent)] bg-[var(--paper)] p-3">
@@ -725,7 +736,7 @@ export default function ApplyPortal() {
                     rows={3}
                     spellCheck={false}
                     placeholder="Dán nguyên liên kết (https://…) hoặc mã xác thực dài từ email…"
-                    className="focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-[0.78rem] leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[color-mix(in_srgb,var(--ink-soft)_70%,transparent)]"
+                    className="focus-ink w-full resize-y rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 font-mono text-[0.78rem] leading-relaxed text-[var(--ink)] outline-none transition-colors placeholder:font-sans placeholder:text-ink-faint"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2.5">

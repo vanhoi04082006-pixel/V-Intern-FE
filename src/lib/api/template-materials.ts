@@ -261,6 +261,8 @@ export const getOwnProjectPackage = (projectId: string, signal?: AbortSignal) =>
         templateVersion: number(row.templateVersion),
         templateCode: string(row.templateCode),
         learningPackage: parseLearningPackage(row.learningPackage),
+        /* Đề bài dự án đầy đủ (mục tiêu, phạm vi, yêu cầu, kiến trúc, kế hoạch, bàn giao). */
+        definition: row.definition == null ? null : record(row.definition),
       };
     },
     { signal },

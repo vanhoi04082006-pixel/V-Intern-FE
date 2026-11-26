@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { number, record, string } from "@/ui-ux/lib/api/parse";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { request } from "@/lib/api/client";
 
@@ -9,6 +10,17 @@ const labels = { content: "Nội dung", layout: "Bố cục", presentation: "Tr�
 type Key = keyof typeof labels;
 const keys = Object.keys(labels) as Key[];
 type Rules = { threshold: number; criteria: Record<Key, { weight: number; instructions: string }>; examples: string };
+type Preview = { score: number | null; assessments: Record<Key, { reason: string }> };
+
+function parsePreview(value: unknown): Preview {
+  const body = record(value);
+  const assessments = record(body.assessments);
+  const assessment = (key: Key) => ({ reason: string(record(assessments[key]).reason) });
+  return {
+    score: body.score === null ? null : number(body.score),
+    assessments: { content: assessment("content"), layout: assessment("layout"), presentation: assessment("presentation"), readability: assessment("readability") },
+  };
+}
 const defaults: Rules = {
   threshold: 60,
   criteria: {
@@ -37,7 +49,7 @@ function Editor({ url, saved }: { url: string; saved: Partial<Rules> & { version
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState<{ score: number | null; assessments: Record<Key, { reason: string }> } | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const weight = keys.reduce((sum, key) => sum + rules.criteria[key].weight, 0);
   const valid = weight === 100 && rules.threshold >= 1 && rules.threshold <= 100 && keys.every(key => rules.criteria[key].weight > 0 && rules.criteria[key].instructions.trim().length >= 8);
   const control = "w-full rounded-lg border border-[var(--ink)] bg-[var(--paper)] p-2";
@@ -50,7 +62,7 @@ function Editor({ url, saved }: { url: string; saved: Partial<Rules> & { version
         const formData = new FormData();
         formData.append("cv", file);
         formData.append("rubric", JSON.stringify(rules));
-        setPreview(await request(url + "/preview", raw => raw as NonNullable<typeof preview>, { method: "POST", formData }));
+        setPreview(await request(url + "/preview", parsePreview, { method: "POST", formData }));
       } else {
         const response = await request(url, raw => raw as { version: number }, { method: "POST", body: rules });
         setVersion(response.version);

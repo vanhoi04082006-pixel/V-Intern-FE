@@ -122,23 +122,35 @@ export default function StudentMentor() {
     setTyping(true);
 
     try {
-      /* Hợp đồng mới: máy chủ lưu cả tin của bạn lẫn câu trả lời AI,
-       * trả về kèm `reply` — bản địa chỉ ghép hồi âm như cũ. */
-      const res = await sendMentorMessage(conv.id, text);
+      const { conversation } = await sendMentorMessage(conv.id, text);
       patchConv(conv.id, (c) => ({
-        ...c,
+        ...conversation,
         messages: [
-          ...c.messages,
-          { id: `ai-${Date.now()}`, from: "ai", text: res.reply, at: new Date().toISOString() },
+          ...c.messages.filter((message) => message.id !== myMsg.id),
+          ...conversation.messages,
         ],
       }));
     } catch {
-      // Mất kết nối: hoàn tác tin nhắn vừa gửi, trả lại nội dung vào ô nhập để gửi lại.
-      patchConv(conv.id, (c) => ({ ...c, messages: c.messages.filter((m) => m.id !== myMsg.id) }));
-      setInput(text);
-      // Câu hỏi dài có thể cần ô nhập cao lại sau khi trả nội dung về.
+      // The API can save the question before the provider or connection fails.
+      const latest = await getConversation(conv.id).catch(() => null);
+      if (!latest) {
+        toast.error("Chưa xác nhận câu hỏi đã được lưu. Hãy tải lại trang để kiểm tra lịch sử.");
+        return;
+      }
+
+      patchConv(conv.id, () => latest);
+      const priorIds = new Set(conv.messages.map((message) => message.id));
+      const saved = latest.messages.some((message) =>
+        message.from === "me" && message.text === text && !priorIds.has(message.id),
+      );
+      if (saved) {
+        toast.info("Câu hỏi đã được lưu. Hãy xem cập nhật trong hội thoại.");
+        return;
+      }
+
+      setInput((draft) => draft || text);
       requestAnimationFrame(autoGrow);
-      toast.error("AI Mentor đang bận — câu hỏi đã giữ lại, gửi lại giúp mình nhé!");
+      toast.error("Câu hỏi chưa được lưu. Bạn có thể thử gửi lại.");
     } finally {
       setTyping(false);
     }

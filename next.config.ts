@@ -6,6 +6,8 @@ const primaryPaths = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  devIndicators: false,
+  output: process.env.VINTERN_STANDALONE === "1" ? "standalone" : undefined,
   // Sandbox preview reaches the dev server through the gateway/proxy chain
   // (127.0.0.1:81 -> 3000 -> 3001); without this, Next 16 blocks those
   // cross-origin requests to dev resources (fonts, HMR) as unsafe.

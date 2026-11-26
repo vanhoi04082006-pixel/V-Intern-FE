@@ -281,7 +281,7 @@ function parseApplicationDetail(value: unknown): RoundApplicationDetail {
 /** GET /recruitment-rounds/{id}/applications — envelope {items,total,page,pageSize}. */
 export async function listRoundApplications(roundId: string): Promise<RoundApplicationRow[]> {
   const body = await request(
-    `/recruitment-rounds/${encodeURIComponent(roundId)}/applications?page=1&pageSize=50`,
+    `/recruitment-rounds/${encodeURIComponent(roundId)}/applications?page=1`,
     (value) => {
       const v = record(value);
       return array(v.items, (raw) => {

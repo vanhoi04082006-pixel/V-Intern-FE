@@ -20,7 +20,6 @@ import {
   VLock,
   VLogo,
   VMail,
-  VQuote,
   VRainbow,
   VTrend,
 } from "@/ui-ux/components/icons/v-icons";
@@ -49,8 +48,7 @@ import { cn } from "@/ui-ux/lib/utils";
 /* =====================================================================
  * AUTH SCREEN — trang "Đăng nhập" theo thiết kế Sổ tay hành
  * trình: giấy kẻ ô, lề đỏ, băng dính washi, tab gạch nguệch ngoằn.
- * Bao gồm dải tài khoản demo 12 nick (kèm 403 khóa) và luồng đổi mật
- * khẩu bắt buộc lần đầu (mustChangePassword).
+ * Bao gồm luồng đổi mật khẩu tạm bắt buộc lần đầu.
  * ===================================================================== */
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
@@ -65,6 +63,7 @@ type ChangeCtx = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REMEMBER_KEY = "v-intern-remembered-email";
+const CHANGE_PASSWORD_MIN_LENGTH = 12;
 
 const INPUT_CLS =
   "w-full rounded-[10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-3 text-sm text-[var(--ink)] transition-all placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-60";
@@ -87,28 +86,6 @@ const BENEFITS: { icon: ReactNode; title: string; desc: string }[] = [
   },
 ];
 
-/** Câu nói chân trang xoay vòng ở cột trái (mỗi 5 giây đổi một câu). */
-const TESTIMONIALS: { quote: string; name: string; meta: string }[] = [
-  {
-    quote:
-      "Sprint đầu nhìn bảng task mà hoa mắt — đến sprint thứ ba mình đã được giao review code của bạn cùng nhóm.",
-    name: "Minh",
-    meta: "thực tập sinh Frontend · kỳ 2026A",
-  },
-  {
-    quote:
-      "Theo dõi 30 sinh viên trên V-Intern dễ hơn chấm bài giấy. Điểm AI chỉ để tham khảo — tôi chỉ việc chốt.",
-    name: "Cô Lan",
-    meta: "giảng viên hướng dẫn",
-  },
-  {
-    quote:
-      "Lương ảo thôi mà, nhưng KPI hàng tuần thì thật — cứ thế mà ráng hết sprint này sang sprint khác.",
-    name: "Khánh Vy",
-    meta: "thực tập sinh · sprint 4",
-  },
-];
-
 const ROLE_META: Record<Role, { label: string; tone: string }> = {
   intern: { label: "Sinh viên", tone: "blue" },
   instructor: { label: "Giảng viên", tone: "amber" },
@@ -123,17 +100,13 @@ const ROLE_AVATAR: Record<Role, string> = {
 
 /* ------------------------------ tiện ích ------------------------------ */
 
-/* Ánh xạ ApiError của adapter về ĐÚNG câu chữ mà màn hình cũ từng hiển thị —
- * microcopy (mẹo tài khoản demo, hộp khóa 403…) giữ nguyên không đổi. */
-
-/** Lỗi POST /auth/login — 401 kèm mẹo demo, 403 kèm dòng liên hệ quản trị. */
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.statusCode) {
       case 401:
         return "Email hoặc mật khẩu không đúng.";
       case 403:
-        return "Tài khoản đã bị khóa vì vi phạm quy định nộp bài. Liên hệ quản trị viên qua email quan.tri@vintern.edu.vn.";
+        return "Tài khoản hiện không được phép đăng nhập. Hãy liên hệ quản trị viên V-Intern để được hỗ trợ.";
       case 0:
         return "Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.";
       default:
@@ -143,9 +116,7 @@ function loginErrorMessage(error: unknown): string {
   return "Không hoàn tất được thao tác. Thử lại nhé.";
 }
 
-/** Lỗi POST /auth/change-password — 401/400 giữ nguyên câu chữ cũ (không
- * dấu chấm cuối, đúng máy chủ cũ); 401 do phiên (UNAUTHORIZED) thì hiển thị
- * đúng câu adapter trả về. */
+/** Chỉ đổi thông báo 401 khi mật khẩu hiện tại không hợp lệ. */
 function changePasswordErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.statusCode === 401) {
@@ -153,7 +124,6 @@ function changePasswordErrorMessage(error: unknown): string {
         ? "Mật khẩu hiện tại không đúng"
         : error.message;
     }
-    if (error.statusCode === 400) return "Mật khẩu mới cần tối thiểu 8 ký tự";
     return error.message;
   }
   return error instanceof Error ? error.message : "Không đổi được mật khẩu. Thử lại nhé.";
@@ -467,7 +437,6 @@ export default function AuthScreen() {
   const [cpShake, setCpShake] = useState(false);
 
   /* --- câu nói chân trang xoay vòng --- */
-  const [tIdx, setTIdx] = useState(0);
 
   /* ------------------------------ effects ------------------------------ */
 
@@ -486,12 +455,6 @@ export default function AuthScreen() {
     } catch {
       /* localStorage bị chặn — bỏ qua */
     }
-  }, []);
-
-  /* Câu nói chân trang đổi mỗi 5 giây. */
-  useEffect(() => {
-    const id = window.setInterval(() => setTIdx((i) => (i + 1) % TESTIMONIALS.length), 5000);
-    return () => window.clearInterval(id);
   }, []);
 
   /* OAuth GitHub về nhưng phiên đã hết hạn — thông báo để người dùng đăng nhập
@@ -513,7 +476,7 @@ export default function AuthScreen() {
       if (remember) window.localStorage.setItem(REMEMBER_KEY, nextEmail);
       else window.localStorage.removeItem(REMEMBER_KEY);
     } catch {
-      /* storage đầy/bị chặn — demo vẫn chạy tiếp */
+      /* Việc ghi nhớ email là tùy chọn. */
     }
   }
 
@@ -595,8 +558,8 @@ export default function AuthScreen() {
       triggerCpShake();
       return;
     }
-    if (cpNew.length < 12) {
-      setCpError("Mật khẩu mới cần tối thiểu 12 ký tự (yêu cầu máy chủ).");
+    if (cpNew.length < CHANGE_PASSWORD_MIN_LENGTH) {
+      setCpError(`Mật khẩu mới cần tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự.`);
       triggerCpShake();
       return;
     }
@@ -643,11 +606,10 @@ export default function AuthScreen() {
   }
 
   /* --- kiểm tra hợp lệ phía form đổi mật khẩu --- */
-  const cpNewOk = cpNew.length >= 8;
+  const cpNewOk = cpNew.length >= CHANGE_PASSWORD_MIN_LENGTH;
   const cpConfirmMismatch = cpConfirm.length > 0 && cpConfirm !== cpNew;
 
   const submittingLogin = loginStatus === "submitting";
-  const t = TESTIMONIALS[tIdx];
 
   return (
     <div className="paper-grain relative flex min-h-screen flex-col overflow-hidden bg-[var(--paper)] text-[var(--ink)]">
@@ -747,7 +709,6 @@ export default function AuthScreen() {
                 sổ tay này ghi lại từng bước của bạn
               </MarginNote>
 
-              {/* Câu nói chân trang — dán băng dính, xoay vòng 5 giây/câu */}
               <div className="relative mt-10 max-w-md">
                 <Tape
                   variant="mint"
@@ -757,41 +718,13 @@ export default function AuthScreen() {
                 />
                 <div className="rounded-[12px_15px_11px_14px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-5 shadow-ink-3">
                   <div className="flex items-center gap-2">
-                    <VQuote size={18} className="text-[var(--royal)]" />
-                    <p className="eyebrow !text-[0.58rem]">lời ghi chân trang</p>
+                    <VInfo size={18} aria-hidden="true" className="text-[var(--royal)]" />
+                    <p className="eyebrow !text-[0.58rem]">Thông tin đăng nhập</p>
                   </div>
-                  <div aria-live="polite">
-                    <AnimatePresence mode="wait">
-                      <motion.blockquote
-                        key={tIdx}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.32, ease: "easeOut" }}
-                        className="mt-3 min-h-[104px]"
-                      >
-                        <p className="font-hand text-[1.06rem] leading-relaxed text-[var(--ink)]">
-                          “{t.quote}”
-                        </p>
-                        <footer className="mt-2.5 text-xs text-[var(--ink-soft)]">
-                          — <b className="text-[var(--ink)]">{t.name}</b> · {t.meta}
-                        </footer>
-                      </motion.blockquote>
-                    </AnimatePresence>
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
-                    {TESTIMONIALS.map((tt, i) => (
-                      <span
-                        key={tt.name}
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full border transition-colors duration-200",
-                          i === tIdx
-                            ? "border-[var(--royal)] bg-[var(--royal)]"
-                            : "border-[var(--ink-soft)] bg-transparent",
-                        )}
-                      />
-                    ))}
-                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
+                    Ứng viên nhận thông tin đăng nhập qua email sau khi CV đạt và có lịch phỏng vấn.
+                    Kiểm tra hồ sơ ứng tuyển nếu cần gửi lại email.
+                  </p>
                 </div>
               </div>
 
@@ -808,7 +741,7 @@ export default function AuthScreen() {
             </div>
           </section>
 
-          {/* ---- Cột phải: thẻ đăng nhập + dải tài khoản demo ---- */}
+          {/* Thẻ đăng nhập */}
           <div>
             <div className="relative">
               <SketchCard hover={false} className="p-6 pb-7 sm:p-8">
@@ -897,8 +830,8 @@ export default function AuthScreen() {
                         icon={<VKey size={14} />}
                         hint={
                           cpNew.length > 0 && !cpNewOk
-                            ? "Mật khẩu mới cần tối thiểu 8 ký tự."
-                            : "Tối thiểu 8 ký tự — nên trộn chữ hoa, số và ký tự đặc biệt."
+                            ? `Mật khẩu mới cần tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự.`
+                            : `Tối thiểu ${CHANGE_PASSWORD_MIN_LENGTH} ký tự. Nên dùng cả chữ hoa, số và ký tự đặc biệt.`
                         }
                         hintDanger={cpNew.length > 0 && !cpNewOk}
                       >
@@ -949,7 +882,7 @@ export default function AuthScreen() {
                           <span className="confetti-pop play relative inline-flex">
                             <VCircleCheck size={24} className="draw-check" />
                           </span>
-                          Đã đổi mật khẩu — đang mở sổ tay…
+                          Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.
                         </div>
                       ) : (
                         <InkButton
@@ -967,7 +900,7 @@ export default function AuthScreen() {
                             </>
                           ) : (
                             <>
-                              Đổi mật khẩu &amp; vào sổ tay
+                              Đổi mật khẩu
                               <VKey size={17} />
                             </>
                           )}

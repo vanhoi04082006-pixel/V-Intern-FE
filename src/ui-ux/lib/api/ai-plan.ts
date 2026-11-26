@@ -154,11 +154,14 @@ function parsePlanSummary(value: unknown): AiPlanSummary {
 
 function parsePlanDetail(value: unknown): AiPlanDetail {
   const v = record(value);
+  const failure = v.error !== null && typeof v.error === "object" && !Array.isArray(v.error)
+    ? record(v.error).message
+    : v.error;
   return {
     ...parsePlanSummary(v),
     draft: v.draft === null || v.draft === undefined ? null : parseSprintPlanDraft(v.draft),
     warnings: array(v.warnings ?? [], parseWarning),
-    error: nullable(v.error, string),
+    error: nullable(failure, string),
     deduped: v.deduped === true,
   };
 }

@@ -20,7 +20,7 @@ jobs:
     env:
       LIVE_BE_ROOT: ${{ github.workspace }}/V-INTERN-BE
       # Update only through a reviewed compatibility PR; see docs/testing/project-first-fullstack-gate.md.
-      COMPATIBLE_BE_SHA: 163c347ce126d299d49465e6a0207814976d30f4
+      COMPATIBLE_BE_SHA: 98f99d284b5635b64fce68690826a8ed9f78a55a
       NODE_ENV: test
       DB_HOST: localhost
       DB_PORT: "1433"
@@ -190,6 +190,13 @@ jobs:
       - name: 14 - KPI, salary and UTC boundary acceptance
         working-directory: V-INTERN-FE
         run: node scripts/phase7-uat-finance-live.mjs
+      - name: Primary UI themes, responsive layouts and keyboard navigation
+        working-directory: V-INTERN-FE
+        timeout-minutes: 12
+        env:
+          VINTERN_CHROMIUM_CHANNEL: chrome
+          VINTERN_VISUAL_EVIDENCE: phase7-evidence/appearance
+        run: node scripts/ui-ux-appearance-live.mjs
       - name: Collect startup and SQL logs
         if: always()
         shell: bash

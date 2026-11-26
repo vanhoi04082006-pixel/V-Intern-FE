@@ -28,10 +28,15 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
+const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+const appUrl = URL.canParse(configuredAppUrl) ? new URL(configuredAppUrl) : null;
+const metadataBase = appUrl && ["http:", "https:"].includes(appUrl.protocol) ? new URL(appUrl.origin) : undefined;
+
 export const metadata: Metadata = {
+  metadataBase,
   title: "V-Intern — Nền tảng thực tập ảo với AI",
   description:
-    "V-Intern là nền tảng thực tập ảo ứng dụng AI, mô phỏng môi trường làm việc thực tế giúp sinh viên trải nghiệm quy trình phát triển phần mềm chuyên nghiệp, kết nối sinh viên - giảng viên - doanh nghiệp.",
+    "V-Intern hỗ trợ sinh viên thực tập qua dự án phần mềm và giảng viên theo dõi, hướng dẫn, đánh giá kết quả.",
   keywords: [
     "V-Intern",
     "thực tập ảo",
@@ -48,7 +53,7 @@ export const metadata: Metadata = {
       "Kỹ năng thật. Dự án thật. Tương lai của bạn. — Nền tảng thực tập ảo thế hệ mới cho sinh viên CNTT.",
     siteName: "V-Intern",
     type: "website",
-    images: ["/ui-ux/images/og-notebook.png"],
+    images: metadataBase ? ["/ui-ux/images/og-notebook.png"] : undefined,
   },
 };
 
@@ -58,8 +63,6 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: dark)", color: "#131318" },
   ],
 };
-
-const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem("v-intern-theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -72,15 +75,10 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${beVietnam.variable} ${patrickHand.variable} ${jetbrains.variable}`}
     >
-      <head>
-        {/* Áp theme trước lần vẽ đầu — tránh chớp nhầm palette. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
-      </head>
       <body className="antialiased bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
           storageKey="v-intern-theme"
           disableTransitionOnChange
         >
