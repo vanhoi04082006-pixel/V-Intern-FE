@@ -13,6 +13,7 @@ import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge, SketchCard, formatDateVN } from "@/ui-ux/components/notebook/ui";
 import {
   notifRouteFor,
+  githubInvitationHref,
   notifToneFor,
   relativeTimeVN,
   useShellNotif,
@@ -57,6 +58,7 @@ function NotificationRow({
   onMarkRead: (id: string) => void;
   onMarkUnread: (id: string) => void;
 }) {
+  const invitation = githubInvitationHref(item.linkUrl);
   return (
     <li
       className={cn(
@@ -102,6 +104,7 @@ function NotificationRow({
           </span>
         )}
       </button>
+      {invitation && <a href={invitation} className="focus-ink mx-4 mb-3 inline-flex min-h-11 items-center rounded-md text-sm font-bold text-[var(--royal)] hover:underline">Xem lời mời GitHub</a>}
       {item.read ? (
         /* Hoàn tác — hiện khi rê chuột / tập trung vào hàng */
         <button

@@ -16,7 +16,7 @@ import {
   VHistory,
   VInbox,
 } from "@/ui-ux/components/icons/v-icons";
-import { notifRouteFor, notifToneFor, relativeTimeVN, useShellNotif } from "@/ui-ux/components/shared/bell-utils";
+import { githubInvitationHref, notifRouteFor, notifToneFor, relativeTimeVN, useShellNotif } from "@/ui-ux/components/shared/bell-utils";
 import { ErrorPanel, LoadingPanel, PageHeading } from "./nb-kit-5c2";
 
 /* =====================================================================
@@ -56,6 +56,7 @@ function NotifRow({
   const tone = notifToneFor(n.category);
   const unread = !read;
   const linked = !!route;
+  const invitation = githubInvitationHref(n.linkUrl);
   return (
     <li className="group relative">
       <article
@@ -109,6 +110,7 @@ function NotifRow({
                   Xem chi tiết <VArrowRight size={12} />
                 </button>
               )}
+              {invitation && <a href={invitation} className="focus-ink inline-flex min-h-11 items-center rounded-md text-[0.72rem] font-bold text-[var(--royal)] hover:underline">Xem lời mời GitHub</a>}
             </div>
           </div>
 
