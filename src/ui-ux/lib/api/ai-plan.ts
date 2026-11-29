@@ -53,6 +53,8 @@ export interface SprintPlanDraft {
   sprints: DraftSprint[];
   milestones: DraftMilestone[];
   warnings: { taskTitle: string | null; message: string }[];
+  /** Phiên bản mẫu dự án mà nháp được sinh ra — BE yêu cầu khi chốt phiên có template. */
+  templateVersion: number | null;
   raw: Record<string, unknown>;
 }
 
@@ -133,6 +135,7 @@ function parseSprintPlanDraft(value: unknown): SprintPlanDraft {
       };
     }),
     warnings: array(outer.warnings ?? [], parseWarning),
+    templateVersion: nullable(outer.templateVersion, number),
     raw: v,
   };
 }
@@ -189,6 +192,7 @@ export interface ConfirmSprintPlanInput {
   draft: Record<string, unknown>;
   requestId: string;
   planId?: string;
+  templateVersion?: number;
 }
 
 /** Chốt nháp thành kế hoạch thật — BE re-validate, idempotent theo requestId. */

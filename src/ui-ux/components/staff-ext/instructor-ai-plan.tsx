@@ -187,6 +187,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
         },
         requestId,
         ...(planId && { planId }),
+        ...(draft.templateVersion !== null && { templateVersion: draft.templateVersion }),
       });
       toast.success("Đã chốt kế hoạch sprint từ nháp AI.");
       setConfirmOpen(false);
