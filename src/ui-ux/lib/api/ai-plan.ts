@@ -166,7 +166,7 @@ function parsePlanDetail(value: unknown): AiPlanDetail {
     : v.error;
   return {
     ...parsePlanSummary(v),
-    draft: v.draft === null || v.draft === undefined ? null : parseSprintPlanDraft(v.draft),
+    draft: v.draft === null || v.draft === undefined ? null : parseSprintPlanDraft({ ...record(v.draft), templateVersion: v.templateVersion }),
     warnings: array(v.warnings ?? [], parseWarning),
     error: nullable(failure, string),
     deduped: v.deduped === true,

@@ -37,6 +37,7 @@ it("preserves dependency keys across a persisted draft read", async () => {
   request.mockImplementationOnce((_route, parse) => parse({
     planId: "plan-id",
     status: "ready",
+    templateVersion: 2,
     draft: {
       sprints: [{ name: "Feedback", tasks: [
         { key: "form", title: "Feedback form" },
@@ -46,4 +47,5 @@ it("preserves dependency keys across a persisted draft read", async () => {
   }));
   const plan = await getAiPlan("plan-id");
   expect(plan.draft?.sprints[0].tasks[1]).toMatchObject({ key: "test", dependsOn: ["form"] });
+  expect(plan.draft?.templateVersion).toBe(2);
 });

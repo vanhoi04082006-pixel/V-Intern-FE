@@ -18,6 +18,7 @@ export interface PlannedTask {
   parentKey?: string | null;
   dependsOn?: string[];
   expectedOutput?: string | null;
+  documentation?: string | null;
   estimatedHours?: number | null;
   skillTags?: string[];
   complexity?: string;
@@ -87,6 +88,7 @@ export function parsePlannedTask(value: unknown): PlannedTask {
     key: optStr(v.key) ?? undefined, parentKey: optStr(v.parentKey),
     dependsOn: v.dependsOn === undefined ? [] : array(v.dependsOn, string),
     expectedOutput: optStr(v.expectedOutput), estimatedHours: optNum(v.estimatedHours),
+    documentation: optStr(v.documentation),
     skillTags: v.skillTags === undefined ? [] : array(v.skillTags, string), complexity: optStr(v.complexity) ?? 'beginner',
     title: string(v.title),
     description: optStr(v.description),
