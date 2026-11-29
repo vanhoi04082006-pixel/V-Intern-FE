@@ -220,4 +220,6 @@ jobs:
         with:
           name: phase7-real-sql2019-${{ github.sha }}
           path: V-INTERN-FE/phase7-evidence/
-          retention-days: 14
+          # Full-resolution screenshots are retained locally for longer audits.
+          # Match staging image retention so repeated PR runs do not exhaust quota.
+          retention-days: 1
