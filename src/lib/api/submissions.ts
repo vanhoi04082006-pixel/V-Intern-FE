@@ -17,7 +17,7 @@ function parseSubmission(value: unknown) {
     internId: p.string(v.internId),
     prUrl: p.string(v.prUrl),
     summary: p.string(v.summary),
-    status: p.oneOf(v.status, ["submitted", "approved", "rework", "withdrawn"]),
+    status: p.oneOf(v.status, ["submitted", "approved", "rework", "ai_rework", "withdrawn"]),
     score: p.nullable(v.score, p.number),
     ...(v.baseScore === undefined ? {} : { baseScore: p.nullable(v.baseScore, p.number) }),
     ...(v.latePenalty === undefined ? {} : { latePenalty: p.nullable(v.latePenalty, p.number) }),

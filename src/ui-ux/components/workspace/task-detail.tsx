@@ -10,11 +10,12 @@ import { InkBadge, SketchCard, formatDateTimeVN } from "@/ui-ux/components/noteb
 import { PencilLines, SectionError, SketchInput, SketchTextarea, StaffPageHeader } from "@/ui-ux/components/staff/staff-kit";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
+import { SubmissionAiReview } from "./submission-ai-review";
 
 const reviewLabels: Record<(typeof rubricKeys)[number], string> = {
   functional: "Đúng chức năng", quality: "Chất lượng mã", testing: "Kiểm thử", errors: "Xử lý lỗi", security: "Bảo mật", dod: "Tiêu chí hoàn thành",
 };
-const submissionLabels = { submitted: "Chờ duyệt", approved: "Đã duyệt", rework: "Cần sửa", withdrawn: "Đã rút" };
+const submissionLabels = { submitted: "Chờ duyệt", approved: "Đã duyệt", rework: "Cần sửa", ai_rework: "AI yêu cầu chỉnh sửa", withdrawn: "Đã rút" };
 
 export function TaskDetail({ id, role, canReview, canManage = false }: { id: string; role: "intern" | "instructor" | "admin"; canReview: boolean; canManage?: boolean }) {
   const task = useApi(() => getTask(id), [id]);
@@ -107,6 +108,7 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
         {entry.headSha && <p className="break-all font-mono text-xs">SHA {entry.headSha}</p>}
         {entry.score !== null && <p>Điểm {entry.score}/100</p>}
         {entry.feedback && <p className="whitespace-pre-wrap">{entry.feedback}</p>}
+        {role === "intern" && entry.headSha && ["submitted", "rework", "ai_rework"].includes(entry.status) && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
         {role === "intern" && entry.status === "submitted" && (withdrawId === entry.id ? <div className="flex flex-wrap gap-2">
           <InkButton variant="outline" disabled={action.busy} onClick={() => setWithdrawId(null)}>Giữ bài nộp</InkButton>
           <InkButton variant="royal" disabled={action.busy} onClick={() => void action.run(async () => { await withdrawCode(entry.id); setWithdrawId(null); }, "Đã rút bài nộp.")}>Xác nhận rút bài</InkButton>
@@ -178,7 +180,7 @@ function ManageTask({ task, returnPath, reload }: { task: Task; returnPath: stri
 
 function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmission; version: number; reload: () => void }) {
   const reviews = useApi(() => listCodeReviews(entry.id), [entry.id]);
-  const action = useLiveAction(reviews.reload);
+  const action = useLiveAction(() => { reviews.reload(); reload(); });
   const save = useLiveAction(reload);
   const [feedback, setFeedback] = useState("");
   const [reason, setReason] = useState("");

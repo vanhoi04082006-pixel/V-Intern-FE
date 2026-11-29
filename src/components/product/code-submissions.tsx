@@ -29,6 +29,7 @@ const statuses = {
   submitted: "Đợi AI / giảng viên review",
   approved: "Giảng viên đã duyệt",
   rework: "Cần làm lại",
+  ai_rework: "AI yêu cầu chỉnh sửa",
   withdrawn: "Đã rút bài",
 };
 const aiStatuses = {
@@ -359,6 +360,7 @@ function SubmissionReview({
           {!!submission.latePenalty && submission.baseScore != null && <span className="mt-1 block text-caption text-warning">Rubric gốc {submission.baseScore} − trễ hạn {submission.latePenalty} = {submission.score}/100. Bằng chứng và cách xử lý được lưu tại mục Thời hạn & trách nhiệm.</span>}
         </p>
       )}
+      {submission.status === 'ai_rework' && submission.feedback && <p className="mt-3 whitespace-pre-wrap break-words text-body">{submission.feedback}</p>}
       <div className="mt-3 flex flex-wrap gap-4">
         <button
           onClick={() => setShow((v) => !v)}
