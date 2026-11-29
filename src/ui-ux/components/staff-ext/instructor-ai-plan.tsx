@@ -400,6 +400,13 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
                           )}
                         </div>
                         {task.description && <p className="mt-0.5 text-[0.72rem] text-[var(--ink-soft)]">{task.description}</p>}
+                        {task.expectedOutput && <p className="mt-1 whitespace-pre-wrap break-words text-[0.72rem]"><strong>Đầu ra: </strong>{task.expectedOutput}</p>}
+                        {task.documentation && (
+                          <details className="mt-2 min-w-0 text-[0.74rem]">
+                            <summary className="focus-ink cursor-pointer font-bold">Hướng dẫn thực hiện nhiệm vụ</summary>
+                            <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{task.documentation}</p>
+                          </details>
+                        )}
                         {task.dependsOn.length > 0 && (
                           <p className="mt-1 text-[0.72rem] text-[var(--ink-soft)]">
                             Phụ thuộc vào {task.dependsOn.map(key => taskTitles.get(key) ?? key).join(", ")}
@@ -617,6 +624,13 @@ function PlanDetailDialog({ planId, onClose }: { planId: string; onClose: () => 
                             <span className="inline-flex items-center gap-1 text-[0.66rem] text-[var(--ink-soft)]">
                               <VUsers size={12} /> {task.suggestedRole}
                             </span>
+                          )}
+                          {task.expectedOutput && <p className="w-full whitespace-pre-wrap break-words"><strong>Đầu ra: </strong>{task.expectedOutput}</p>}
+                          {task.documentation && (
+                            <details className="w-full min-w-0">
+                              <summary className="focus-ink cursor-pointer font-bold">Hướng dẫn thực hiện nhiệm vụ</summary>
+                              <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{task.documentation}</p>
+                            </details>
                           )}
                         </li>
                       ))}

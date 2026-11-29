@@ -21,6 +21,8 @@ export interface DraftTask {
   key: string | null;
   title: string;
   description: string | null;
+  documentation?: string | null;
+  expectedOutput?: string | null;
   priority: string | null;
   storyPoints: number | null;
   dueDate: string | null;
@@ -89,6 +91,8 @@ function parseDraftTask(value: unknown): DraftTask {
     key: nullable(v.key, string),
     title: nullable(v.title, string) ?? "",
     description: nullable(v.description, string),
+    documentation: nullable(v.documentation, string),
+    expectedOutput: nullable(v.expectedOutput, string),
     priority: nullable(v.priority, string),
     storyPoints: nullable(v.storyPoints, number),
     dueDate: nullable(v.dueDate, string),
