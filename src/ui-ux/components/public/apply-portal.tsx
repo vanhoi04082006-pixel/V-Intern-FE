@@ -83,6 +83,7 @@ import { saveBlobAs } from "@/ui-ux/lib/api/recruitment";
 import { useApp } from "@/ui-ux/lib/store";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
+import { OutlookNotice, StudentEmailField, studentEmail } from '@/components/applications/student-email-field';
 
 /* --------------------------- meta trạng thái --------------------------- */
 
@@ -261,13 +262,13 @@ export default function ApplyPortal() {
       return;
     }
     const name = fullName.trim();
-    const mail = email.trim();
+    const mail = studentEmail(email);
     if (name.length < 2) {
       toast.error("Hãy nhập họ tên đầy đủ (tối thiểu 2 ký tự).");
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(mail)) {
-      toast.error("Email chưa hợp lệ — kiểm tra lại giúp mình nhé.");
+    if (!mail) {
+      toast.error("Chỉ nhập mã sinh viên bằng chữ số, không nhập đuôi email.");
       return;
     }
     if (!cvFile) {
@@ -288,7 +289,7 @@ export default function ApplyPortal() {
     setApplyBusy(true);
     try {
       await submitApplication({ roundId: selectedRound.id, email: mail, fullName: name, cv: cvFile });
-      toast.success("Đã nhận hồ sơ! Kiểm tra email để lấy liên kết xác thực.");
+      toast.success("Đã nhận yêu cầu hồ sơ! Mở Outlook bằng email trường để kiểm tra thư xác thực.");
       setPhase("verify");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -589,23 +590,7 @@ export default function ApplyPortal() {
                     required
                   />
                 </div>
-                <div>
-                  <label htmlFor="apply-email" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                    Email liên hệ
-                  </label>
-                  <SketchInput
-                    id="apply-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ten@edu.vn"
-                    autoComplete="email"
-                    required
-                  />
-                  <p className="mt-1.5 text-[0.72rem] text-[var(--ink-soft)]">
-                    Hệ thống sẽ gửi email xác thực về địa chỉ này — dùng nó để đăng nhập theo dõi hồ sơ.
-                  </p>
-                </div>
+                <StudentEmailField id="apply-email" value={email} onChange={setEmail} />
                 <div>
                   <span id="apply-cv-caption" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
                     CV (PDF hoặc DOCX, tối đa 5 MB)
@@ -700,13 +685,15 @@ export default function ApplyPortal() {
                 thiểu 40 ký tự — nếu thư tới chậm, kiểm tra mục Spam trước nhé.
               </p>
 
-              {selectedRound && email.trim() && (
+              {selectedRound && studentEmail(email) && (
                 <p className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_30%,transparent)] bg-[var(--paper)] px-3 py-1 text-[0.72rem] text-[var(--ink-soft)]">
                   <VInfo size={13} /> Đang chờ xác thực cho
-                  <b className="text-[var(--ink)]">{email.trim()}</b> tại đợt
+                  <b className="text-[var(--ink)]">{studentEmail(email)}</b> tại đợt
                   <b className="text-[var(--ink)]">{selectedRound.name}</b>
                 </p>
               )}
+
+              {selectedRound && studentEmail(email) && <OutlookNotice email={studentEmail(email)} />}
 
               {profileError && (
                 <div className="mt-4 flex items-start gap-2.5 rounded-[10px] border-2 border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-3 text-[0.8rem]">
@@ -746,7 +733,7 @@ export default function ApplyPortal() {
                     type="button"
                     onClick={() => {
                       setResendRoundId(selectedRound?.id ?? "");
-                      setResendEmail(email);
+                      setResendEmail(studentEmail(email) ?? "");
                       setResendOpen(true);
                     }}
                   >

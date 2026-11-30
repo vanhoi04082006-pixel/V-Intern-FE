@@ -1,0 +1,44 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import ApplyPortal from './apply-portal';
+import { ApiError } from '@/ui-ux/lib/api/api-client';
+
+const api = vi.hoisted(() => ({ listPublicRounds: vi.fn(), getMyApplication: vi.fn(), submitApplication: vi.fn(), requestApplicationAccess: vi.fn() }));
+vi.mock('@/ui-ux/lib/api/applications', async () => ({ ...(await vi.importActual('@/ui-ux/lib/api/applications')), ...api }));
+vi.mock('@/ui-ux/lib/store', () => ({ useApp: (select: (state: object) => unknown) => select({ user: null, goLanding: vi.fn(), enterAuth: vi.fn(), goVerify: vi.fn() }) }));
+beforeEach(() => {
+  vi.clearAllMocks(); window.history.replaceState(null, '', '/apply');
+  api.listPublicRounds.mockResolvedValue([{ id: 'round', name: 'QA Round', opensAt: '2020-01-01', closesAt: '2099-01-01' }]);
+  api.getMyApplication.mockRejectedValue(new ApiError(401, 'UNAUTHENTICATED', 'No session'));
+  api.submitApplication.mockResolvedValue(true);
+});
+async function form() {
+  render(<ApplyPortal />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Chọn đợt QA Round' }));
+  fireEvent.change(screen.getByLabelText('Họ và tên'), { target: { value: 'QA Candidate' } });
+  fireEvent.change(document.getElementById('apply-cv')!, { target: { files: [new File(['test PDF'], 'cv.pdf', { type: 'application/pdf' })] } });
+  fireEvent.click(screen.getByRole('checkbox'));
+}
+it('submits the full institutional address and repeats Outlook guidance during verification', async () => {
+  await form();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mã sinh viên' }), { target: { value: '00124001276' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Nộp hồ sơ' }).closest('form')!);
+  await waitFor(() => expect(api.submitApplication).toHaveBeenCalledWith(expect.objectContaining({ email: '00124001276@lachong.edu.vn' })));
+  await screen.findByRole('heading', { name: 'Xác thực email' });
+  expect(screen.getByRole('link', { name: 'Mở Outlook' })).toHaveAttribute('href', 'https://outlook.office.com/mail/');
+});
+it('does not submit a pasted Gmail address even if browser validation is bypassed', async () => {
+  await form();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mã sinh viên' }), { target: { value: '124@gmail.com' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Nộp hồ sơ' }).closest('form')!);
+  expect(api.submitApplication).not.toHaveBeenCalled();
+});
+it('retains the original email field for legacy applicant recovery', async () => {
+  render(<ApplyPortal />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Xác thực email để xem trạng thái' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Chưa nhận được email?' }));
+  fireEvent.change(screen.getByLabelText('Đợt tuyển'), { target: { value: 'round' } });
+  fireEvent.change(screen.getByLabelText('Email đã nộp hồ sơ'), { target: { value: 'legacy@gmail.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi lại' }));
+  await waitFor(() => expect(api.requestApplicationAccess).toHaveBeenCalledWith('round', 'legacy@gmail.com'));
+});
