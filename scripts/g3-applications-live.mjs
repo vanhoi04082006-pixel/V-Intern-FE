@@ -128,7 +128,8 @@ try {
       );
     }
   });
-  const email = `g3-candidate-${randomUUID().slice(0, 8)}@vintern.test`;
+  const studentCode = BigInt('0x' + randomUUID().replace(/-/g, '')).toString();
+  const email = `${studentCode}@lachong.edu.vn`;
   const pdf = await new Promise((resolve) => {
     const doc = new PDF(),
       chunks = [];
@@ -152,7 +153,7 @@ try {
             .innerText(),
         });
       await candidate.getByLabel("Họ và tên").fill("Ứng viên nghiệm thu G3");
-      await candidate.getByLabel("Email nhận lịch").fill(email);
+      await candidate.getByLabel("Mã sinh viên", { exact: true }).fill(studentCode);
       await candidate.getByLabel("CV của bạn", { exact: false }).setInputFiles({
         name: "cv.pdf",
         mimeType: "application/pdf",

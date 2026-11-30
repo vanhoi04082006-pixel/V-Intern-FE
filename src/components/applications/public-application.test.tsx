@@ -83,8 +83,8 @@ it("submits one multipart request, retains fields on failure and shows readable 
   render(<PublicApplication />);
   const name = await screen.findByLabelText("Họ và tên");
   fireEvent.change(name, { target: { value: "Người nộp CV" } });
-  fireEvent.change(screen.getByLabelText("Email nhận lịch"), {
-    target: { value: "candidate@example.test" },
+  fireEvent.change(screen.getByLabelText("Mã sinh viên"), {
+    target: { value: "00124001276" },
   });
   const button = screen.getByRole("button", {
     name: "Nộp CV & nhận email xác minh",
@@ -93,6 +93,7 @@ it("submits one multipart request, retains fields on failure and shows readable 
   fireEvent.submit(button.closest("form")!);
   expect(api.submitApplication).toHaveBeenCalledTimes(1);
   expect(api.submitApplication.mock.calls[0][0]).toBeInstanceOf(FormData);
+  expect(api.submitApplication.mock.calls[0][0].get('email')).toBe('00124001276@lachong.edu.vn');
   expect(button).toBeDisabled();
   reject(new ApiError(400, "CV_FILE_INVALID", "Invalid file"));
   await waitFor(() => expect(button).not.toBeDisabled());

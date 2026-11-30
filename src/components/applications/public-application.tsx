@@ -34,6 +34,7 @@ import {
 import { EmptyNotebook } from "@/components/notebook/kit";
 import { ErrorState, LoadingState } from "@/components/shared/data-state";
 import { useAction } from "@/components/product/use-action";
+import { OutlookNotice, StudentEmailField, studentEmail } from './student-email-field';
 
 /** Sắc thái trạng thái hồ sơ — chip dễ đọc, không còn chữ mờ trên nền mờ. */
 const statusTones: Record<
@@ -137,6 +138,8 @@ export function ApplicationTimeline({
   );
 }
 export function PublicApplication() {
+  const [studentCode, setStudentCode] = useState("");
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const rounds = useResource(
       useCallback((signal: AbortSignal) => publicRounds(signal), []),
     ),
@@ -350,11 +353,18 @@ export function PublicApplication() {
                   event.preventDefault();
                   const form = event.currentTarget;
                   void action.run(async () => {
-                    await submitApplication(new FormData(form));
+                    const email = studentEmail(studentCode);
+                    if (!email) throw new ApiError(400, 'APPLICATION_EMAIL_DOMAIN', 'Chỉ nhập mã sinh viên bằng chữ số, không nhập đuôi email.');
+                    const data = new FormData(form);
+                    data.delete('studentCode');
+                    data.set('email', email);
+                    await submitApplication(data);
+                    setSubmittedEmail(email);
                     setNotice(
-                      "Đã tiếp nhận yêu cầu. Nếu email hợp lệ, hãy kiểm tra thư xác minh (kể cả thư rác). Bạn chưa được cấp tài khoản cho đến khi xác minh và có lịch.",
+                      "Đã tiếp nhận yêu cầu. Mở Outlook bằng email trường để kiểm tra thư xác minh (kể cả Thư rác). Bạn chưa được cấp tài khoản cho đến khi xác minh và có lịch.",
                     );
                     form.reset();
+                    setStudentCode("");
                   });
                 }}
               >
@@ -398,18 +408,7 @@ export function PublicApplication() {
                     placeholder="Nguyễn Văn A"
                   />
                 </label>
-                <label className="text-body font-medium">
-                  Email nhận lịch
-                  <input
-                    name="email"
-                    type="email"
-                    className={`${inputClass} mt-2`}
-                    maxLength={320}
-                    required
-                    autoComplete="email"
-                    placeholder="ten.cua.ban@ten-mien.vn"
-                  />
-                </label>
+                <StudentEmailField id="cv-student-code" value={studentCode} onChange={setStudentCode} />
                 <label className="text-body font-medium sm:col-span-2">
                   CV của bạn
                   <input
@@ -502,12 +501,13 @@ export function PublicApplication() {
           </section>
         )}
         {notice && (
-          <p
+          <div
             role="status"
             className="border-l-2 border-dashed border-success bg-success-subtle/50 px-4 py-3 text-body leading-6 text-success"
           >
             {notice}
-          </p>
+            {submittedEmail && <OutlookNotice email={submittedEmail} />}
+          </div>
         )}
         {action.error ? <ErrorState error={action.error} /> : null}
         <p className="text-caption leading-6 text-muted-foreground">
