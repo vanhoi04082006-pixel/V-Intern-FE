@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import AdminSystem from './admin-system';
 import type { SystemStatus } from '@/ui-ux/lib/api/system';
 
-const api = vi.hoisted(() => ({ getSystemStatus: vi.fn(), getHealth: vi.fn(), getGithubStatus: vi.fn(), getRepositoryAccount: vi.fn(), navigate: vi.fn(), listSystemRepositories: vi.fn(), getGradingContracts: vi.fn() }));
-vi.mock('@/ui-ux/lib/api/system', async importOriginal => ({ ...await importOriginal<object>(), getSystemStatus: api.getSystemStatus, getHealth: api.getHealth, listSystemRepositories: api.listSystemRepositories, getGradingContracts: api.getGradingContracts }));
+const api = vi.hoisted(() => ({ getSystemStatus: vi.fn(), getHealth: vi.fn(), getGithubStatus: vi.fn(), getRepositoryAccount: vi.fn(), navigate: vi.fn(), listSystemRepositories: vi.fn(), getGradingContracts: vi.fn(), listCommunications: vi.fn(), resendCommunication: vi.fn(), successToast: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { success: api.successToast, info: vi.fn(), error: vi.fn() } }));
+vi.mock('@/ui-ux/lib/api/system', async importOriginal => ({ ...await importOriginal<object>(), getSystemStatus: api.getSystemStatus, getHealth: api.getHealth, listSystemRepositories: api.listSystemRepositories, getGradingContracts: api.getGradingContracts, listCommunications: api.listCommunications, resendCommunication: api.resendCommunication }));
 vi.mock('@/ui-ux/lib/api/github', async importOriginal => ({ ...await importOriginal<object>(), getGithubStatus: api.getGithubStatus, getRepositoryAccount: api.getRepositoryAccount }));
 vi.mock('@/ui-ux/lib/store', () => ({ useApp: (select: (s: object) => unknown) => select({ githubCallback: null, clearGithubCallback: vi.fn(), navigate: api.navigate }) }));
 
@@ -23,6 +24,45 @@ beforeEach(() => {
   api.getGithubStatus.mockResolvedValue({ configured: true, connected: false, reconnectRequired: false, canCreatePublicRepo: false, login: null });
   api.getRepositoryAccount.mockResolvedValue({ configured: false, connected: false, ready: false, login: null });
   api.getGradingContracts.mockResolvedValue({ checkedAt: status.checkedAt, source: 'QA operator', valid: true, error: null, contracts: [] });
+  api.listCommunications.mockResolvedValue({ items: [{ id: 'qa-mail', kind: 'notice', recipientHint: 'qa@vintern.test', status: 'dead', attempts: 2, lastCode: 'QA_FAILURE', createdAt: '2026-11-01T00:00:00Z' }], total: 1, page: 1, pageSize: 25, transportConfigured: false, deliveryMode: 'local' });
+  api.resendCommunication.mockResolvedValue({ queued: true });
+});
+
+it('describes a local outbox and confirms queueing without claiming SMTP delivery', async () => {
+  render(<AdminSystem initialTab="mail" />);
+  expect(await screen.findByText('Chế độ cục bộ')).toBeVisible();
+  expect(screen.getByText('Thư hệ thống')).toBeVisible();
+  expect(screen.getByText('Gửi thất bại')).toBeVisible();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Gửi lại thư' }));
+  expect(api.resendCommunication).toHaveBeenCalledWith('qa-mail', false);
+  expect(api.successToast).toHaveBeenCalledWith('Đã xếp hàng gửi lại email.');
+});
+
+it('requires explicit duplicate-risk confirmation before retrying an uncertain delivery', async () => {
+  api.listCommunications.mockResolvedValue({ items: [{ id: 'qa-mail', kind: 'notice', status: 'uncertain', recipientHint: 'qa@vintern.test' }], total: 1, transportConfigured: true, deliveryMode: 'smtp' });
+  render(<AdminSystem initialTab="mail" />);
+  await screen.findByText('Chưa rõ kết quả gửi');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Gửi lại thư' }));
+  const dialog = screen.getByRole('dialog', { name: 'Xác nhận gửi lại thư' });
+  expect(api.resendCommunication).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Chấp nhận nguy cơ gửi trùng' }));
+  expect(api.resendCommunication).toHaveBeenCalledWith('qa-mail', true);
+});
+
+it('keeps protected credential messages in their recruitment workflow', async () => {
+  api.listCommunications.mockResolvedValue({ items: [{ id: 'qa-mail', kind: 'credentials', status: 'accepted', recipientHint: 'qa@vintern.test' }], total: 1, transportConfigured: true, deliveryMode: 'smtp' });
+  render(<AdminSystem initialTab="mail" />);
+  await screen.findByText('Máy chủ đã tiếp nhận');
+  expect(screen.getByRole('button', { name: 'Gửi lại thư' })).toBeDisabled();
+  expect(screen.getByText('Gửi lại chứng danh từ hồ sơ tuyển dụng.')).toBeVisible();
+});
+
+it('does not show zero mail when the outbox cannot be loaded', async () => {
+  api.listCommunications.mockRejectedValue(new Error('QA outbox unavailable'));
+  render(<AdminSystem initialTab="mail" />);
+  await screen.findByText('QA outbox unavailable');
+  expect(screen.queryByText('0 thư')).not.toBeInTheDocument();
 });
 
 it.each([

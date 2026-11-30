@@ -18,6 +18,7 @@
  *  · GET  /activity-events            → {data, meta} (page/pageSize/actorId/module)
  * ===================================================================== */
 import { request } from "./client";
+import { ApiError } from './api-client';
 import { array, boolean, nullable, number, parsePage, record, string } from "./parse";
 
 /* ------------------------------ system status --------------------------- */
@@ -490,11 +491,15 @@ export function previewCommunication(id: string): Promise<CommunicationPreview> 
 
 export function resendCommunication(
   id: string,
-): Promise<Record<string, unknown> | null> {
+  acknowledgeUncertain = false,
+): Promise<{ queued: true }> {
   return request(
     `/admin/communications/${encodeURIComponent(id)}/resend`,
-    (value) => (value === null ? null : record(value)),
-    { method: "POST", body: {} },
+    (value) => {
+      if (record(value).queued !== true) throw new ApiError(0, 'INVALID_RESPONSE', 'Máy chủ chưa xác nhận xếp hàng gửi lại thư.');
+      return { queued: true as const };
+    },
+    { method: "POST", body: { acknowledgeUncertain } },
   );
 }
 

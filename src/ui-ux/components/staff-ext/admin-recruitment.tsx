@@ -401,7 +401,7 @@ export default function AdminRecruitment() {
     setActionBusy(`${row.id}:resend`);
     try {
       await resendRoundApplicationCredentials(selectedRoundId, row.id);
-      toast.success(`Đã gửi lại chứng danh phỏng vấn cho ${row.fullName}.`);
+      toast.success(`Đã xếp hàng gửi lại thông tin phỏng vấn cho ${row.fullName}.`);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {

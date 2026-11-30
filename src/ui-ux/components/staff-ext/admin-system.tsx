@@ -96,7 +96,12 @@ const AI_STAT_TONE: Record<string, string> = {
 };
 
 const MAIL_STATUS_META: Record<string, { label: string; tone: string }> = {
-  accepted: { label: "Đã nhận", tone: "green" },
+  accepted: { label: "Máy chủ đã tiếp nhận", tone: "green" },
+  sending: { label: "Đang gửi", tone: "blue" },
+  dead: { label: "Gửi thất bại", tone: "red" },
+  uncertain: { label: "Chưa rõ kết quả gửi", tone: "amber" },
+  expired: { label: "Hết hạn", tone: "neutral" },
+  cancelled: { label: "Đã hủy", tone: "neutral" },
   sent: { label: "Đã gửi", tone: "green" },
   delivered: { label: "Đã tới", tone: "green" },
   rejected: { label: "Bị từ chối", tone: "red" },
@@ -350,12 +355,14 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
   );
 
   const [resendBusyId, setResendBusyId] = useState<string | null>(null);
+  const [resendConfirmId, setResendConfirmId] = useState<string | null>(null);
 
-  const doResend = async (id: string) => {
+  const doResend = async (id: string, acknowledgeUncertain = false) => {
     setResendBusyId(id);
     try {
-      await resendCommunication(id);
-      toast.success("Đã gửi lại email — chờ kết quả từ máy chủ SMTP.");
+      await resendCommunication(id, acknowledgeUncertain);
+      toast.success("Đã xếp hàng gửi lại email.");
+      setResendConfirmId(null);
       setMailVersion((v) => v + 1);
     } catch (err) {
       toast.error(detailErrorMessage(err));
@@ -1064,21 +1071,18 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
         <SketchCard hover={false} className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-extrabold text-[var(--ink)]">Thư đi 24 giờ qua</p>
+              <p className="text-sm font-extrabold text-[var(--ink)]">Thư hệ thống</p>
               {mail && (
                 <>
-                  <ConfiguredBadge configured={mail.transportConfigured} label="Đã cấu hình SMTP" />
-                  {mail.deliveryMode && (
-                    <InkBadge tone="neutral" className="!text-[0.62rem]">
-                      mode: {mail.deliveryMode}
-                    </InkBadge>
-                  )}
+                  <InkBadge tone={mail.deliveryMode === 'local' || mail.transportConfigured ? 'neutral' : 'amber'} className="!text-[0.62rem]">
+                    {mail.deliveryMode === 'local' ? 'Chế độ cục bộ' : mail.deliveryMode === 'smtp' ? mail.transportConfigured ? 'Đã khai báo SMTP' : 'SMTP chưa được cấu hình' : 'Chưa xác định chế độ gửi'}
+                  </InkBadge>
                 </>
               )}
             </div>
             <div className="flex items-center gap-2">
               <InkBadge tone="neutral" className="tabular !text-[0.65rem]">
-                {mail?.total ?? 0} thư
+                {mail ? mail.total : '—'} thư
               </InkBadge>
               <InkButton variant="outline" size="sm" onClick={mailQ.reload}>
                 <VRefresh size={13} /> Tải lại
@@ -1145,21 +1149,22 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                               onClick={() => setPreviewId(m.id)}
                               aria-label="Xem nội dung thư"
                               title="Xem nội dung (có thể được làm mờ)"
-                              className="focus-ink grid h-8 w-8 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)]"
+                              className="focus-ink grid h-11 w-11 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)]"
                             >
                               <VEye size={14} />
                             </button>
                             <button
                               type="button"
-                              disabled={resendBusyId === m.id}
-                              onClick={() => doResend(m.id)}
+                              disabled={resendBusyId === m.id || m.kind === 'credentials' || !['accepted', 'dead', 'bounced', 'uncertain'].includes(m.status)}
+                              onClick={() => m.status === 'uncertain' ? setResendConfirmId(m.id) : void doResend(m.id)}
                               aria-label="Gửi lại thư"
                               title="Gửi lại"
-                              className="focus-ink grid h-8 w-8 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                              className="focus-ink grid h-11 w-11 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <VSend size={14} />
                             </button>
                           </div>
+                          {m.kind === 'credentials' && <p className="mt-2 max-w-48 text-xs text-[var(--ink-soft)]">Gửi lại chứng danh từ hồ sơ tuyển dụng.</p>}
                         </td>
                       </tr>
                     );
@@ -1219,6 +1224,19 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={resendConfirmId !== null} onOpenChange={open => { if (!open && !resendBusyId) setResendConfirmId(null); }}>
+        <DialogContent className="border-2 border-[var(--ink)] bg-[var(--paper)]">
+          <DialogHeader>
+            <DialogTitle>Xác nhận gửi lại thư</DialogTitle>
+            <DialogDescription>Lần gửi trước chưa xác định được kết quả. Máy chủ có thể đã tiếp nhận thư; gửi lại có thể tạo thư trùng.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <InkButton variant="outline" className="min-h-11" disabled={resendBusyId !== null} onClick={() => setResendConfirmId(null)}>Hủy</InkButton>
+            <InkButton className="h-auto min-h-11 whitespace-normal" disabled={resendBusyId !== null} onClick={() => { if (resendConfirmId) void doResend(resendConfirmId, true); }}>Chấp nhận nguy cơ gửi trùng</InkButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
