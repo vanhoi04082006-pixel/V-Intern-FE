@@ -241,26 +241,19 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                 </p>
               ) : (
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.8rem]">
-                  {account?.configured ? (
-                    <>
-                      <InkBadge tone={accountState?.tone} dot>
-                        {accountState?.label}
-                      </InkBadge>
-                      <span>
-                        Đã chọn: <b className="font-geist-mono">@{account.login ?? "—"}</b>
-                      </span>
-                    </>
-                  ) : (
-                    <InkBadge tone="amber" dot>
-                      Chưa chọn tài khoản
-                    </InkBadge>
-                  )}
+                  <InkBadge tone={accountState?.tone ?? 'neutral'} dot>
+                    {accountState?.label ?? 'Chưa xác định tài khoản chung'}
+                  </InkBadge>
+                  {account?.configured && account.login && <span>
+                    Đã chọn: <b className="font-geist-mono">@{account.login}</b>
+                  </span>}
                 </p>
               )}
             </div>
             <InkButton
               variant={account?.configured ? "outline" : "royal"}
               size="sm"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
               onClick={chooseRepositoryAccount}
               disabled={busy !== null || !status?.connected || !status?.canCreatePublicRepo}
             >

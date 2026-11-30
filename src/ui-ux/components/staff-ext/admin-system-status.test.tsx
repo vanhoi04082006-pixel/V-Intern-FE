@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminSystem from './admin-system';
 import type { SystemStatus } from '@/ui-ux/lib/api/system';
@@ -50,6 +50,18 @@ it('shows a failed account lookup as unknown instead of claiming disconnected or
   render(<AdminSystem />);
   expect(await screen.findByText(/Không tải được trạng thái liên kết GitHub/)).toBeVisible();
   expect(screen.queryByText('Chưa liên kết')).not.toBeInTheDocument();
+});
+
+it('shows the retry in progress and then the recovered GitHub state', async () => {
+  api.getGithubStatus.mockRejectedValueOnce(new Error('QA unavailable'));
+  render(<AdminSystem />);
+  await screen.findByText(/Không tải được trạng thái liên kết GitHub/);
+  let resolve!: (value: object) => void;
+  api.getGithubStatus.mockImplementationOnce(() => new Promise<object>(done => { resolve = done; }));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Thử lại liên kết' }));
+  expect(screen.getByText('Đang kiểm tra liên kết…')).toBeVisible();
+  await act(async () => resolve({ configured: true, connected: false, reconnectRequired: false, login: null }));
+  expect(await screen.findByText('Chưa liên kết')).toBeVisible();
 });
 
 it('does not claim webhook delivery or expose an untranslated runner probe status', async () => {

@@ -43,7 +43,9 @@ import {
   MarginNote,
   NoteCard,
   SketchCard,
+  formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
+import { accountStatus, aiConfigurationLabel } from '../staff-ext/admin-status';
 import { useApp } from "@/ui-ux/lib/store";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { getHealth } from "@/ui-ux/lib/api/system";
@@ -83,7 +85,7 @@ type CounterKey =
 
 const COUNTERS: { key: CounterKey; label: string; icon: VIconComponent; hint: string }[] = [
   { key: "users", label: "Người dùng", icon: VUsers, hint: "tổng tài khoản" },
-  { key: "interns", label: "Sinh viên", icon: VGraduation, hint: "đang theo học" },
+  { key: "interns", label: "Sinh viên", icon: VGraduation, hint: "tài khoản sinh viên" },
   { key: "activeSessions", label: "Phiên đang chạy", icon: VFolderKanban, hint: "phiên thực tập" },
   { key: "certificatesIssued", label: "Chứng nhận đã cấp", icon: VAward, hint: "toàn hệ thống" },
   { key: "questions", label: "Ngân hàng câu hỏi", icon: VNotebookPen, hint: "câu phỏng vấn" },
@@ -133,8 +135,8 @@ function ChartLegend({
 
 /** Trạng thái thu gọn cho bảng "Người dùng mới nhất". */
 function UserStatusMini({ status }: { status: AdminUserRow["status"] }) {
-  if (status === "locked") return <InkBadge tone="red">Bị khóa</InkBadge>;
-  if (status === "pending") return <InkBadge tone="amber">Chờ duyệt</InkBadge>;
+  const state = accountStatus(status);
+  if (status !== 'active') return <InkBadge tone={state.tone}>{state.label}</InkBadge>;
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--success)]">
       <span
@@ -151,13 +153,14 @@ export default function AdminOverview() {
   const user = useApp((s) => s.user);
   const navigate = useApp((s) => s.navigate);
   const reduced = useReducedMotion();
-  const viewApi = useApi<AdminDashboardView>(getAdminDashboardView);
-  const activityApi = useApi<ActivityItem[]>(listActivity);
-  const health = useApi(getHealth);
+  const [version, setVersion] = useState(0);
+  const viewApi = useApi<AdminDashboardView>(getAdminDashboardView, [version]);
+  const activityApi = useApi<ActivityItem[]>(listActivity, [version]);
+  const health = useApi(getHealth, [version]);
   const serviceRows = health.data ? [
-    { name: "API", detail: health.data.status, ok: health.data.status === "ok", icon: VApi },
-    { name: "Cơ sở dữ liệu", detail: health.data.database ?? "Chưa có trạng thái", ok: health.data.database === "ok", icon: VFolderKanban },
-    { name: "Cấu hình AI", detail: health.data.aiModel ?? "Chưa cấu hình", ok: health.data.ai === "configured", icon: VBot },
+    { name: "API", detail: health.data.status, ok: health.data.status === "ok", label: health.data.status === 'ok' ? 'Đang hoạt động' : 'Cần kiểm tra', icon: VApi },
+    { name: "Cơ sở dữ liệu", detail: health.data.database ?? "Chưa có trạng thái", ok: health.data.database === "ok", label: health.data.database === 'ok' ? 'Truy cập được' : 'Cần kiểm tra', icon: VFolderKanban },
+    { name: "Cấu hình AI", detail: `${health.data.aiModel ?? 'Chưa có mô hình'} · Chưa kiểm chứng kết nối`, ok: false, label: aiConfigurationLabel(health.data.ai), icon: VBot },
   ] : [];
   /* Payload tổng quan — dashboard BE thật (metrics + roles + statuses +
    * đăng nhập gần nhất) + dòng thời gian hoạt động. */
@@ -167,12 +170,8 @@ export default function AdminOverview() {
   }, [viewApi.data, activityApi.data]);
   const loading = viewApi.loading || activityApi.loading;
   const error = viewApi.error ?? activityApi.error;
-  const reload = () => {
-    viewApi.reload();
-    activityApi.reload();
-  };
-  const [now] = useState(() => new Date());
-  const nowLabel = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const reload = () => setVersion(v => v + 1);
+  const nowLabel = data?.view.generatedAt ? formatDateTimeVN(data.view.generatedAt) : 'chưa có thời điểm dữ liệu';
 
   const usageSeries = useMemo(() => {
     const byDay = new Map<string, { successful: number; failed: number }>();
@@ -248,9 +247,9 @@ export default function AdminOverview() {
       route: "questions",
       label: "Ngân hàng câu hỏi",
       icon: VNotebookPen,
-      hint: `${stats.questions} câu hỏi`,
+      hint: stats.questions === null ? 'Chưa tải số liệu' : `${stats.questions} câu hỏi`,
     },
-    { route: "templates", label: "Mẫu dự án", icon: VCode, hint: `${stats.templates} mẫu` },
+    { route: "templates", label: "Mẫu dự án", icon: VCode, hint: stats.templates === null ? 'Chưa tải số liệu' : `${stats.templates} mẫu` },
     { route: "notifications", label: "Thông báo", icon: VBell, hint: "Hộp thư hệ thống" },
   ];
 
@@ -262,6 +261,7 @@ export default function AdminOverview() {
         title="Trang quản trị"
         icon={VChartColumn}
         meta={`Quản trị viên · ${user?.name ?? "—"} · cập nhật ${nowLabel}`}
+        actions={<InkButton variant="outline" className="min-h-11" onClick={reload}>Tải lại tổng quan</InkButton>}
       />
 
       {/* Hàng số liệu đếm chạy — ô AI mang hào quang vàng */}
@@ -272,6 +272,8 @@ export default function AdminOverview() {
         {COUNTERS.map(({ key, label, icon: Icon, hint }) => (
           <SketchCard
             key={key}
+            as="section"
+            aria-label={label}
             hover={false}
             className={cn(
               "p-4",
@@ -284,11 +286,11 @@ export default function AdminOverview() {
                 {label}
               </span>
             </div>
-            <CountUpNumber
+            {stats[key] === null ? <span className="mt-2 block text-[1.65rem] font-extrabold leading-none text-[var(--ink)]">—</span> : <CountUpNumber
               value={stats[key]}
               className="mt-2 block text-[1.65rem] font-extrabold leading-none text-[var(--ink)]"
-            />
-            <p className="mt-1.5 text-[0.68rem] text-[var(--ink-soft)]">{hint}</p>
+            />}
+            <p className="mt-1.5 text-[0.68rem] text-[var(--ink-soft)]">{stats[key] === null ? 'Chưa tải số liệu' : hint}</p>
           </SketchCard>
         ))}
       </div>
@@ -568,23 +570,24 @@ export default function AdminOverview() {
                   <InkBadge
                     key={s.status}
                     tone={
-                      s.status === "locked" ? "red" : s.status === "pending" ? "amber" : "green"
+                      accountStatus(s.status).tone
                     }
                     className="tabular !text-[0.62rem]"
                   >
-                    {s.status === "locked" ? "Bị khóa" : s.status === "pending" ? "Chờ duyệt" : "Hoạt động"}{" "}
+                    {accountStatus(s.status).label}{" "}
                     · {s.count}
                   </InkBadge>
                 ))
               ) : (
-                <InkBadge tone="green" className="tabular !text-[0.62rem]">
-                  Hoạt động · {stats.users}
+                <InkBadge tone="neutral" className="tabular !text-[0.62rem]">
+                  Chưa có thống kê trạng thái
                 </InkBadge>
               )}
             </div>
             <ul className="mt-3 space-y-2.5">
+              {health.loading && <li role="status">Đang kiểm tra dịch vụ…</li>}
               {health.error && <li role="status">Chưa đọc được trạng thái dịch vụ.</li>}
-              {serviceRows.map(({ name, detail, ok, icon: Icon }) => (
+              {serviceRows.map(({ name, detail, ok, label, icon: Icon }) => (
                 <li key={name} className="flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border-2 border-[color-mix(in_srgb,var(--ink)_35%,transparent)] text-[var(--ink-soft)]">
@@ -614,7 +617,7 @@ export default function AdminOverview() {
                         aria-hidden="true"
                       />
                     )}
-                    {ok ? "Sẵn sàng" : "Cần kiểm tra"}
+                    {label}
                   </span>
                 </li>
               ))}

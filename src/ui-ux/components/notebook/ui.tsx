@@ -112,14 +112,15 @@ export function SketchCard({
   className,
   hover = true,
   as: As = "div",
+  ...ariaAttributes
 }: {
   children: React.ReactNode;
   className?: string;
   hover?: boolean;
   as?: "div" | "section" | "article" | "aside" | "li";
-}) {
+} & React.AriaAttributes) {
   return (
-    <As className={cn("sketch-card", hover && "sketch-card-hover", className)}>{children}</As>
+    <As {...ariaAttributes} className={cn("sketch-card", hover && "sketch-card-hover", className)}>{children}</As>
   );
 }
 

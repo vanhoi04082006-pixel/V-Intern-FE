@@ -37,11 +37,11 @@ export interface AdminStats {
   pendingAccounts: number;
   lockedAccounts: number;
   activeSessions: number;
-  certificatesIssued: number;
-  questions: number;
-  templates: number;
+  certificatesIssued: number | null;
+  questions: number | null;
+  templates: number | null;
   aiCallsToday: number;
-  uptime: number;
+  uptime: number | null;
 }
 
 /** Vai trò kèm số người dùng thật (GET /dashboard/access). */
@@ -198,16 +198,14 @@ function parseDashboard(value: unknown) {
   };
 }
 
-async function fetchTotal(path: string, envelope: "items" | "data"): Promise<number> {
+async function fetchTotal(path: string): Promise<number> {
   return request(`${path}?page=1&pageSize=1`, (value) => {
     const v = record(value);
-    const total = nullable(v.total, number);
-    if (total != null) return total;
-    const meta = v.meta !== undefined ? record(v.meta) : null;
-    const metaTotal = meta ? nullable(meta.total, number) : null;
-    if (metaTotal != null) return metaTotal;
-    const list = envelope === "items" ? v.items : v.data;
-    return Array.isArray(list) ? list.length : 0;
+    const meta = v.meta == null ? null : record(v.meta);
+    const total = nullable(v.total, number) ?? (meta ? nullable(meta.total, number) : null);
+    if (total === null || !Number.isSafeInteger(total) || total < 0)
+      throw new ApiError(0, 'INVALID_RESPONSE', 'Máy chủ chưa cung cấp tổng số bản ghi hợp lệ.');
+    return total;
   });
 }
 
@@ -229,9 +227,9 @@ export async function getAdminDashboardView(): Promise<AdminDashboardView> {
         };
       });
     }).catch(() => [] as AdminRoleSlice[]),
-    fetchTotal("/admin/question-bank", "items").catch(() => 0),
-    fetchTotal("/project-templates", "data").catch(() => 0),
-    fetchTotal("/certificates", "items").catch(() => 0),
+    fetchTotal("/admin/question-bank").catch(() => null),
+    fetchTotal("/project-templates").catch(() => null),
+    fetchTotal("/certificates").catch(() => null),
   ]);
   const roles = access.length > 0 ? access : dash.roles;
   const stats: AdminStats = {
@@ -246,7 +244,7 @@ export async function getAdminDashboardView(): Promise<AdminDashboardView> {
     questions,
     templates,
     aiCallsToday: dash.metrics.aiRunsToday,
-    uptime: 100,
+    uptime: null,
   };
   return {
     stats,

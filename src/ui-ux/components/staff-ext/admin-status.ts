@@ -14,3 +14,13 @@ const WEBHOOK: Record<string, StatusMeta> = {
 };
 export const repositoryStatus = (status: string): StatusMeta => REPOSITORY[status] ?? UNKNOWN;
 export const webhookStatus = (status: string): StatusMeta => WEBHOOK[status] ?? UNKNOWN;
+const ACCOUNT: Record<string, StatusMeta> = {
+  active: { label: 'Hoạt động', tone: 'green' },
+  locked: { label: 'Bị khóa', tone: 'red' },
+  pending: { label: 'Chờ duyệt', tone: 'amber' },
+  deleted: { label: 'Đã xóa', tone: 'neutral' },
+};
+export const accountStatus = (status: string): StatusMeta => ACCOUNT[status] ?? UNKNOWN;
+export function aiConfigurationLabel(status: string | null) {
+  return status === 'configured' ? 'Đã cấu hình' : status === 'not_configured' ? 'Chưa cấu hình' : 'Chưa xác định';
+}

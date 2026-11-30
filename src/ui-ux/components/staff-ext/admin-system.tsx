@@ -53,7 +53,7 @@ import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
 import { AdminIntegrations } from './admin-integrations';
-import { repositoryStatus, webhookStatus } from './admin-status';
+import { aiConfigurationLabel, repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   getAiConfiguration,
@@ -419,7 +419,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                   {health.dbLatencyMs != null ? `${health.dbLatencyMs} ms` : "—"}
                 </InkBadge>
                 <InkBadge tone="neutral" className="!text-[0.65rem]">
-                  <VBot size={12} /> AI {health.ai ?? "?"}
+                  <VBot size={12} /> AI {aiConfigurationLabel(health.ai)}
                   {health.aiModel ? ` · ${health.aiModel}` : ""}
                 </InkBadge>
                 {health.uptimeSeconds != null && (

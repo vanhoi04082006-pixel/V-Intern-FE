@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { getGithubStatus, getRepositoryAccount } from '@/ui-ux/lib/api/github';
 import type { SystemStatus } from '@/ui-ux/lib/api/system';
 import { useApi } from '@/ui-ux/lib/use-api';
@@ -18,8 +18,10 @@ function IntegrationCard({ title, children }: { title: string; children: ReactNo
 export function AdminIntegrations({ integrations, refreshKey, onManageGithub }: {
   integrations: SystemStatus['integrations']; refreshKey: number; onManageGithub: () => void;
 }) {
-  const personal = useApi(getGithubStatus, [refreshKey]);
-  const shared = useApi(getRepositoryAccount, [refreshKey]);
+  const [personalRetry, setPersonalRetry] = useState(0);
+  const [sharedRetry, setSharedRetry] = useState(0);
+  const personal = useApi(getGithubStatus, [refreshKey, personalRetry]);
+  const shared = useApi(getRepositoryAccount, [refreshKey, sharedRetry]);
   const linkState = personal.data ? githubConnectionStatus(personal.data) : null;
   const sharedState = shared.data ? repositoryAccountStatus(shared.data) : null;
   const runner = integrations.runner;
@@ -38,7 +40,7 @@ export function AdminIntegrations({ integrations, refreshKey, onManageGithub }: 
         {personal.loading ? <p role="status">Đang kiểm tra liên kết…</p>
           : personal.error ? <div role="alert">
             <p>Không tải được trạng thái liên kết GitHub.</p>
-            <InkButton variant="outline" className="mt-2 min-h-11" onClick={personal.reload}>Thử lại liên kết</InkButton>
+            <InkButton variant="outline" className="mt-2 min-h-11" onClick={() => setPersonalRetry(v => v + 1)}>Thử lại liên kết</InkButton>
           </div>
           : linkState && <div className="flex flex-wrap items-center gap-2">
             <InkBadge tone={linkState.tone} dot>{linkState.label}</InkBadge>
@@ -48,7 +50,7 @@ export function AdminIntegrations({ integrations, refreshKey, onManageGithub }: 
         {shared.loading ? <p role="status">Đang kiểm tra tài khoản chung…</p>
           : shared.error ? <div role="alert">
             <p>Không tải được tài khoản tạo repo chung.</p>
-            <InkButton variant="outline" className="mt-2 min-h-11" onClick={shared.reload}>Thử lại tài khoản chung</InkButton>
+            <InkButton variant="outline" className="mt-2 min-h-11" onClick={() => setSharedRetry(v => v + 1)}>Thử lại tài khoản chung</InkButton>
           </div>
           : sharedState && <div className="flex flex-wrap items-center gap-2">
             <InkBadge tone={sharedState.tone} dot>{sharedState.label}</InkBadge>

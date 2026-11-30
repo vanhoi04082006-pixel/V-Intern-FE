@@ -42,6 +42,13 @@ it('requires server readiness before declaring the shared repository account rea
   expect(screen.queryByText('Sẵn sàng')).not.toBeInTheDocument();
 });
 
+it('keeps unknown shared-account data distinct from an unselected account', async () => {
+  api.getRepositoryAccount.mockResolvedValue({ configured: null, connected: null, ready: null, login: null });
+  render(<StaffGithub repositoryAdmin />);
+  expect(await screen.findByText('Chưa xác định tài khoản chung')).toBeVisible();
+  expect(screen.queryByText('Chưa chọn tài khoản')).not.toBeInTheDocument();
+});
+
 it('disables OAuth connection and explains missing configuration', async () => {
   api.getGithubStatus.mockResolvedValue({ ...linked, configured: false, connected: false, canCreatePublicRepo: false });
   render(<StaffGithub repositoryAdmin />);
