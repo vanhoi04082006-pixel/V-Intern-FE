@@ -3,16 +3,28 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StaffGithub from './staff-github';
 
-const api = vi.hoisted(() => ({ getGithubStatus: vi.fn(), getRepositoryAccount: vi.fn(), connectGithub: vi.fn(), disconnectGithub: vi.fn(), selectRepositoryAccount: vi.fn() }));
+const api = vi.hoisted(() => ({ getGithubStatus: vi.fn(), getRepositoryAccount: vi.fn(), connectGithub: vi.fn(), disconnectGithub: vi.fn(), selectRepositoryAccount: vi.fn(), callback: null as 'connected' | null, clearCallback: vi.fn(), successToast: vi.fn(), infoToast: vi.fn() }));
 vi.mock('@/ui-ux/lib/api/github', () => api);
-vi.mock('@/ui-ux/lib/store', () => ({ useApp: (selector: (state: object) => unknown) => selector({ githubCallback: null, clearGithubCallback: vi.fn() }) }));
+vi.mock('sonner', () => ({ toast: { success: api.successToast, info: api.infoToast, error: vi.fn() } }));
+vi.mock('@/ui-ux/lib/store', () => ({ useApp: (selector: (state: object) => unknown) => selector({ githubCallback: api.callback, clearGithubCallback: api.clearCallback }) }));
 const linked = { configured: true, connected: true, login: 'qa-owner', githubUserId: '123', canCreatePublicRepo: true, reconnectRequired: false };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.callback = null;
+  api.clearCallback.mockImplementation(() => { api.callback = null; });
   api.getGithubStatus.mockResolvedValue(linked);
   api.getRepositoryAccount.mockResolvedValue({ configured: true, connected: true, login: 'qa-owner', ready: true });
   api.disconnectGithub.mockResolvedValue(null);
+});
+
+it('does not announce successful linkage based only on the callback query flag', async () => {
+  api.callback = 'connected';
+  api.getGithubStatus.mockResolvedValue({ ...linked, connected: false, canCreatePublicRepo: false, login: null });
+  render(<StaffGithub repositoryAdmin />);
+  await screen.findByText('Chưa liên kết GitHub');
+  expect(api.successToast).not.toHaveBeenCalled();
+  expect(api.infoToast).toHaveBeenCalledWith('Đang kiểm tra trạng thái liên kết GitHub…');
 });
 
 it('does not mark an expired GitHub connection healthy', async () => {

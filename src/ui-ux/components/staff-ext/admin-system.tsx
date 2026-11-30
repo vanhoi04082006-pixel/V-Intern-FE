@@ -33,10 +33,8 @@ import {
   VInbox,
   VInfo,
   VMail,
-  VPlug,
   VRefresh,
   VSend,
-  VServer,
   VSettings,
   VShield,
   VStampTool,
@@ -54,6 +52,8 @@ import {
 import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
+import { AdminIntegrations } from './admin-integrations';
+import { repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   getAiConfiguration,
@@ -110,13 +110,6 @@ const CONTRACT_STATUS_META: Record<string, { label: string; tone: string }> = {
   active: { label: "Đang dùng", tone: "green" },
   deprecated: { label: "Đã thay", tone: "amber" },
   retired: { label: "Đã nghỉ", tone: "neutral" },
-};
-
-const REPO_STATUS_META: Record<string, { label: string; tone: string }> = {
-  ready: { label: "Sẵn sàng", tone: "green" },
-  provisioned: { label: "Đã dựng", tone: "blue" },
-  error: { label: "Lỗi", tone: "red" },
-  archived: { label: "Lưu trữ", tone: "neutral" },
 };
 
 /* ------------------------------ tiện ích nhỏ ----------------------------- */
@@ -181,6 +174,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 /* ================================= SCREEN ================================ */
 
 export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" } = {}) {
+  const navigate = useApp((s) => s.navigate);
   const [sysTab, setSysTab] = useState(initialTab);
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
@@ -199,7 +193,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
   useEffect(() => {
     if (!githubCallback) return;
     if (githubCallback === "connected") {
-      toast.success("Đã kết nối GitHub — trạng thái tích hợp được tải lại.");
+      toast.info("Đang kiểm tra trạng thái liên kết GitHub…");
     } else {
       toast.error("Liên kết GitHub chưa thành công — kiểm tra cấu hình OAuth.");
     }
@@ -548,71 +542,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                 </div>
               </SketchCard>
 
-              {/* Tích hợp */}
-              <SketchCard hover={false} className="p-5">
-                <p className="text-sm font-extrabold text-[var(--ink)]">Tích hợp bên ngoài</p>
-                <div className="mt-3 grid gap-3 md:grid-cols-3">
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VGithub size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        GitHub
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.github.configured} />
-                      </span>
-                    </div>
-                    {status.integrations.github.missing.length > 0 ? (
-                      <p className="mt-2 text-[0.72rem] text-[var(--danger)]">
-                        Thiếu: {status.integrations.github.missing.join(", ")}
-                      </p>
-                    ) : (
-                      <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">
-                        Đủ biến môi trường cần thiết.
-                      </p>
-                    )}
-                  </div>
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VPlug size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        Webhook
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.webhook.configured} />
-                      </span>
-                    </div>
-                    <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">
-                      {status.integrations.webhook.configured
-                        ? "Nhận sự kiện đẩy từ GitHub."
-                        : "Chưa nhận được sự kiện đẩy."}
-                    </p>
-                  </div>
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VServer size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        Runner chấm bài
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.runner.configured} />
-                      </span>
-                    </div>
-                    <p className="mt-2 text-[0.72rem] tabular text-[var(--ink-soft)]">
-                      {status.integrations.runner.sealedSuites != null
-                        ? `${status.integrations.runner.sealedSuites} suite niêm phong`
-                        : "—"}{" "}
-                      · Cấu hình {status.integrations.runner.suiteConfigValid ? "hợp lệ" : "lỗi"} ·
-                      Kết nối {status.integrations.runner.connectivity ?? "—"}
-                    </p>
-                    {status.integrations.runner.missing.length > 0 && (
-                      <p className="mt-1 text-[0.72rem] text-[var(--danger)]">
-                        Thiếu: {status.integrations.runner.missing.join(", ")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </SketchCard>
+              <AdminIntegrations integrations={status.integrations} refreshKey={statusVersion} onManageGithub={() => navigate("github")} />
 
               {/* AI 24 giờ qua */}
               <SketchCard hover={false} className="overflow-hidden">
@@ -699,7 +629,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               <EmptyState
                 icon={VGithub}
                 title="Chưa có kho mã nào ✎"
-                note="Repo sinh tự động khi phiên có bài nộp GitHub."
+                note="Kiểm tra tài khoản GitHub chung và trạng thái khởi tạo kho mã của phiên."
               />
             ) : (
               <div className="max-h-96 overflow-y-auto">
@@ -716,7 +646,10 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                     </tr>
                   </thead>
                   <tbody>
-                    {repos.map((repo) => (
+                    {repos.map((repo) => {
+                      const repositoryState = repositoryStatus(repo.status);
+                      const webhookState = webhookStatus(repo.webhookStatus);
+                      return (
                       <tr key={`${repo.sessionId ?? repo.repoName}`} className="sticker-pop">
                         <td className="text-sm font-semibold text-[var(--ink)]">
                           {repo.sessionName}
@@ -732,31 +665,25 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                         </td>
                         <td>
                           <InkBadge
-                            tone={(REPO_STATUS_META[repo.status] ?? { tone: "neutral" }).tone}
+                            tone={repositoryState.tone}
                             className="!text-[0.62rem]"
                           >
-                            {(REPO_STATUS_META[repo.status] ?? { label: repo.status }).label}
+                            {repositoryState.label}
                           </InkBadge>
                         </td>
                         <td>
                           <InkBadge
-                            tone={
-                              repo.webhookStatus === "configured"
-                                ? OK_TONE
-                                : "neutral"
-                            }
+                            tone={webhookState.tone}
                             className="!text-[0.62rem]"
                           >
-                            {repo.webhookStatus === "configured"
-                              ? "Đ nối"
-                              : repo.webhookStatus}
+                            {webhookState.label}
                           </InkBadge>
                         </td>
                         <td className="whitespace-nowrap text-xs tabular text-[var(--ink-soft)]">
                           {repo.lastEventAt ? formatDateTimeVN(repo.lastEventAt) : "—"}
                         </td>
                       </tr>
-                    ))}
+                    ); })}
                   </tbody>
                 </table>
               </div>

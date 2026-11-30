@@ -61,7 +61,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
   useEffect(() => {
     if (!githubCallback) return;
     if (githubCallback === "connected") {
-      toast.success("Đã kết nối GitHub — trạng thái được tải lại từ hệ thống.");
+      toast.info("Đang kiểm tra trạng thái liên kết GitHub…");
       statusQ.reload();
       accountQ.reload();
     } else {
