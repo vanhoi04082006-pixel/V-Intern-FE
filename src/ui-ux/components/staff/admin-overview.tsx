@@ -198,11 +198,11 @@ export default function AdminOverview() {
             <div key={i} className="skeleton-pencil h-[86px] rounded-[10px]" />
           ))}
         </div>
-        <div className="mt-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="skeleton-pencil h-[260px] rounded-[10px]" />
           <div className="skeleton-pencil h-[260px] rounded-[10px]" />
         </div>
-        <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <SketchCard hover={false} className="p-5">
             <PencilLines rows={6} />
           </SketchCard>
@@ -296,7 +296,7 @@ export default function AdminOverview() {
       </div>
 
       {/* Hàng biểu đồ: hoạt động 14 ngày | cơ cấu vai trò */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Hoạt động nền tảng · 14 ngày */}
         <SketchCard hover={false} className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -421,7 +421,7 @@ export default function AdminOverview() {
       </div>
 
       {/* Hai cột: hoạt động + thao tác | ghi chú vận hành */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           {/* Hoạt động gần đây — dòng thời gian cuộn được */}
           <SketchCard hover={false} className="flex flex-col p-5">
@@ -523,7 +523,7 @@ export default function AdminOverview() {
         </div>
 
         {/* Cột phải — ghi chú vận hành */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <NoteCard tone="mint" title="Vận hành an toàn" tapeVariant="mint">
             Mọi thao tác nhạy cảm đều ghi <b>audit log</b>. Tài khoản bị khóa hiện mộc đỏ trên
             danh sách người dùng.
