@@ -141,14 +141,14 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
       {!statusQ.loading && !statusQ.error && status && (
         <SketchCard as="section" hover={false} className="relative p-5 pt-8 sm:p-6 sm:pt-9">
           <Tape variant="candy" rotate={-3} className="-top-2.5 left-8 !h-5 !w-24" />
-          <div className="flex flex-wrap items-start gap-4">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <span
               className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--coal)] text-[var(--chalk)]"
               aria-hidden="true"
             >
               <VGithub size={24} />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-extrabold">
                   {status.reconnectRequired ? "Cần kết nối lại GitHub" : status.connected ? "Đã liên kết GitHub" : "Chưa liên kết GitHub"}
@@ -163,14 +163,14 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
 
               {status.connected ? (
                 <dl className="mt-2.5 space-y-1 text-[0.82rem]">
-                  <div className="flex gap-2">
-                    <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">Tài khoản</dt>
+                  <div className="grid gap-1 sm:flex sm:gap-2">
+                    <dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">Tài khoản</dt>
                     <dd className="font-geist-mono min-w-0 break-all font-bold">
                       @{status.login ?? "—"}
                     </dd>
                   </div>
-                  <div className="flex gap-2">
-                    <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">GitHub ID</dt>
+                  <div className="grid gap-1 sm:flex sm:gap-2">
+                    <dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">GitHub ID</dt>
                     <dd className="text-[var(--ink-soft)]">{status.githubUserId ?? "—"}</dd>
                   </div>
                 </dl>
@@ -192,18 +192,19 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
               )}
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2">
+            <div className="col-span-2 flex min-w-0 flex-wrap gap-2 sm:col-span-1 sm:flex-col">
               {status.connected ? (
                 <InkButton
                   variant="outline"
                   size="sm"
+                  className="min-h-11"
                   onClick={() => setConfirmOpen(true)}
                   disabled={busy !== null}
                 >
                   <VLock size={15} /> Ngắt liên kết
                 </InkButton>
               ) : (
-                <InkButton variant="royal" size="sm" onClick={connect} disabled={busy !== null || !status.configured}>
+                <InkButton variant="royal" size="sm" className="min-h-11" onClick={connect} disabled={busy !== null || !status.configured}>
                   {busy === "connect" ? (
                     <VRefresh size={15} className="animate-spin" />
                   ) : (
@@ -213,7 +214,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                 </InkButton>
               )}
               {status.connected && status.reconnectRequired && (
-                <InkButton variant="outline" size="sm" onClick={connect} disabled={busy !== null || !status.configured}>
+                <InkButton variant="outline" size="sm" className="min-h-11" onClick={connect} disabled={busy !== null || !status.configured}>
                   <VRefresh size={14} /> Kết nối lại
                 </InkButton>
               )}
@@ -299,12 +300,13 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
             Các kho mã và dữ liệu đã tạo vẫn được giữ nguyên.
           </p>
           <div className="mt-4 flex flex-wrap justify-end gap-2.5">
-            <InkButton variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
+            <InkButton variant="ghost" size="sm" className="min-h-11" onClick={() => setConfirmOpen(false)}>
               Giữ nguyên
             </InkButton>
             <InkButton
               variant="outline"
               size="sm"
+              className="min-h-11"
               onClick={disconnect}
               disabled={busy === "disconnect"}
             >
