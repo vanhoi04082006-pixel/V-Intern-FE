@@ -63,6 +63,13 @@ async function withFixtures<T>(run: () => Promise<T>): Promise<T> {
 }
 
 describe("QA fixtures match real request parsers (intern surfaces)", () => {
+  it('accepts an AI-returned submission separately from a scored human rework decision', async () => {
+    await withFixtures(async () => {
+      const [submission] = await listSubmissions('tsk-0000-4000-8000-000000000002');
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify([{ ...submission, status: 'ai_rework', score: null, feedback: 'Sửa lỗi validation rồi nộp lại.' }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      expect((await listSubmissions(submission.taskId))[0]).toMatchObject({ status: 'ai_rework', score: null });
+    });
+  });
   it("workspace + own sprints + board parse", async () => {
     await withFixtures(async () => {
       expect((await getWorkspace()).status).toBe("active");

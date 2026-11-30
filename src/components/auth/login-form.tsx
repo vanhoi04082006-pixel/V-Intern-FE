@@ -294,7 +294,7 @@ export function LoginForm({ previewState }: LoginFormProps) {
             placeholder="Nhập email"
             value={identifier}
             error={errors.identifier}
-            disabled={isSubmitting}
+            disabled={!hydrated || isSubmitting}
             onChange={(event) => {
               setIdentifier(event.target.value);
               if (errors.identifier) {
@@ -311,7 +311,7 @@ export function LoginForm({ previewState }: LoginFormProps) {
             placeholder="Nhập mật khẩu"
             value={password}
             error={errors.password}
-            disabled={isSubmitting}
+            disabled={!hydrated || isSubmitting}
             onChange={(event) => {
               setPassword(event.target.value);
               if (errors.password) {

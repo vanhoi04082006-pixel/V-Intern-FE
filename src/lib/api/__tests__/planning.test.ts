@@ -29,6 +29,15 @@ const detailPayload = {
 };
 
 describe("plan parsers (M5)", () => {
+  it("preserves task guides through persisted plan loading and editing", () => {
+    const payload = structuredClone(detailPayload);
+    Object.assign(payload.draft.sprints[0].tasks[0], { documentation: "1. Đọc hợp đồng.\n2. Chạy kiểm thử." });
+    Object.assign(payload.draft.sprints[0].tasks[1], { documentation: null });
+    const parsed = parsePlanDetail(payload);
+    const edited = { ...parsed.draft!, sprints: parsed.draft!.sprints.map(s => ({ ...s, name: "Đã duyệt", tasks: s.tasks.map(t => ({ ...t })) })) };
+    expect(JSON.parse(JSON.stringify(edited)).sprints[0].tasks[0].documentation).toBe("1. Đọc hợp đồng.\n2. Chạy kiểm thử.");
+    expect(JSON.parse(JSON.stringify(edited)).sprints[0].tasks[1].documentation).toBeNull();
+  });
   it("parses the list shape with counts", () => {
     expect(
       parsePlanSummary({

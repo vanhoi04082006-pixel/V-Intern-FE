@@ -69,6 +69,14 @@ beforeEach(() => {
 });
 
 describe("instructor AI rubric handoff", () => {
+  it('shows an automatic AI return without inventing a teacher decision or score', async () => {
+    api.listSubmissions.mockResolvedValue([{ ...submission, status: 'ai_rework', score: null, feedback: 'Bổ sung validation trước khi nộp lại.' }]);
+    api.listCodeReviews.mockResolvedValue([]);
+    render(<CodeSubmissions task={{ ...task, status: 'doing' }} managed onUpdated={vi.fn()} />);
+    expect(await screen.findByText('AI yêu cầu chỉnh sửa')).toBeInTheDocument();
+    expect(screen.getByText('Bổ sung validation trước khi nộp lại.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu kết quả giảng viên' })).toBeNull();
+  });
   it('requires the instructor to acknowledge a server-computed late penalty before retrying a grade', async () => {
     const user = userEvent.setup();
     api.listCodeReviews.mockResolvedValue([{ id: 'late-review', status: 'awaiting_instructor', result: { rubric, summary: 'Ready for teacher.', score: 90, findings: [], limitations: [] }, model: 'fixture', headSha: 'abcdef', inputHash: 'hash', evidence: null, errorCode: null }]);

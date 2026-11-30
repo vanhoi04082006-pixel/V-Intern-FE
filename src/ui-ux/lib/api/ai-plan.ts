@@ -21,6 +21,8 @@ export interface DraftTask {
   key: string | null;
   title: string;
   description: string | null;
+  documentation?: string | null;
+  expectedOutput?: string | null;
   priority: string | null;
   storyPoints: number | null;
   dueDate: string | null;
@@ -89,6 +91,8 @@ function parseDraftTask(value: unknown): DraftTask {
     key: nullable(v.key, string),
     title: nullable(v.title, string) ?? "",
     description: nullable(v.description, string),
+    documentation: nullable(v.documentation, string),
+    expectedOutput: nullable(v.expectedOutput, string),
     priority: nullable(v.priority, string),
     storyPoints: nullable(v.storyPoints, number),
     dueDate: nullable(v.dueDate, string),
@@ -162,7 +166,7 @@ function parsePlanDetail(value: unknown): AiPlanDetail {
     : v.error;
   return {
     ...parsePlanSummary(v),
-    draft: v.draft === null || v.draft === undefined ? null : parseSprintPlanDraft(v.draft),
+    draft: v.draft === null || v.draft === undefined ? null : parseSprintPlanDraft({ ...record(v.draft), templateVersion: v.templateVersion }),
     warnings: array(v.warnings ?? [], parseWarning),
     error: nullable(failure, string),
     deduped: v.deduped === true,

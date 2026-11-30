@@ -131,7 +131,9 @@ function morphRadius(name: string, from: string | undefined, to: string) {
   const transition = (
     document as Document & { activeViewTransition?: ViewTransition | null }
   ).activeViewTransition;
-  transition?.finished.finally(() => animation.cancel());
+  // A resize can abort the native transition. Handle both outcomes rather
+  // than leaving the rejecting promise returned by finally() unobserved.
+  void transition?.finished.then(() => animation.cancel(), () => animation.cancel());
 }
 
 const middle = ({ top, bottom }: Frame) => `50% ${(top + bottom) / 2}px`;
@@ -452,6 +454,12 @@ function PageTransition({
     );
   };
 
+  // Reduced motion means no native transition, not a shorter fade. Besides
+  // respecting the preference, this avoids snapshots racing viewport changes.
+  if (reduce) {
+    return <div ref={localRef} data-slot="page-transition" {...props}>{children}</div>;
+  }
+
   return (
     <AnimateView
       key={key}
@@ -487,6 +495,7 @@ function PageTransitionShared({
   ref,
   ...props
 }: PageTransitionSharedProps) {
+  const reduce = useShouldReduceMotion();
   const localRef = React.useRef<HTMLDivElement>(null);
   React.useImperativeHandle(ref, () => localRef.current as HTMLDivElement);
   const fromRef = React.useRef<string | undefined>(undefined);
@@ -496,6 +505,10 @@ function PageTransitionShared({
     fromRef.current = radii.get(name);
     radii.set(name, getComputedStyle(localRef.current).borderRadius);
   });
+
+  if (reduce) {
+    return <div ref={localRef} data-slot="page-transition-shared" {...props} />;
+  }
 
   return (
     <AnimateView

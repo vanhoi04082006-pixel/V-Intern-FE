@@ -24,7 +24,7 @@ function InvitationStatus({ id, user }: { id: string; user: SessionUser }) {
   if (github.loading || access.loading) return <PencilLines rows={3} />;
   if (github.error) return <SectionError message={github.error} onRetry={github.reload} />;
   if (access.error) return <SectionError message={access.error} onRetry={access.reload} />;
-  const member = access.data?.members.find(item => item.userId === user.id);
+  const member = access.data?.members.find(item => item.userId.toLowerCase() === user.id.toLowerCase());
   const repository = access.data?.repository;
   const repositoryPath = repository?.status === "ready" ? [repository.owner, repository.name].map(encodeURIComponent).join("/") : null;
   const canOpen = github.data?.connected && !github.data.reconnectRequired && repositoryPath;

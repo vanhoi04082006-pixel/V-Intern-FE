@@ -9,6 +9,10 @@ it('keeps an unhydrated form from sending credentials in a URL', () => {
   const html = renderToString(<LoginForm />);
   expect(html).toContain('method="post"');
   expect(html).toMatch(/type="submit"[^>]*disabled=""/);
+  const form = new DOMParser().parseFromString(html, 'text/html');
+  const credentials = [...form.querySelectorAll<HTMLInputElement>('input[autocomplete="username"],input[autocomplete="current-password"]')];
+  expect(credentials).toHaveLength(2);
+  expect(credentials.every(input => input.disabled)).toBe(true);
 });
 
 const replace = vi.fn();

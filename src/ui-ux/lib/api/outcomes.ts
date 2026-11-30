@@ -136,6 +136,7 @@ function parseNotification(value: unknown): NotificationItem {
     category: mapCategory(pickStr(v.category, v.type, v.kind)),
     title: pickStr(v.title, v.summary, v.subject) ?? "Thông báo",
     body: pickStr(v.body, v.message, v.content, v.description) ?? "",
+    linkUrl: pickStr(v.linkUrl),
     at: pickStr(v.at, v.createdAt, v.created_at, v.sentAt) ?? new Date().toISOString(),
     read: v.read === true || v.readAt != null,
   };

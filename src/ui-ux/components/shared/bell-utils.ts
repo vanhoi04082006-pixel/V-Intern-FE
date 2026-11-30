@@ -36,6 +36,12 @@ export function notifToneFor(category: string): string {
   return CATEGORY_TONE[category] ?? "neutral";
 }
 
+/** Only the dedicated same-origin invitation route is admissible here. */
+export function githubInvitationHref(value: string | null | undefined): string | null {
+  return typeof value === 'string' && /^\/github\/invitation\?session=[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+    ? value.toLowerCase() : null;
+}
+
 /** Điều hướng thông minh: nhóm thông báo → trang liên quan theo vai trò. */
 export function notifRouteFor(role: Role, category: string): string | null {
   if (role === "intern") {
