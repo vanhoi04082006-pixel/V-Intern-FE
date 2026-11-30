@@ -27,6 +27,7 @@ import {
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
+import { githubConnectionStatus, repositoryAccountStatus } from './github-status';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui-ux/components/ui/dialog";
 import { InkBadge, SketchCard, Tape } from "@/ui-ux/components/notebook/ui";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
@@ -60,7 +61,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
   useEffect(() => {
     if (!githubCallback) return;
     if (githubCallback === "connected") {
-      toast.success("Đã kết nối GitHub — trạng thái được tải lại từ hệ thống.");
+      toast.info("Đang kiểm tra trạng thái liên kết GitHub…");
       statusQ.reload();
       accountQ.reload();
     } else {
@@ -88,6 +89,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
       await disconnectGithub();
       toast.success("Đã ngắt liên kết GitHub");
       statusQ.reload();
+      accountQ.reload();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -110,7 +112,8 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
 
   const status = statusQ.data;
   const account = accountQ.data;
-  const accountReady = Boolean(account?.configured && account?.connected);
+  const connectionState = status ? githubConnectionStatus(status) : null;
+  const accountState = account ? repositoryAccountStatus(account) : null;
 
   return (
     <div className="space-y-5">
@@ -138,78 +141,70 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
       {!statusQ.loading && !statusQ.error && status && (
         <SketchCard as="section" hover={false} className="relative p-5 pt-8 sm:p-6 sm:pt-9">
           <Tape variant="candy" rotate={-3} className="-top-2.5 left-8 !h-5 !w-24" />
-          <div className="flex flex-wrap items-start gap-4">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <span
               className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--coal)] text-[var(--chalk)]"
               aria-hidden="true"
             >
               <VGithub size={24} />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-extrabold">
-                  {status.connected ? "Đã liên kết GitHub" : "Chưa liên kết GitHub"}
+                  {status.reconnectRequired ? "Cần kết nối lại GitHub" : status.connected ? "Đã liên kết GitHub" : "Chưa liên kết GitHub"}
                 </h2>
-                {status.connected ? (
-                  <InkBadge tone="green" dot>
-                    Kết nối tốt
-                  </InkBadge>
-                ) : (
-                  <InkBadge tone="amber" dot>
-                    Chưa kết nối
-                  </InkBadge>
-                )}
-                {status.canCreatePublicRepo && (
+                <InkBadge tone={connectionState?.tone} dot>{connectionState?.label}</InkBadge>
+                {status.connected && !status.reconnectRequired && status.canCreatePublicRepo && (
                   <InkBadge tone="blue">
-                    <VCheck size={12} /> Tạo được repo public
+                    <VCheck size={12} /> Có quyền tạo repo public
                   </InkBadge>
                 )}
               </div>
 
               {status.connected ? (
                 <dl className="mt-2.5 space-y-1 text-[0.82rem]">
-                  <div className="flex gap-2">
-                    <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">Tài khoản</dt>
+                  <div className="grid gap-1 sm:flex sm:gap-2">
+                    <dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">Tài khoản</dt>
                     <dd className="font-geist-mono min-w-0 break-all font-bold">
                       @{status.login ?? "—"}
                     </dd>
                   </div>
-                  <div className="flex gap-2">
-                    <dt className="w-28 shrink-0 font-semibold text-[var(--ink-soft)]">GitHub ID</dt>
+                  <div className="grid gap-1 sm:flex sm:gap-2">
+                    <dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">GitHub ID</dt>
                     <dd className="text-[var(--ink-soft)]">{status.githubUserId ?? "—"}</dd>
                   </div>
                 </dl>
               ) : (
                 <p className="mt-2 max-w-lg text-[0.82rem] leading-relaxed text-[var(--ink-soft)]">
-                  Liên kết tài khoản GitHub để provisioning repo cho phiên thực tập và ghi nhận
-                  hoạt động push của sinh viên. OAuth chỉ cần scope{" "}
-                  <b>read:user</b> — không cấp quyền ghi gì thêm.
+                  {repositoryAdmin ? 'Liên kết GitHub và chọn làm tài khoản chung để tạo kho mã, gửi lời mời cho phiên thực tập. Cần quyền ' : 'Liên kết danh tính GitHub để nhận lời mời và đối chiếu hoạt động trong phiên thực tập. Cần quyền '}
+                  <b>{repositoryAdmin ? 'public_repo và read:user' : 'read:user'}</b>.
                 </p>
               )}
+              {!status.configured && <p role="status" className="mt-3 text-sm text-[var(--warning)]">Quản trị viên cần hoàn tất cấu hình GitHub OAuth trên máy chủ trước khi kết nối.</p>}
 
               {status.reconnectRequired && (
                 <p
                   role="alert"
                   className="mt-3 rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--warning)_55%,transparent)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-3 text-[0.78rem] font-semibold leading-relaxed"
                 >
-                  Token cũ đã hết hiệu lực — ngắt rồi kết nối lại để provisioning tiếp tục hoạt
-                  động.
+                  Token đã hết hiệu lực. Chọn Kết nối lại để cấp lại quyền GitHub.
                 </p>
               )}
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2">
+            <div className="col-span-2 flex min-w-0 flex-wrap gap-2 sm:col-span-1 sm:flex-col">
               {status.connected ? (
                 <InkButton
                   variant="outline"
                   size="sm"
+                  className="min-h-11"
                   onClick={() => setConfirmOpen(true)}
                   disabled={busy !== null}
                 >
                   <VLock size={15} /> Ngắt liên kết
                 </InkButton>
               ) : (
-                <InkButton variant="royal" size="sm" onClick={connect} disabled={busy !== null}>
+                <InkButton variant="royal" size="sm" className="min-h-11" onClick={connect} disabled={busy !== null || !status.configured}>
                   {busy === "connect" ? (
                     <VRefresh size={15} className="animate-spin" />
                   ) : (
@@ -219,7 +214,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                 </InkButton>
               )}
               {status.connected && status.reconnectRequired && (
-                <InkButton variant="outline" size="sm" onClick={connect} disabled={busy !== null}>
+                <InkButton variant="outline" size="sm" className="min-h-11" onClick={connect} disabled={busy !== null || !status.configured}>
                   <VRefresh size={14} /> Kết nối lại
                 </InkButton>
               )}
@@ -247,26 +242,19 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                 </p>
               ) : (
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-[0.8rem]">
-                  {account?.configured ? (
-                    <>
-                      <InkBadge tone={accountReady ? "green" : "amber"} dot>
-                        {accountReady ? "Sẵn sàng" : "Cần kiểm tra"}
-                      </InkBadge>
-                      <span>
-                        Đã chọn: <b className="font-geist-mono">@{account.login ?? "—"}</b>
-                      </span>
-                    </>
-                  ) : (
-                    <InkBadge tone="amber" dot>
-                      Chưa chọn tài khoản
-                    </InkBadge>
-                  )}
+                  <InkBadge tone={accountState?.tone ?? 'neutral'} dot>
+                    {accountState?.label ?? 'Chưa xác định tài khoản chung'}
+                  </InkBadge>
+                  {account?.configured && account.login && <span>
+                    Đã chọn: <b className="font-geist-mono">@{account.login}</b>
+                  </span>}
                 </p>
               )}
             </div>
             <InkButton
               variant={account?.configured ? "outline" : "royal"}
               size="sm"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
               onClick={chooseRepositoryAccount}
               disabled={busy !== null || !status?.connected || !status?.canCreatePublicRepo}
             >
@@ -275,10 +263,10 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
               ) : (
                 <VCheck size={15} />
               )}
-              {account?.configured ? "Chọn lại tài khoản này" : "Chọn làm tài khoản tạo repo"}
+              Dùng GitHub của tôi làm tài khoản chung
             </InkButton>
           </div>
-          {status && !status.canCreatePublicRepo && (
+          {status?.connected && !status.reconnectRequired && !status.canCreatePublicRepo && (
             <p className="mt-3 rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--warning)_55%,transparent)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-3 text-[0.78rem] font-semibold leading-relaxed">
               Tài khoản GitHub hiện tại chưa có quyền <b>public_repo</b>. Ngắt liên kết rồi kết nối
               lại để cấp quyền tạo repository public.
@@ -308,16 +296,17 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
             <DialogTitle className="font-hand text-xl">Ngắt liên kết GitHub?</DialogTitle>
           </DialogHeader>
           <p className="text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
-            Việc provisioning repo cho phiên mới sẽ tạm dừng cho đến khi bạn kết nối lại. Các repo
-            đang hoạt động không bị ảnh hưởng.
+            V-Intern sẽ ngừng sử dụng liên kết GitHub này cho đến khi bạn kết nối lại.
+            Các kho mã và dữ liệu đã tạo vẫn được giữ nguyên.
           </p>
           <div className="mt-4 flex flex-wrap justify-end gap-2.5">
-            <InkButton variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
+            <InkButton variant="ghost" size="sm" className="min-h-11" onClick={() => setConfirmOpen(false)}>
               Giữ nguyên
             </InkButton>
             <InkButton
               variant="outline"
               size="sm"
+              className="min-h-11"
               onClick={disconnect}
               disabled={busy === "disconnect"}
             >

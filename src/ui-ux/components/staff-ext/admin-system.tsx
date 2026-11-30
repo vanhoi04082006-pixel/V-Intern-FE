@@ -33,10 +33,8 @@ import {
   VInbox,
   VInfo,
   VMail,
-  VPlug,
   VRefresh,
   VSend,
-  VServer,
   VSettings,
   VShield,
   VStampTool,
@@ -54,6 +52,8 @@ import {
 import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
+import { AdminIntegrations } from './admin-integrations';
+import { aiConfigurationLabel, repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   getAiConfiguration,
@@ -96,7 +96,12 @@ const AI_STAT_TONE: Record<string, string> = {
 };
 
 const MAIL_STATUS_META: Record<string, { label: string; tone: string }> = {
-  accepted: { label: "Đã nhận", tone: "green" },
+  accepted: { label: "Máy chủ đã tiếp nhận", tone: "green" },
+  sending: { label: "Đang gửi", tone: "blue" },
+  dead: { label: "Gửi thất bại", tone: "red" },
+  uncertain: { label: "Chưa rõ kết quả gửi", tone: "amber" },
+  expired: { label: "Hết hạn", tone: "neutral" },
+  cancelled: { label: "Đã hủy", tone: "neutral" },
   sent: { label: "Đã gửi", tone: "green" },
   delivered: { label: "Đã tới", tone: "green" },
   rejected: { label: "Bị từ chối", tone: "red" },
@@ -110,13 +115,6 @@ const CONTRACT_STATUS_META: Record<string, { label: string; tone: string }> = {
   active: { label: "Đang dùng", tone: "green" },
   deprecated: { label: "Đã thay", tone: "amber" },
   retired: { label: "Đã nghỉ", tone: "neutral" },
-};
-
-const REPO_STATUS_META: Record<string, { label: string; tone: string }> = {
-  ready: { label: "Sẵn sàng", tone: "green" },
-  provisioned: { label: "Đã dựng", tone: "blue" },
-  error: { label: "Lỗi", tone: "red" },
-  archived: { label: "Lưu trữ", tone: "neutral" },
 };
 
 /* ------------------------------ tiện ích nhỏ ----------------------------- */
@@ -181,6 +179,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 /* ================================= SCREEN ================================ */
 
 export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" } = {}) {
+  const navigate = useApp((s) => s.navigate);
   const [sysTab, setSysTab] = useState(initialTab);
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
@@ -199,7 +198,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
   useEffect(() => {
     if (!githubCallback) return;
     if (githubCallback === "connected") {
-      toast.success("Đã kết nối GitHub — trạng thái tích hợp được tải lại.");
+      toast.info("Đang kiểm tra trạng thái liên kết GitHub…");
     } else {
       toast.error("Liên kết GitHub chưa thành công — kiểm tra cấu hình OAuth.");
     }
@@ -356,12 +355,14 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
   );
 
   const [resendBusyId, setResendBusyId] = useState<string | null>(null);
+  const [resendConfirmId, setResendConfirmId] = useState<string | null>(null);
 
-  const doResend = async (id: string) => {
+  const doResend = async (id: string, acknowledgeUncertain = false) => {
     setResendBusyId(id);
     try {
-      await resendCommunication(id);
-      toast.success("Đã gửi lại email — chờ kết quả từ máy chủ SMTP.");
+      await resendCommunication(id, acknowledgeUncertain);
+      toast.success("Đã xếp hàng gửi lại email.");
+      setResendConfirmId(null);
       setMailVersion((v) => v + 1);
     } catch (err) {
       toast.error(detailErrorMessage(err));
@@ -425,7 +426,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                   {health.dbLatencyMs != null ? `${health.dbLatencyMs} ms` : "—"}
                 </InkBadge>
                 <InkBadge tone="neutral" className="!text-[0.65rem]">
-                  <VBot size={12} /> AI {health.ai ?? "?"}
+                  <VBot size={12} /> AI {aiConfigurationLabel(health.ai)}
                   {health.aiModel ? ` · ${health.aiModel}` : ""}
                 </InkBadge>
                 {health.uptimeSeconds != null && (
@@ -548,71 +549,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                 </div>
               </SketchCard>
 
-              {/* Tích hợp */}
-              <SketchCard hover={false} className="p-5">
-                <p className="text-sm font-extrabold text-[var(--ink)]">Tích hợp bên ngoài</p>
-                <div className="mt-3 grid gap-3 md:grid-cols-3">
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VGithub size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        GitHub
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.github.configured} />
-                      </span>
-                    </div>
-                    {status.integrations.github.missing.length > 0 ? (
-                      <p className="mt-2 text-[0.72rem] text-[var(--danger)]">
-                        Thiếu: {status.integrations.github.missing.join(", ")}
-                      </p>
-                    ) : (
-                      <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">
-                        Đủ biến môi trường cần thiết.
-                      </p>
-                    )}
-                  </div>
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VPlug size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        Webhook
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.webhook.configured} />
-                      </span>
-                    </div>
-                    <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">
-                      {status.integrations.webhook.configured
-                        ? "Nhận sự kiện đẩy từ GitHub."
-                        : "Chưa nhận được sự kiện đẩy."}
-                    </p>
-                  </div>
-                  <div className="rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                    <div className="flex items-center gap-2">
-                      <VServer size={15} className="text-[var(--ink)]" />
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
-                        Runner chấm bài
-                      </p>
-                      <span className="ml-auto">
-                        <ConfiguredBadge configured={status.integrations.runner.configured} />
-                      </span>
-                    </div>
-                    <p className="mt-2 text-[0.72rem] tabular text-[var(--ink-soft)]">
-                      {status.integrations.runner.sealedSuites != null
-                        ? `${status.integrations.runner.sealedSuites} suite niêm phong`
-                        : "—"}{" "}
-                      · Cấu hình {status.integrations.runner.suiteConfigValid ? "hợp lệ" : "lỗi"} ·
-                      Kết nối {status.integrations.runner.connectivity ?? "—"}
-                    </p>
-                    {status.integrations.runner.missing.length > 0 && (
-                      <p className="mt-1 text-[0.72rem] text-[var(--danger)]">
-                        Thiếu: {status.integrations.runner.missing.join(", ")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </SketchCard>
+              <AdminIntegrations integrations={status.integrations} refreshKey={statusVersion} onManageGithub={() => navigate("github")} />
 
               {/* AI 24 giờ qua */}
               <SketchCard hover={false} className="overflow-hidden">
@@ -699,7 +636,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               <EmptyState
                 icon={VGithub}
                 title="Chưa có kho mã nào ✎"
-                note="Repo sinh tự động khi phiên có bài nộp GitHub."
+                note="Kiểm tra tài khoản GitHub chung và trạng thái khởi tạo kho mã của phiên."
               />
             ) : (
               <div className="max-h-96 overflow-y-auto">
@@ -716,7 +653,10 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                     </tr>
                   </thead>
                   <tbody>
-                    {repos.map((repo) => (
+                    {repos.map((repo) => {
+                      const repositoryState = repositoryStatus(repo.status);
+                      const webhookState = webhookStatus(repo.webhookStatus);
+                      return (
                       <tr key={`${repo.sessionId ?? repo.repoName}`} className="sticker-pop">
                         <td className="text-sm font-semibold text-[var(--ink)]">
                           {repo.sessionName}
@@ -732,31 +672,25 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                         </td>
                         <td>
                           <InkBadge
-                            tone={(REPO_STATUS_META[repo.status] ?? { tone: "neutral" }).tone}
+                            tone={repositoryState.tone}
                             className="!text-[0.62rem]"
                           >
-                            {(REPO_STATUS_META[repo.status] ?? { label: repo.status }).label}
+                            {repositoryState.label}
                           </InkBadge>
                         </td>
                         <td>
                           <InkBadge
-                            tone={
-                              repo.webhookStatus === "configured"
-                                ? OK_TONE
-                                : "neutral"
-                            }
+                            tone={webhookState.tone}
                             className="!text-[0.62rem]"
                           >
-                            {repo.webhookStatus === "configured"
-                              ? "Đ nối"
-                              : repo.webhookStatus}
+                            {webhookState.label}
                           </InkBadge>
                         </td>
                         <td className="whitespace-nowrap text-xs tabular text-[var(--ink-soft)]">
                           {repo.lastEventAt ? formatDateTimeVN(repo.lastEventAt) : "—"}
                         </td>
                       </tr>
-                    ))}
+                    ); })}
                   </tbody>
                 </table>
               </div>
@@ -1137,21 +1071,18 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
         <SketchCard hover={false} className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-extrabold text-[var(--ink)]">Thư đi 24 giờ qua</p>
+              <p className="text-sm font-extrabold text-[var(--ink)]">Thư hệ thống</p>
               {mail && (
                 <>
-                  <ConfiguredBadge configured={mail.transportConfigured} label="Đã cấu hình SMTP" />
-                  {mail.deliveryMode && (
-                    <InkBadge tone="neutral" className="!text-[0.62rem]">
-                      mode: {mail.deliveryMode}
-                    </InkBadge>
-                  )}
+                  <InkBadge tone={mail.deliveryMode === 'local' || mail.transportConfigured ? 'neutral' : 'amber'} className="!text-[0.62rem]">
+                    {mail.deliveryMode === 'local' ? 'Chế độ cục bộ' : mail.deliveryMode === 'smtp' ? mail.transportConfigured ? 'Đã khai báo SMTP' : 'SMTP chưa được cấu hình' : 'Chưa xác định chế độ gửi'}
+                  </InkBadge>
                 </>
               )}
             </div>
             <div className="flex items-center gap-2">
               <InkBadge tone="neutral" className="tabular !text-[0.65rem]">
-                {mail?.total ?? 0} thư
+                {mail ? mail.total : '—'} thư
               </InkBadge>
               <InkButton variant="outline" size="sm" onClick={mailQ.reload}>
                 <VRefresh size={13} /> Tải lại
@@ -1218,21 +1149,22 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                               onClick={() => setPreviewId(m.id)}
                               aria-label="Xem nội dung thư"
                               title="Xem nội dung (có thể được làm mờ)"
-                              className="focus-ink grid h-8 w-8 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)]"
+                              className="focus-ink grid h-11 w-11 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)]"
                             >
                               <VEye size={14} />
                             </button>
                             <button
                               type="button"
-                              disabled={resendBusyId === m.id}
-                              onClick={() => doResend(m.id)}
+                              disabled={resendBusyId === m.id || m.kind === 'credentials' || !['accepted', 'dead', 'bounced', 'uncertain'].includes(m.status)}
+                              onClick={() => m.status === 'uncertain' ? setResendConfirmId(m.id) : void doResend(m.id)}
                               aria-label="Gửi lại thư"
                               title="Gửi lại"
-                              className="focus-ink grid h-8 w-8 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                              className="focus-ink grid h-11 w-11 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <VSend size={14} />
                             </button>
                           </div>
+                          {m.kind === 'credentials' && <p className="mt-2 max-w-48 text-xs text-[var(--ink-soft)]">Gửi lại chứng danh từ hồ sơ tuyển dụng.</p>}
                         </td>
                       </tr>
                     );
@@ -1292,6 +1224,19 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={resendConfirmId !== null} onOpenChange={open => { if (!open && !resendBusyId) setResendConfirmId(null); }}>
+        <DialogContent className="border-2 border-[var(--ink)] bg-[var(--paper)]">
+          <DialogHeader>
+            <DialogTitle>Xác nhận gửi lại thư</DialogTitle>
+            <DialogDescription>Lần gửi trước chưa xác định được kết quả. Máy chủ có thể đã tiếp nhận thư; gửi lại có thể tạo thư trùng.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <InkButton variant="outline" className="min-h-11" disabled={resendBusyId !== null} onClick={() => setResendConfirmId(null)}>Hủy</InkButton>
+            <InkButton className="h-auto min-h-11 whitespace-normal" disabled={resendBusyId !== null} onClick={() => { if (resendConfirmId) void doResend(resendConfirmId, true); }}>Chấp nhận nguy cơ gửi trùng</InkButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
