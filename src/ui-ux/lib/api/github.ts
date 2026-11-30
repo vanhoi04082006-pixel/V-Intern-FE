@@ -165,6 +165,7 @@ export async function getRepositoryAccess(): Promise<RepoAccessView> {
 export interface RepositoryAccount {
   configured: boolean | null;
   connected: boolean | null;
+  ready: boolean | null;
   login: string | null;
   githubUserId: string | null;
   canCreatePublicRepo: boolean | null;
@@ -178,6 +179,7 @@ function parseRepositoryAccount(value: unknown): RepositoryAccount {
   return {
     configured: optBool(v, "configured"),
     connected: optBool(v, "connected"),
+    ready: optBool(v, "ready"),
     login: optStr(v, "login", "username"),
     githubUserId: optStr(v, "githubUserId"),
     canCreatePublicRepo: optBool(v, "canCreatePublicRepo"),
@@ -189,6 +191,7 @@ function parseRepositoryAccount(value: unknown): RepositoryAccount {
 const EMPTY_ACCOUNT: RepositoryAccount = {
   configured: null,
   connected: null,
+  ready: null,
   login: null,
   githubUserId: null,
   canCreatePublicRepo: null,
