@@ -19,6 +19,7 @@ import {
 import { useAction } from "@/components/product/use-action";
 import { BusinessAgentMonitor } from './business-agent-monitor';
 import { KnowledgeRunMonitor } from './knowledge-run-monitor';
+import { AiOperationsPanel } from './ai-operations';
 
 export function AiConfiguration() {
   const [notice, setNotice] = useState("");
@@ -27,6 +28,7 @@ export function AiConfiguration() {
   );
   return (
     <div className="space-y-6">
+      <AiOperationsPanel />
       <PageTitle
         eyebrow="HỆ THỐNG"
         stamp="AI"

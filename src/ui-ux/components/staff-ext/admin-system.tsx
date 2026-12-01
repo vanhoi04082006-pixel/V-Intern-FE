@@ -53,6 +53,7 @@ import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
 import { AdminIntegrations } from './admin-integrations';
+import { AiOperationsPanel } from '@/components/admin/ai-operations';
 import { aiConfigurationLabel, repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
@@ -885,6 +886,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
         <div className="space-y-4">
           <AdminOrientation />
           {/* Cấu hình AI */}
+          <AiOperationsPanel />
           <SketchCard hover={false} className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-extrabold text-[var(--ink)]">Cấu hình AI runtime</p>
