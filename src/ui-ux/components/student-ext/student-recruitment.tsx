@@ -1180,7 +1180,7 @@ function InterviewExpiredScreen({
   );
 }
 
-function InterviewRoom({
+export function InterviewRoom({
   sessionId,
   onExit,
   onFinished,
@@ -1199,6 +1199,8 @@ function InterviewRoom({
   const session = view?.session ?? null;
 
   const [answerText, setAnswerText] = useState("");
+  const [pendingAnswer, setPendingAnswer] = useState<{ text: string; saved: boolean } | null>(null);
+  const answerInFlight = useRef(false);
   const [clarifyText, setClarifyText] = useState("");
   const [clarifyOpen, setClarifyOpen] = useState(false);
   const [busy, setBusy] = useState<"next" | "save" | "clarify" | "submit" | "retry" | null>(null);
@@ -1299,13 +1301,17 @@ function InterviewRoom({
   }, [flowPhase, sessionId, pollNonce]);
 
   const applyView = (next: ConversationView | null) => {
-    if (next) setViewOverride(next);
+    if (next) {
+      setViewOverride(next);
+      setPendingAnswer(null);
+    }
   };
 
   const refreshAll = async () => {
     try {
       const next = await getInterviewConversation(sessionId);
       setViewOverride(next);
+      setPendingAnswer(null);
     } catch {
       /* giữ khung hiện tại — useApi reload ở hub */
     }
@@ -1472,8 +1478,8 @@ function InterviewRoom({
   const isFollowUp = currentQ?.kind === "follow_up";
   const aiFailed = currentQ?.status === "failed";
   const questionReady = currentQ?.status === "ready";
-  const needQuestion = live && (!currentQ || currentQ.status === "not_started");
   const allAnswered = totalQ > 0 && answered >= totalQ;
+  const needQuestion = live && !allAnswered && (!currentQ || currentQ.status === "not_started");
   const secondsLeft = live ? secondsLeftAt(session?.expiresAt ?? null, now) : null;
   const progressPct = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
   const followUpCount = Math.max(0, messages.filter((m) => m.from === "me").length - answered);
@@ -1482,22 +1488,11 @@ function InterviewRoom({
 
   /* Bản đồ câu hỏi: dùng dữ liệu phiên; nếu chưa tải được thì hiện đúng số ô thật. */
   const questionRows = useMemo(() => {
-    if (questions.length > 0) {
-      return questions.map((q) => {
-        const phase = phaseMeta(q.phase ?? q.category);
-        return {
-          key: q.id,
-          position: q.position ?? 0,
-          label: phase?.label ?? q.category ?? "Câu hỏi",
-          answered: Boolean(q.answered),
-          active: q.id === currentQ?.id,
-        };
-      });
-    }
     return Array.from({ length: Math.max(0, totalQ) }, (_, index) => {
+      const q = questions.find((item) => item.position === index + 1);
       const active = currentQ?.position === index + 1;
       return {
-        key: `slot-${index + 1}`,
+        key: q?.id ?? `slot-${index + 1}`,
         position: index + 1,
         label: index < answered ? "Đã trả lời" : active ? "Đang hỏi" : "Chưa mở",
         answered: index < answered,
@@ -1508,8 +1503,10 @@ function InterviewRoom({
 
   const saveAnswer = async () => {
     const text = answerText.trim();
-    if (!currentQ || !text || busy || !live) return;
+    if (!currentQ || !text || busy || !live || answerInFlight.current) return;
+    answerInFlight.current = true;
     setBusy("save");
+    setPendingAnswer({ text, saved: false });
     forceScrollRef.current = true;
     try {
       if (isFollowUp) {
@@ -1517,14 +1514,30 @@ function InterviewRoom({
       } else {
         await saveInterviewAnswer(sessionId, currentQ.id, text);
       }
-      setAnswerText("");
-      setBusy("next");
-      applyView(await nextInterviewQuestion(sessionId));
     } catch (error) {
-      /* Giữ nguyên bản nháp để người học gửi lại. */
+      setPendingAnswer(null);
       toast.error(interviewErrorMessage(error));
+      setBusy(null);
+      answerInFlight.current = false;
+      return;
+    }
+    /* Hiển thị ngay; xác nhận lưu độc lập với việc AI tạo câu tiếp theo. */
+    setAnswerText("");
+    setPendingAnswer({ text, saved: true });
+    setBusy("next");
+    questionsQ.reload();
+    try {
+      const saved = await getInterviewConversation(sessionId);
+      applyView(saved);
+      if (saved.answeredCount < totalQ || saved.currentQuestion) {
+        applyView(await nextInterviewQuestion(sessionId));
+      }
+    } catch (error) {
+      toast.error(interviewErrorMessage(error));
+      void refreshAll();
     } finally {
       setBusy(null);
+      answerInFlight.current = false;
       taRef.current?.focus();
     }
   };
@@ -1538,7 +1551,7 @@ function InterviewRoom({
 
   /* Chỉ tự cuộn khi người học đang ở cuối — không giật khi đang đọc lại. */
   useEffect(() => {
-    if (msgCount === 0) return;
+    if (msgCount === 0 && !pendingAnswer) return;
     if (!forceScrollRef.current && !atBottom) return;
     const el = scrollRef.current;
     if (!el) return;
@@ -1547,7 +1560,7 @@ function InterviewRoom({
       behavior: forceScrollRef.current ? "smooth" : "auto",
     });
     forceScrollRef.current = false;
-  }, [msgCount, busy, currentQ?.status, atBottom]);
+  }, [msgCount, busy, currentQ?.status, atBottom, pendingAnswer]);
 
   /* Phiên mới: tự mở câu hỏi đầu tiên (lời chào do máy chủ sinh một lần duy nhất). */
   const autoKeyRef = useRef<string | null>(null);
@@ -1572,7 +1585,7 @@ function InterviewRoom({
   const questionGenerating =
     live && currentQ !== null && (currentQ.status === "generating" || currentQ.status === "not_started");
   useEffect(() => {
-    if (!questionGenerating) return;
+    if (!questionGenerating || busy) return;
     let cancelled = false;
     let ticks = 0;
     const timer = setInterval(() => {
@@ -1595,37 +1608,7 @@ function InterviewRoom({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [questionGenerating, sessionId]);
-
-  /* Lỗi AI tạm thời: tự thử lại 2 lần trước khi bắt người học bấm tay. */
-  const retryRef = useRef(0);
-  useEffect(() => {
-    if (!live || !aiFailed) {
-      retryRef.current = 0;
-      return;
-    }
-    const code = currentQ?.errorCode ?? "";
-    const transient = [
-      "AI_PROVIDER_TIMEOUT",
-      "AI_PROVIDER_UNAVAILABLE",
-      "AI_RATE_LIMITED",
-    ].includes(code);
-    if (!transient || retryRef.current >= 2) return;
-    const timer = setTimeout(() => {
-      retryRef.current += 1;
-      void (async () => {
-        setBusy("next");
-        try {
-          setViewOverride(await nextInterviewQuestion(sessionId));
-        } catch (error) {
-          toast.error(interviewErrorMessage(error));
-        } finally {
-          setBusy(null);
-        }
-      })();
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [live, aiFailed, currentQ?.errorCode, currentQ?.id, sessionId]);
+  }, [questionGenerating, sessionId, busy]);
 
   if (convQ.loading && !view) return <LoadingPanel rows={2} label="Đang mở phòng phỏng vấn..." />;
   if (convQ.error && !view) return <ErrorPanel message={convQ.error} onRetry={convQ.reload} />;
@@ -1723,6 +1706,8 @@ function InterviewRoom({
               <p className="truncate text-[0.65rem] text-[var(--ink-soft)]">
                 {!live
                   ? "Phiên đã đóng — chỉ xem lại"
+                  : allAnswered && !currentQ
+                    ? "Đã đủ câu — sẵn sàng nộp bài"
                   : aiFailed
                     ? "Đang gặp sự cố tạo câu hỏi"
                     : busy === "save" || busy === "next"
@@ -1760,6 +1745,14 @@ function InterviewRoom({
                   <ChatBubble key={m.id} from={m.from} text={m.text} at={m.at} />
                 ))}
               </AnimatePresence>
+              {pendingAnswer && (
+                <div>
+                  <ChatBubble from="me" text={pendingAnswer.text} at={null} />
+                  <p role="status" className="mt-1 text-right text-[0.7rem] text-[var(--ink-soft)]">
+                    {pendingAnswer.saved ? "Đã lưu câu trả lời" : "Đang lưu câu trả lời…"}
+                  </p>
+                </div>
+              )}
 
               {(busy === "save" || busy === "next" || currentQ?.status === "generating") && (
                 <TypingBubble />
@@ -1940,12 +1933,15 @@ function InterviewRoom({
         <aside className="min-h-0 overflow-y-auto rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 shadow-ink-2 [scrollbar-width:thin]">
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-[0.68rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-              Tiến độ
+              Tiến độ câu chính
             </p>
             <p className="tabular text-[0.85rem] font-extrabold">
               {answered}/{totalQ || "?"}
             </p>
           </div>
+          {followUpCount > 0 && (
+            <p className="mt-2 text-[0.72rem] text-[var(--ink-soft)]">{followUpCount} câu hỏi thêm đã trả lời (ngoài {totalQ} câu chính).</p>
+          )}
           <div className="mt-1.5 h-2 overflow-hidden rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)]">
             <div
               className="h-full rounded-full bg-[var(--royal)] transition-[width] duration-500"
