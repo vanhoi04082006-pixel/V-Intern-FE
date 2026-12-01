@@ -60,7 +60,7 @@ export function SessionSetup({ id, role, permissions }: { id: string; role: "adm
         </div>}
         {projectId && permissions.includes("sprints.manage") && (data.status === "upcoming" || data.status === "active") && <div className="flex flex-wrap gap-2">
           <InkButton variant="outline" onClick={() => setSprintOpen(!sprintOpen)}>{sprintOpen ? "Đóng biểu mẫu Sprint" : "Tạo Sprint cho phiên"}</InkButton>
-          <InkButton variant="royal" onClick={() => setPlanOpen(!planOpen)}>{planOpen ? "Đóng lập kế hoạch" : "Lập kế hoạch AI cho phiên"}</InkButton>
+          <InkButton variant="royal" onClick={() => setPlanOpen(!planOpen)}>{planOpen ? "Đóng lập kế hoạch" : "Lập kế hoạch tự động cho phiên"}</InkButton>
         </div>}
         {projectId && sprintOpen && <NewSessionSprint id={id} projectId={projectId} onCreated={() => { setSprintOpen(false); sprints.reload(); detail.reload(); }} />}
       </SketchCard>

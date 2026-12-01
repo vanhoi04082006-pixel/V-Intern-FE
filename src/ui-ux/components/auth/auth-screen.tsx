@@ -82,7 +82,7 @@ const BENEFITS: { icon: ReactNode; title: string; desc: string }[] = [
   {
     icon: <VTrend size={20} />,
     title: "Phát triển kỹ năng",
-    desc: "AI Mentor đồng hành 24/7",
+    desc: "Trợ lý học tập đồng hành 24/7",
   },
 ];
 

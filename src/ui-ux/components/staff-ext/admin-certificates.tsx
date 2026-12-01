@@ -241,9 +241,7 @@ export default function AdminCertificates() {
       <StaffPageHeader
         eyebrow="Quản trị · chứng nhận"
         title="Chứng nhận"
-        sub="Chứng chỉ hoàn thành V-INTERN-COMPLETE — cấp theo đúng điều kiện, thu hồi có lý do."
         icon={VCertificate}
-        note="chứng chỉ là lời hứa — chỉ cấp khi mọi bằng chứng đã chốt"
         actions={
           <>
             <InkButton variant="outline" size="sm" onClick={() => setVerifyHintOpen(true)}>

@@ -193,8 +193,6 @@ export default function StudentCertificates() {
       <PageHeading
         eyebrow="Năng lực & kết quả"
         title="Chứng nhận"
-        sub="Bằng hoàn thành kỳ thực tập — tải bản PDF, chia sẻ mã xác minh để ai cũng kiểm tra được."
-        margin="mỗi chứng nhận có mã xác minh công khai — ai cũng kiểm tra được"
       />
 
       {/* Điều kiện cấp chứng nhận */}

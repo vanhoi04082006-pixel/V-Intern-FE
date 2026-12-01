@@ -32,7 +32,6 @@ import {
   AvatarStack,
   CodeChip,
   ErrorState,
-  MetaStrip,
   MetricTile,
   MiniBar,
   PageHeading,
@@ -44,7 +43,6 @@ import {
   NoteCard,
   SketchCard,
   formatDateVN,
-  formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
 import { useApp } from "@/ui-ux/lib/store";
 import { useApi } from "@/ui-ux/lib/use-api";
@@ -75,7 +73,6 @@ interface OverviewStats {
 
 export default function InstructorOverview() {
   const navigate = useApp((s) => s.navigate);
-  const user = useApp((s) => s.user);
   const reduced = useReducedMotion();
 
   const dashboard = useApi<InstructorDashboard>(getInstructorDashboard);
@@ -91,7 +88,6 @@ export default function InstructorOverview() {
   const loading = dashboard.loading || sessions.loading || grading.loading || boardLoading;
   const error = dashboard.error ?? sessions.error ?? grading.error ?? boardError;
 
-  const updatedAt = useMemo(() => formatDateTimeVN(new Date().toISOString()), []);
   const sessionList = sessions.data ?? [];
   const activeSessions = sessionList.filter((s) => s.status === "active");
   const pendingItems = (grading.data ?? []).filter((g) => g.status === "pending");
@@ -157,14 +153,6 @@ export default function InstructorOverview() {
       {/* ===== Dải meta + "tuần này" ===== */}
       <div className="space-y-4">
         <PageHeading eyebrow="Sổ tay hành trình · Giảng viên" title="Tổng quan giảng dạy" />
-        <MetaStrip
-          items={[
-            "Giảng viên",
-            ...(user?.name ? [user.name] : []),
-            ...(nextSession ? [nextSession.code] : []),
-            `cập nhật ${updatedAt}`,
-          ]}
-        />
         {/* ===== Phiên và bài nộp cần theo dõi ===== */}
         <FadeIn delay={0.03}>
           <SketchCard hover={false} className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
@@ -230,7 +218,7 @@ export default function InstructorOverview() {
             />
             <MetricTile
               icon={VSparkles}
-              label="Điểm AI trung bình"
+              label="Điểm đánh giá tự động"
               value={`${stats.avgAiScore.toFixed(1)}/10`}
               countUp={{ to: stats.avgAiScore, decimals: 1, suffix: "/10" }}
               sub="bản nháp tham khảo"
@@ -334,7 +322,7 @@ export default function InstructorOverview() {
                         tone={g.aiScore >= 8 ? "green" : g.aiScore >= 6.5 ? "amber" : "red"}
                         className="!px-2 !text-[0.68rem] tabular"
                       >
-                        AI {g.aiScore.toFixed(1)}
+                        Đề xuất {g.aiScore.toFixed(1)}
                       </InkBadge>
                       <VArrowRight
                         size={16}

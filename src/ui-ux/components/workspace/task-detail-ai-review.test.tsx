@@ -34,7 +34,7 @@ it('polls AI and refreshes an automatically returned task without losing a comme
   fireEvent.change(screen.getByLabelText('Nội dung'), { target: { value: 'Bản nháp trao đổi cần giữ.' } });
   await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
   expect(screen.getByRole('heading', { name: 'Nộp bài qua GitHub' })).toBeVisible();
-  expect(screen.getByText('AI yêu cầu sửa bài')).toBeVisible();
+  expect(screen.getByText('Đánh giá tự động yêu cầu sửa bài')).toBeVisible();
   expect(screen.getByText('Tiêu đề trống vẫn được lưu.')).toBeVisible();
   expect(screen.getByLabelText('Nội dung')).toHaveValue('Bản nháp trao đổi cần giữ.');
   const requests = api.listCodeReviews.mock.calls.length;
@@ -46,15 +46,15 @@ it('continues polling when automatic review has not been reserved yet', async ()
   api.listCodeReviews.mockResolvedValueOnce([]).mockResolvedValue([review('awaiting_instructor')]);
   await act(async () => { render(<TaskDetail id={task.id} role="intern" canReview={false} />); });
   await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
-  expect(screen.getByText('AI đề xuất đạt · Chờ giảng viên xác nhận')).toBeVisible();
+  expect(screen.getByText('Đánh giá tự động đề xuất đạt · Chờ giảng viên xác nhận')).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Nộp bài qua GitHub' })).toBeNull();
 });
 
 it.each(['failed', 'inconclusive'])('distinguishes %s from a rejected implementation and stops polling', async (status) => {
   api.listCodeReviews.mockResolvedValue([review(status)]);
   await act(async () => { render(<TaskDetail id={task.id} role="intern" canReview={false} />); });
-  expect(screen.getByText(status === 'failed' ? 'AI gặp lỗi kỹ thuật' : 'Chưa đủ bằng chứng để kết luận')).toBeVisible();
-  expect(screen.queryByText('AI yêu cầu sửa bài')).toBeNull();
+  expect(screen.getByText(status === 'failed' ? 'Đánh giá tự động gặp lỗi kỹ thuật' : 'Chưa đủ bằng chứng để kết luận')).toBeVisible();
+  expect(screen.queryByText('Đánh giá tự động yêu cầu sửa bài')).toBeNull();
   await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
   expect(api.listCodeReviews).toHaveBeenCalledTimes(1);
 });
@@ -70,6 +70,6 @@ it('refreshes task and submission after staff manually runs an AI review', async
   await act(async () => { render(<TaskDetail id={task.id} role="instructor" canReview />); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chạy đánh giá mã' })); });
   expect(api.getTask).toHaveBeenCalledTimes(2);
-  expect(screen.getByText('AI yêu cầu chỉnh sửa')).toBeVisible();
+  expect(screen.getByText('Đánh giá tự động yêu cầu chỉnh sửa')).toBeVisible();
   expect(screen.getByText('Cần chặn tiêu đề trống.')).toBeVisible();
 });

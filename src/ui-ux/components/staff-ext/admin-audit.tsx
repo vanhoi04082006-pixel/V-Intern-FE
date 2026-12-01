@@ -164,9 +164,7 @@ export default function AdminAudit({ initialTab = "logs" }: { initialTab?: "logs
       <StaffPageHeader
         eyebrow="Quản trị · nhật ký"
         title="Nhật ký hệ thống"
-        sub="Audit trail đầy đủ thao tác và feed hoạt động cho dashboard."
         icon={VHistory}
-        note="nhật ký là trí nhớ của hệ thống — mất nó là mất quá khứ"
         actions={
           <InkButton
             variant="outline"

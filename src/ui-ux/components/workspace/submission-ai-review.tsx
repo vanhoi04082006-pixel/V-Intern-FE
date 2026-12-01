@@ -6,11 +6,11 @@ import { InkButton } from '@/ui-ux/components/notebook/reveal';
 
 type CodeReview = Awaited<ReturnType<typeof listCodeReviews>>[number];
 const labels: Record<CodeReview['status'], string> = {
-  running: 'AI đang kiểm tra bài nộp',
-  awaiting_instructor: 'AI đề xuất đạt · Chờ giảng viên xác nhận',
-  needs_changes: 'AI yêu cầu sửa bài',
+  running: 'Đang đánh giá tự động bài nộp',
+  awaiting_instructor: 'Đánh giá tự động đề xuất đạt · Chờ giảng viên xác nhận',
+  needs_changes: 'Đánh giá tự động yêu cầu sửa bài',
   inconclusive: 'Chưa đủ bằng chứng để kết luận',
-  failed: 'AI gặp lỗi kỹ thuật',
+  failed: 'Đánh giá tự động gặp lỗi kỹ thuật',
 };
 
 /** Poll only the AI result. Parent forms keep their draft state and focus. */
@@ -42,7 +42,7 @@ export function SubmissionAiReview({ entry, onSettled }: { entry: TaskSubmission
         }
         if (entry.status === 'submitted') timer = setTimeout(() => void load(), 2000);
       } catch (error) {
-        if (alive) setBundle({ id: entry.id, error: error instanceof Error ? error.message : 'Không tải được kết quả AI.' });
+        if (alive) setBundle({ id: entry.id, error: error instanceof Error ? error.message : 'Không tải được kết quả đánh giá tự động.' });
       }
     }
     void load();
@@ -52,11 +52,11 @@ export function SubmissionAiReview({ entry, onSettled }: { entry: TaskSubmission
   const current = bundle?.id === entry.id ? bundle : null;
   const review = current?.review;
   const technical = review?.status === 'failed' || review?.status === 'inconclusive';
-  return <section aria-label="Đánh giá AI bài nộp" className="space-y-2 border-t border-dashed border-[var(--ink-faint)] pt-3 text-sm">
-    <p className="font-bold" role="status">{review ? labels[review.status] : 'Đang chờ AI kiểm tra bài nộp'}</p>
+  return <section aria-label="Đánh giá tự động bài nộp" className="space-y-2 border-t border-dashed border-[var(--ink-faint)] pt-3 text-sm">
+    <p className="font-bold" role="status">{review ? labels[review.status] : 'Đang chờ đánh giá tự động bài nộp'}</p>
     {current?.error && <div role="alert" className="space-y-2">
       <p>{current.error}</p>
-      <InkButton variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>Thử tải lại đánh giá AI</InkButton>
+      <InkButton variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>Thử tải lại đánh giá tự động</InkButton>
     </div>}
     {technical && <p>Bài nộp vẫn được lưu. Đây chưa phải kết luận bài làm không đạt; giảng viên cần kiểm tra hoặc chạy lại đánh giá.</p>}
     {review?.status === 'needs_changes' && <p>Sửa các vấn đề dưới đây, kiểm thử và nộp lại code để được đánh giá lần nữa.</p>}

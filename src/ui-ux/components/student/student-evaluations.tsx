@@ -290,8 +290,6 @@ export default function StudentEvaluations() {
       <PageHeading
         eyebrow="Năng lực & kết quả"
         title="Đánh giá"
-        sub="Chỉ hiển thị đánh giá chính thức đã chốt — nháp AI nằm trong từng bài nộp."
-        margin="điểm chính thức do giảng viên chốt, không tự động từ AI"
       />
 
       {/* Giải thích luồng đánh giá */}

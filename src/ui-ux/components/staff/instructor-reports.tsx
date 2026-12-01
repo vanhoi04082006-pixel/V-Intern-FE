@@ -223,7 +223,6 @@ export default function InstructorReports() {
       <PageHeading
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Báo cáo"
-        sub="Báo cáo tiến độ từ hệ thống — xem chi tiết và tải PDF/Excel."
       />
       <InkButton variant="royal" onClick={() => setCreateId(crypto.randomUUID())}>Tạo báo cáo</InkButton>
       {createId && <CreateReportDialog requestId={createId} onClose={() => setCreateId("")} onCreated={id => {

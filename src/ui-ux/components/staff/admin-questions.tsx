@@ -456,8 +456,6 @@ export default function AdminQuestions() {
       <StaffPageHeader
         eyebrow="Quản trị · phỏng vấn"
         title="Ngân hàng câu hỏi"
-        sub="Câu hỏi dùng cho phỏng vấn AI tuyển dụng."
-        note="câu hỏi hay là câu hỏi khiến người ta phải suy nghĩ — không phải câu khó nhất"
         actions={
           <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
             <VPlus size={15} /> Thêm câu hỏi

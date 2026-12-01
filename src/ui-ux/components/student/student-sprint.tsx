@@ -33,7 +33,6 @@ import { cn } from "@/ui-ux/lib/utils";
 import {
   Eyebrow,
   InkBadge,
-  MarginNote,
   NoteCard,
   PRIORITY_META,
   SketchCard,
@@ -167,9 +166,6 @@ export default function StudentSprint() {
           </h1>
           <SquiggleUnderline className="mt-1 h-2.5 w-40 text-[var(--royal)]" />
         </div>
-        <MarginNote className="max-w-60">
-          {boardLocked ? "bảng chỉ xem — lịch sử được giữ lại" : "kéo thẻ giữa các cột — thả vào Chờ duyệt để nộp bài"}
-        </MarginNote>
       </header>
 
       {total === 0 ? (

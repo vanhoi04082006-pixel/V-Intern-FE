@@ -76,9 +76,7 @@ export default function InstructorAiPlan(scope: PlanScope = {}) {
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
-        title="Lập kế hoạch AI"
-        sub="Để AI soạn nháp kế hoạch sprint, duyệt lại rồi chốt thành kế hoạch thật."
-        note="AI chỉ soạn nháp — bạn duyệt từng nhiệm vụ trước khi chốt. Điểm mạnh nhất là tiết kiệm thời gian lập kế hoạch lặp lại."
+        title="Lập kế hoạch tự động"
         icon={VBot}
       />
       <SprintAssistant {...scope} />
@@ -130,7 +128,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
         if (plan.status === "ready" && plan.draft) {
           setDraft(plan.draft);
           setRequestId(newRequestId());
-          toast.success("Đã lưu nháp AI. Hãy kiểm tra trước khi chốt.");
+          toast.success("Đã lưu nháp kế hoạch. Hãy kiểm tra trước khi chốt.");
         } else {
           toast.error(plan.error ?? "Kế hoạch chưa sẵn sàng. Xem trạng thái trong thư viện plan.");
         }
@@ -148,7 +146,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
 
   async function runDraft() {
     if (!projectId || !sessionId) {
-      toast.error("Chọn dự án và phiên trước khi nhờ AI soạn.");
+      toast.error("Chọn dự án và phiên trước khi soạn kế hoạch.");
       return;
     }
     setBusy("draft");
@@ -164,7 +162,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
       });
       setDraft(result);
       setRequestId(newRequestId());
-      toast.success("AI đã soạn xong nháp — hãy duyệt rồi chốt.");
+      toast.success("Đã soạn xong bản nháp — hãy duyệt rồi chốt.");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -189,7 +187,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
         ...(planId && { planId }),
         ...(draft.templateVersion !== null && { templateVersion: draft.templateVersion }),
       });
-      toast.success("Đã chốt kế hoạch sprint từ nháp AI.");
+      toast.success("Đã chốt kế hoạch sprint từ bản nháp.");
       setConfirmOpen(false);
       setDraft(null);
       onConfirmed?.();
@@ -229,7 +227,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
       setDraft(plan.draft);
       setPlanId(plan.planId);
       setRequestId(newRequestId());
-      toast.success("Đã tải nháp AI. Hãy kiểm tra trước khi chốt.");
+      toast.success("Đã tải bản nháp. Hãy kiểm tra trước khi chốt.");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -247,10 +245,10 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
           <div>
             <h2 className="text-lg font-extrabold leading-tight">Trợ lý lập Sprint</h2>
             <p className="text-[0.78rem] text-[var(--ink-soft)]">
-              Chọn dự án + phiên, để AI soạn nháp sprint/nhiệm vụ, duyệt rồi chốt.
+              Chọn dự án + phiên, để hệ thống soạn nháp sprint/nhiệm vụ, duyệt rồi chốt.
             </p>
           </div>
-          <InkBadge tone="amber" className="ml-auto" dot>AI giới hạn 5-15 lượt/phút</InkBadge>
+          <InkBadge tone="amber" className="ml-auto" dot>Giới hạn 5-15 lượt/phút</InkBadge>
         </div>
 
         {projects.error ? (
@@ -300,7 +298,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
                 max={8}
                 value={sprintCount}
                 onChange={(e) => setSprintCount(e.target.value)}
-                placeholder="AI tự chọn"
+                placeholder="Tự động chọn"
               />
             </div>
             <div className="space-y-1">
@@ -312,7 +310,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
 
         {scopeMissing && !projects.loading && !sessions.loading && (
           <NoteCard title="Chưa có phạm vi để lập kế hoạch" tone="yellow">
-            Bạn cần có dự án đang quản lý và phiên đang chạy (có ít nhất 1 sinh viên) trước khi AI soạn được kế hoạch.
+            Bạn cần có dự án đang quản lý và phiên đang chạy (có ít nhất 1 sinh viên) trước khi soạn kế hoạch.
             Mở phiên mới ở trang <b>Phiên thực tập</b> hoặc <b>Điều phối phiên</b>.
           </NoteCard>
         )}

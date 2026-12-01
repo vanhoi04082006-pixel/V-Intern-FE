@@ -379,9 +379,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
       <StaffPageHeader
         eyebrow="Quản trị · vận hành"
         title="Vận hành & Cấu hình"
-        sub="Console sức khỏe hệ thống, kho mã, hợp đồng chấm, cấu hình AI và thư đi."
         icon={VSettings}
-        note="hệ thống khỏe là hệ thống báo lỗi sớm — đừng chờ người dùng la"
         actions={
           sysTab === "status" ? (
             <InkButton

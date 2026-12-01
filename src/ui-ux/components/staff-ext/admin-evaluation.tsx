@@ -442,9 +442,7 @@ export default function AdminEvaluation() {
       <StaffPageHeader
         eyebrow="Quản trị · đánh giá"
         title="Chu kỳ đánh giá"
-        sub="Kỳ sprint / giữa kỳ / cuối kỳ cùng bộ tiêu chí chấm và trạng thái vòng đời."
         icon={VClipboardCheck}
-        note="Kỳ chỉ sửa được khi còn là bản nháp — mở kỳ rồi thì khóa chặt."
         actions={
           <>
             <InkBadge tone="neutral" className="tabular">

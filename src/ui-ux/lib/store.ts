@@ -35,13 +35,13 @@ export const NAV_CONFIG: Record<
           { key: "sprint", label: "Sprint Board" },
           { key: "project", label: "Dự án thực tập" },
           { key: "participation", label: "Thời hạn & kỷ luật" },
-          { key: "mentor", label: "AI Mentor" },
+          { key: "mentor", label: "Trợ lý ảo" },
           { key: "github", label: "GitHub" },
         ],
       },
       {
         label: "Tuyển dụng",
-        items: [{ key: "recruitment", label: "Phỏng vấn AI" }],
+        items: [{ key: "recruitment", label: "Phỏng vấn trực tuyến" }],
       },
       {
         label: "Năng lực & kết quả",
@@ -84,8 +84,8 @@ export const NAV_CONFIG: Record<
         ],
       },
       {
-        label: "Trợ lý AI",
-        items: [{ key: "ai-plan", label: "Lập kế hoạch AI" }],
+        label: "Trợ lý lập kế hoạch",
+        items: [{ key: "ai-plan", label: "Lập kế hoạch tự động" }],
       },
       {
         label: "Cá nhân",
@@ -254,6 +254,7 @@ interface AppState {
   user: SessionUser | null;
   route: string;
   sidebarOpen: boolean;
+  sidebarCollapsed: boolean;
   /** Kết quả OAuth GitHub từ BE redirect (?github=connected / ?connected=1) —
    *  màn đích tiêu thụ (toast + reload status) rồi gọi clearGithubCallback. */
   githubCallback: GithubCallback;
@@ -274,6 +275,8 @@ interface AppState {
   /** Điều hướng trong workspace */
   navigate: (route: string, href?: string) => void;
   setSidebarOpen: (open: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebarCollapsed: () => void;
   /** Xóa cờ OAuth GitHub sau khi màn đích đã hiển thị toast. */
   clearGithubCallback: () => void;
 }
@@ -281,12 +284,14 @@ interface AppState {
 /* Cờ giữ trạng thái nội bộ (không phản ánh vào store để tránh render thừa). */
 let hydrated = false;
 let suppressHash = false;
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "v-intern-sidebar-collapsed";
 
 export const useApp = create<AppState>((set, get) => ({
   view: "landing",
   user: null,
   route: "overview",
   sidebarOpen: false,
+  sidebarCollapsed: false,
   githubCallback: null,
   ready: false,
   sessionError: null,
@@ -299,6 +304,9 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       window.localStorage.removeItem("v-intern-session");
       window.localStorage.removeItem("v-intern-token");
+      if (window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1") {
+        set({ sidebarCollapsed: true });
+      }
     } catch { /* Storage may be disabled. */ }
     const location = parseLocation();
     const ghCallback = parseGithubCallback();
@@ -427,6 +435,21 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
+
+  setSidebarCollapsed: (collapsed) => {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0");
+    } catch { /* Storage may be disabled. */ }
+    set({ sidebarCollapsed: collapsed });
+  },
+
+  toggleSidebarCollapsed: () => {
+    const next = !get().sidebarCollapsed;
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? "1" : "0");
+    } catch { /* Storage may be disabled. */ }
+    set({ sidebarCollapsed: next });
+  },
 
   clearGithubCallback: () => set({ githubCallback: null }),
 }));

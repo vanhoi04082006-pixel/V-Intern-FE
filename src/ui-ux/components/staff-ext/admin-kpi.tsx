@@ -440,9 +440,7 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
       <StaffPageHeader
         eyebrow="Quản trị · hiệu suất"
         title="KPI & Lương ảo"
-        sub="Kỳ KPI chuẩn kpi-v1 — tính, chốt, rồi sinh lương ảo vào sổ chung."
         icon={VChartColumn}
-        note="Lương ảo VND_VIRTUAL chỉ để gamification — không phải tiền thật."
         actions={
           <>
             <InkBadge tone="neutral" className="tabular">

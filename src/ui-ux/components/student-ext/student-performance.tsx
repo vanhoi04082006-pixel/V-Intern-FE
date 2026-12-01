@@ -477,8 +477,6 @@ export default function StudentPerformance() {
       <PageHeading
         eyebrow="NĂNG LỰC & KẾT QUẢ"
         title="Năng lực & Khuyến nghị"
-        sub="Bảng chỉ số thật suy ra từ nhiệm vụ, sprint và đánh giá đã chốt — kèm gợi ý luyện tập do AI đọc từ chính số liệu của bạn."
-        margin="null nghĩa là chưa đo được — không phải điểm 0 đâu nhé"
       />
 
       {perfQ.loading && <LoadingPanel rows={2} label="Đang cộng chỉ số..." />}

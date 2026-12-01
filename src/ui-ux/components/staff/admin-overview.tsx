@@ -150,7 +150,6 @@ function UserStatusMini({ status }: { status: AdminUserRow["status"] }) {
 }
 
 export default function AdminOverview() {
-  const user = useApp((s) => s.user);
   const navigate = useApp((s) => s.navigate);
   const reduced = useReducedMotion();
   const [version, setVersion] = useState(0);
@@ -260,7 +259,6 @@ export default function AdminOverview() {
         eyebrow="Vận hành hệ thống"
         title="Trang quản trị"
         icon={VChartColumn}
-        meta={`Quản trị viên · ${user?.name ?? "—"} · cập nhật ${nowLabel}`}
         actions={<InkButton variant="outline" className="min-h-11" onClick={reload}>Tải lại tổng quan</InkButton>}
       />
 

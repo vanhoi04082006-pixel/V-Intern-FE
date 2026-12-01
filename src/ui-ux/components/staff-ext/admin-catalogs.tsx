@@ -423,9 +423,7 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
       <StaffPageHeader
         eyebrow="Quản trị · danh mục"
         title="Danh mục & Vai trò nghề nghiệp"
-        sub="Bộ giá trị dùng chung của hệ thống và danh mục vai trò cho tuyển dụng."
         icon={VStampTool}
-        note="danh mục giống ngăn kéo — thứ gì cũng phải có chỗ để đúng"
         actions={
           tab === "catalogs" ? (
             <>

@@ -665,40 +665,39 @@ function ChatBubble({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: [0.21, 0.47, 0.32, 0.98] }}
-      className={cn("flex items-end gap-2", mine && "flex-row-reverse")}
+      transition={{ duration: 0.22, ease: [0.21, 0.47, 0.32, 0.98] }}
+      className={cn("flex items-end gap-2.5", mine && "flex-row-reverse")}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)]",
+          "grid size-8 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)]",
           mine
             ? "bg-[var(--ink)] text-[var(--paper)]"
             : "bg-[var(--royal)] text-white dark:text-[#101018]",
         )}
       >
-        {mine ? <VUser size={14} /> : <VBot size={14} />}
+        {mine ? <VUser size={15} /> : <VBot size={15} />}
       </span>
       <div
         title={at ? `Lúc ${formatDateTimeVN(at)}` : undefined}
         className={cn(
-          "min-w-0 max-w-[86%] border-2 border-[var(--ink)] px-3 py-2.5 text-[0.86rem] leading-relaxed shadow-ink-2",
+          "min-w-0 max-w-[84%] border-2 border-[var(--ink)] px-4 py-3 text-[0.87rem] leading-relaxed shadow-ink-2 sm:max-w-[74%]",
           mine
-            ? "rounded-[14px_14px_4px_14px] bg-[var(--royal)] text-white dark:text-[#101018]"
-            : "rounded-[4px_14px_14px_14px] bg-[var(--paper-raised)] text-[var(--ink)]",
+            ? "rounded-[16px_16px_4px_16px] bg-[var(--royal)] text-white dark:text-[#101018]"
+            : "rounded-[4px_16px_16px_16px] bg-[var(--paper-raised)] text-[var(--ink)]",
         )}
       >
+        <div
+          className={cn(
+            "mb-1 flex items-center justify-between gap-3 text-[0.64rem] font-bold tracking-wide",
+            mine ? "text-white/80 dark:text-[#101018]/70" : "text-[var(--ink-soft)]",
+          )}
+        >
+          <span>{mine ? "Bạn" : "Người phỏng vấn"}</span>
+          {at && <span className="tabular font-semibold">{shortTimeVN(at)}</span>}
+        </div>
         <MessageBody text={text} inverted={mine} />
-        {at && (
-          <p
-            className={cn(
-              "tabular mt-1 text-right text-[0.6rem]",
-              mine ? "text-white/75 dark:text-[#101018]/60" : "text-[var(--ink-soft)]",
-            )}
-          >
-            {shortTimeVN(at)}
-          </p>
-        )}
       </div>
     </motion.div>
   );
@@ -706,25 +705,28 @@ function ChatBubble({
 
 function TypingBubble() {
   return (
-    <div className="flex items-end gap-2">
+    <div className="flex items-end gap-2.5">
       <span
         aria-hidden="true"
-        className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
+        className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
       >
-        <VBot size={14} />
+        <VBot size={15} />
       </span>
       <div
-        className="sketch-border-thin flex items-center gap-1.5 bg-[var(--paper-raised)] px-3.5 py-3"
+        className="sketch-border-thin flex items-center gap-2.5 rounded-[4px_16px_16px_16px] bg-[var(--paper-raised)] px-4 py-3"
         role="status"
-        aria-label="Người phỏng vấn AI đang soạn"
+        aria-label="Người phỏng vấn đang soạn"
       >
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="h-2 w-2 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
-            style={{ animationDelay: `${i * 0.22}s` }}
-          />
-        ))}
+        <span className="flex items-center gap-1" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="h-2 w-2 animate-blink-dot rounded-full bg-[var(--ink-soft)]"
+              style={{ animationDelay: `${i * 0.22}s` }}
+            />
+          ))}
+        </span>
+        <span className="text-[0.74rem] font-medium text-[var(--ink-soft)]">Đang soạn câu hỏi…</span>
       </div>
     </div>
   );
@@ -819,7 +821,7 @@ function InterviewWaitingScreen({
   const recorded = flow.backendStatus !== null && flow.backendStatus !== "in_progress";
   const steps: Array<{ label: string; state: "done" | "live" | "pending" }> = [
     { label: "Ghi nhận bài nộp và khóa câu trả lời", state: recorded ? "done" : "live" },
-    { label: "AI chấm điểm từng câu theo tiêu chí", state: recorded ? "live" : "pending" },
+    { label: "Đánh giá tự động từng câu theo tiêu chí", state: recorded ? "live" : "pending" },
     { label: "Tổng hợp điểm và quyết định đạt/không đạt", state: "pending" },
   ];
   return (
@@ -832,7 +834,7 @@ function InterviewWaitingScreen({
           </span>
         </div>
         <h2 className="mt-4 text-xl font-extrabold">
-          {flow.phase === "submitting" || !recorded ? "Đang nộp bài…" : "AI đang chấm bài…"}
+          {flow.phase === "submitting" || !recorded ? "Đang nộp bài…" : "Hệ thống đang chấm bài…"}
         </h2>
         <p className="mx-auto mt-1 max-w-md text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
           Bài làm đã được khóa. Giữ tab này mở để xem kết quả ngay khi máy chủ chấm xong — bạn
@@ -1209,11 +1211,19 @@ export function InterviewRoom({
   const [atBottom, setAtBottom] = useState(true);
   const [review, setReview] = useState(false);
   const [pollNonce, setPollNonce] = useState(0);
+  const [mobileRailOpen, setMobileRailOpen] = useState(false);
 
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const forceScrollRef = useRef(true);
   const finishedRef = useRef(onFinished);
+
+  const autoGrowComposer = () => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  };
 
   useEffect(() => {
     finishedRef.current = onFinished;
@@ -1523,6 +1533,7 @@ export function InterviewRoom({
     }
     /* Hiển thị ngay; xác nhận lưu độc lập với việc AI tạo câu tiếp theo. */
     setAnswerText("");
+    if (taRef.current) taRef.current.style.height = "auto";
     setPendingAnswer({ text, saved: true });
     setBusy("next");
     questionsQ.reload();
@@ -1655,14 +1666,14 @@ export function InterviewRoom({
   const meta = interviewStatusMeta(session.status);
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-10.5rem)] lg:min-h-[30rem]">
+    <div className="flex flex-col gap-3.5 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[34rem]">
       {/* Thanh tiêu đề phòng */}
-      <header className="flex shrink-0 flex-wrap items-center gap-2.5">
+      <header className="flex shrink-0 flex-wrap items-center gap-3">
         <InkButton variant="ghost" size="sm" onClick={onExit} aria-label="Về hub phỏng vấn">
           <VArrowLeft size={16} /> Hub
         </InkButton>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow">PHÒNG PHỎNG VẤN AI · LẦN {session.attemptNumber ?? "?"}</p>
+          <p className="eyebrow">PHÒNG PHỎNG VẤN TRỰC TUYẾN · LẦN {session.attemptNumber ?? "?"}</p>
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
             Vai trò {session.roleCode ?? "—"}
             <InkBadge tone={meta.tone} dot={live}>
@@ -1678,7 +1689,7 @@ export function InterviewRoom({
         {live && secondsLeft !== null && (
           <div
             className={cn(
-              "tabular flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-[0.88rem] font-extrabold",
+              "tabular flex items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-[0.88rem] font-extrabold shadow-ink-2",
               secondsLeft <= 300
                 ? "border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]"
                 : "border-[var(--ink)] bg-[var(--paper-raised)]",
@@ -1691,19 +1702,40 @@ export function InterviewRoom({
         )}
       </header>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      {/* Thanh tiến độ gọn trên mobile/tablet nhỏ */}
+      <div className="flex items-center justify-between gap-3 rounded-[12px_14px_12px_14px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-2.5 shadow-ink-2 lg:hidden">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between text-[0.74rem] font-bold">
+            <span className="text-[var(--ink-soft)]">Tiến độ câu hỏi</span>
+            <span className="tabular">{answered}/{totalQ || "?"}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full border border-[var(--ink)] bg-[var(--paper)]">
+            <div className="h-full rounded-full bg-[var(--royal)] transition-[width] duration-500" style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+        <InkButton
+          variant="outline"
+          size="sm"
+          onClick={() => setMobileRailOpen((open) => !open)}
+          aria-expanded={mobileRailOpen}
+        >
+          {mobileRailOpen ? "Ẩn danh sách" : "Xem câu hỏi"}
+        </InkButton>
+      </div>
+
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18.5rem]">
         {/* ------------------------- Cột chat ------------------------- */}
-        <section className="flex min-h-[26rem] min-w-0 flex-col overflow-hidden rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:min-h-0">
-          <div className="flex shrink-0 items-center gap-2 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-3 py-2">
+        <section className="flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:min-h-0">
+          <div className="flex shrink-0 items-center gap-2.5 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] bg-[var(--paper)] px-4 py-3">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
+              className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]"
             >
-              <VBot size={14} />
+              <VBot size={15} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[0.78rem] font-extrabold">Người phỏng vấn AI</p>
-              <p className="truncate text-[0.65rem] text-[var(--ink-soft)]">
+              <p className="truncate text-[0.82rem] font-extrabold">Người phỏng vấn trực tuyến</p>
+              <p className="truncate text-[0.68rem] text-[var(--ink-soft)]">
                 {!live
                   ? "Phiên đã đóng — chỉ xem lại"
                   : allAnswered && !currentQ
@@ -1733,12 +1765,12 @@ export function InterviewRoom({
               ref={scrollRef}
               role="log"
               aria-live="polite"
-              aria-label="Hội thoại với người phỏng vấn AI"
+              aria-label="Hội thoại phỏng vấn trực tuyến"
               onScroll={(event) => {
                 const el = event.currentTarget;
                 setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 64);
               }}
-              className="paper-grid h-full space-y-3 overflow-y-auto p-3 [scrollbar-width:thin] sm:p-4"
+              className="paper-grid h-full space-y-4 overflow-y-auto p-4 [scrollbar-width:thin] sm:p-5"
             >
               <AnimatePresence initial={false}>
                 {messages.map((m) => (
@@ -1759,7 +1791,7 @@ export function InterviewRoom({
               )}
 
               {needQuestion && (
-                <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <div className="flex flex-col items-center gap-3 py-10 text-center">
                   <span className="grid size-14 place-items-center rounded-[14px_17px_15px_16px] border-2 border-[var(--ink)] bg-[var(--royal)] text-white shadow-ink-3 dark:text-[#101018]">
                     <VBot size={26} />
                   </span>
@@ -1778,13 +1810,13 @@ export function InterviewRoom({
               {aiFailed && live && (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--danger)_55%,transparent)] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] p-3"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--danger)_55%,transparent)] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] p-3.5"
                 >
                   <VAlert size={16} className="shrink-0 text-[var(--danger)]" />
                   <p className="min-w-0 flex-1 text-[0.8rem] font-semibold leading-relaxed">
                     Câu hỏi chưa tạo được
-                    {currentQ?.errorCode ? ` (mã ${currentQ.errorCode})` : ""} — dịch vụ AI đang
-                    bận. Câu trả lời trước của bạn vẫn được giữ.
+                    {currentQ?.errorCode ? ` (mã ${currentQ.errorCode})` : ""} — dịch vụ tạo câu
+                    hỏi đang bận. Câu trả lời trước của bạn vẫn được giữ.
                   </p>
                   <InkButton variant="outline" size="sm" onClick={askNext} disabled={busyAny}>
                     <VRefresh size={14} /> Thử lại
@@ -1797,7 +1829,7 @@ export function InterviewRoom({
               <button
                 type="button"
                 onClick={() => scrollToLatest()}
-                className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3 py-1.5 text-[0.75rem] font-bold shadow-ink-2"
+                className="focus-ink absolute bottom-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-1.5 text-[0.75rem] font-bold shadow-ink-2 transition-transform hover:-translate-y-0.5"
               >
                 <VChevronDown size={14} /> Về mới nhất
               </button>
@@ -1805,23 +1837,31 @@ export function InterviewRoom({
           </div>
 
           {/* Ô trả lời + hành động */}
-          <div className="shrink-0 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-2.5 sm:p-3">
+          <div className="shrink-0 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] bg-[var(--paper)] p-3 sm:p-4">
             {live && questionReady && (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <InkBadge tone={isFollowUp ? "amber" : "blue"}>
                     {isFollowUp ? "Hỏi thêm" : `Câu ${currentQ?.position ?? "?"}/${totalQ || "?"}`}
                   </InkBadge>
                   {currentPhase && <InkBadge tone={currentPhase.tone}>{currentPhase.label}</InkBadge>}
-                  <span className="tabular ml-auto text-[0.66rem] text-[var(--ink-faint)]">
+                  <span
+                    className={cn(
+                      "tabular ml-auto text-[0.68rem] font-semibold",
+                      answerText.length >= 4500 ? "text-[var(--warning)]" : "text-[var(--ink-faint)]",
+                    )}
+                  >
                     {answerText.length}/5000
                   </span>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-2.5">
                   <textarea
                     ref={taRef}
                     value={answerText}
-                    onChange={(event) => setAnswerText(event.target.value.slice(0, 5000))}
+                    onChange={(event) => {
+                      setAnswerText(event.target.value.slice(0, 5000));
+                      autoGrowComposer();
+                    }}
                     disabled={busyAny}
                     onKeyDown={(event) => {
                       if (
@@ -1841,7 +1881,7 @@ export function InterviewRoom({
                         : "Viết câu trả lời của bạn — càng cụ thể càng tốt…"
                     }
                     aria-label="Ô câu trả lời phỏng vấn"
-                    className="focus-ink max-h-40 min-h-12 w-full min-w-0 flex-1 resize-none overflow-y-auto rounded-[12px_14px_12px_14px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[0.86rem] leading-snug outline-none placeholder:text-[var(--ink-faint)] disabled:cursor-wait disabled:opacity-70 [scrollbar-width:thin]"
+                    className="focus-ink max-h-44 min-h-[3.25rem] w-full min-w-0 flex-1 resize-none overflow-y-auto rounded-[12px_14px_12px_14px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-2.5 text-[0.87rem] leading-relaxed outline-none placeholder:text-[var(--ink-faint)] disabled:cursor-wait disabled:opacity-70 [scrollbar-width:thin]"
                   />
                   <InkButton
                     variant="royal"
@@ -1849,13 +1889,19 @@ export function InterviewRoom({
                     onClick={saveAnswer}
                     disabled={!canSend}
                     aria-label="Gửi câu trả lời"
-                    className="shrink-0"
+                    className="min-h-[3.25rem] shrink-0 px-4"
                   >
-                    <VSend size={16} />
-                    <span className="hidden sm:inline">Gửi</span>
+                    {busy === "save" || busy === "next" ? (
+                      <span className="spinner-ink" aria-hidden="true" />
+                    ) : (
+                      <VSend size={16} />
+                    )}
+                    <span className="hidden sm:inline">
+                      {busy === "save" ? "Đang lưu…" : busy === "next" ? "Đang gửi…" : "Gửi"}
+                    </span>
                   </InkButton>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.66rem] text-[var(--ink-faint)]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-[var(--ink-faint)]">
                   <span>
                     <b>Enter</b> gửi · <b>Shift+Enter</b> xuống dòng
                   </span>
@@ -1870,14 +1916,22 @@ export function InterviewRoom({
                   )}
                 </div>
                 {clarifyOpen && !isFollowUp && (
-                  <div className="flex flex-wrap items-end gap-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_38%,transparent)] bg-[var(--paper)] p-2">
+                  <div className="flex flex-wrap items-end gap-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_38%,transparent)] bg-[var(--paper-raised)] p-2.5">
                     <input
                       value={clarifyText}
                       onChange={(event) => setClarifyText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setClarifyOpen(false);
+                        } else if (event.key === "Enter" && !busyAny) {
+                          event.preventDefault();
+                          void askClarify();
+                        }
+                      }}
                       maxLength={300}
                       placeholder="Nhập phần bạn chưa rõ (không bắt buộc)…"
                       aria-label="Nhập yêu cầu làm rõ câu hỏi"
-                      className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 py-1.5 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
+                      className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-1.5 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
                     />
                     <InkButton variant="outline" size="sm" onClick={askClarify} disabled={busyAny}>
                       <VInfo size={14} /> {busy === "clarify" ? "Đang hỏi…" : "Làm rõ"}
@@ -1888,13 +1942,13 @@ export function InterviewRoom({
             )}
 
             {live && allAnswered && !currentQ && (
-              <div className="flex flex-wrap items-center gap-2.5">
-                <p className="min-w-0 flex-1 text-[0.8rem] font-semibold leading-relaxed">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="min-w-0 flex-1 text-[0.82rem] font-semibold leading-relaxed">
                   Bạn đã trả lời đủ{" "}
                   <b className="tabular">
                     {answered}/{totalQ}
                   </b>{" "}
-                  câu. Nộp bài để AI chấm điểm.
+                  câu. Nộp bài để hệ thống đánh giá tự động.
                 </p>
                 <InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}>
                   <VFlag size={14} /> Nộp bài
@@ -1917,7 +1971,7 @@ export function InterviewRoom({
                 </span>
                 {aiFailed
                   ? "Không tạo được câu hỏi — bấm “Thử lại” ở trên."
-                  : "AI đang chuẩn bị câu hỏi tiếp theo…"}
+                  : "Đang chuẩn bị câu hỏi tiếp theo…"}
               </p>
             )}
 
@@ -1930,7 +1984,12 @@ export function InterviewRoom({
         </section>
 
         {/* ------------------------- Sidebar phải ------------------------- */}
-        <aside className="min-h-0 overflow-y-auto rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 shadow-ink-2 [scrollbar-width:thin]">
+        <aside
+          className={cn(
+            "min-h-0 overflow-y-auto rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 shadow-ink-2 [scrollbar-width:thin] lg:block",
+            mobileRailOpen ? "block" : "hidden",
+          )}
+        >
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-[0.68rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
               Tiến độ câu chính
@@ -2018,12 +2077,12 @@ export function InterviewRoom({
       <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="max-w-md border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-ink-6"
+          className="rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 shadow-ink-6 sm:max-w-lg"
         >
           <DialogHeader className="text-left">
-            <DialogTitle className="font-hand text-xl">Nộp bài phỏng vấn?</DialogTitle>
+            <DialogTitle className="font-hand text-2xl">Nộp bài phỏng vấn?</DialogTitle>
           </DialogHeader>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <dl className="mt-2 grid grid-cols-3 gap-2.5 text-center">
             {[
               { label: "Đã trả lời", value: `${answered}/${totalQ || "?"}` },
               { label: "Hỏi thêm", value: String(followUpCount) },
@@ -2173,10 +2232,8 @@ export default function StudentRecruitment() {
   return (
     <div className="space-y-5">
       <PageHeading
-        eyebrow="TUYỂN DỤNG · PHỎNG VẤN AI"
-        title="Phỏng vấn AI"
-        sub="Buổi phỏng vấn 10 câu hỏi với người phỏng vấn AI — 2 giới thiệu, 6 chuyên môn theo vai trò, 2 tiếng Anh. Mỗi tài khoản có tối đa 3 lượt thử."
-        margin="trả lời tự nhiên như đang trò chuyện — AI chấm cả cách diễn đạt"
+        eyebrow="TUYỂN DỤNG · PHỎNG VẤN TRỰC TUYẾN"
+        title="Phỏng vấn trực tuyến"
       />
 
       {managed && <SketchCard hover={false} className="space-y-2 p-5">
@@ -2253,7 +2310,7 @@ export default function StudentRecruitment() {
       <div className="grid gap-4 md:grid-cols-2">
         <NoteCard title="Mẹo cho buổi phỏng vấn" tone="mint" tapeVariant="mint" rotate={-0.8}>
           Đọc kỹ câu hỏi, trả lời đúng trọng tâm và kèm ví dụ. Nếu chưa hiểu, bấm{" "}
-          <b>Làm rõ</b> — AI sẽ diễn giải lại thay vì để bạn đoán mò.
+          <b>Làm rõ</b> — hệ thống sẽ diễn giải lại thay vì để bạn đoán mò.
         </NoteCard>
         <NoteCard title="Đồng hồ & lượt thử" tone="pink" rotate={0.7}>
           Phiên kéo dài <b>30 phút</b> theo đồng hồ máy chủ — quá hạn là mất lượt. Bạn có{" "}
@@ -2265,17 +2322,17 @@ export default function StudentRecruitment() {
       <Dialog open={startOpen} onOpenChange={setStartOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="max-w-sm border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-ink-6"
+          className="rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 shadow-ink-6 sm:max-w-md"
         >
           <DialogHeader className="text-left">
-            <DialogTitle className="font-hand text-xl">Bắt đầu phiên phỏng vấn mới?</DialogTitle>
+            <DialogTitle className="font-hand text-2xl">Bắt đầu phiên phỏng vấn mới?</DialogTitle>
           </DialogHeader>
-          <p className="text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
+          <p className="mt-1 text-[0.86rem] leading-relaxed text-[var(--ink-soft)]">
             Mỗi phiên mở là <b>1 lượt thử</b> (bạn còn{" "}
             <b className="tabular">{me?.attemptsRemaining ?? "?"}</b> lượt sau lần này) và đồng hồ
             30 phút bắt đầu chạy ngay. Đảm bảo mạng ổn định và sẵn sàng trước khi bấm.
           </p>
-          <div className="mt-4 flex flex-wrap justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap justify-end gap-2.5">
             <InkButton variant="ghost" size="sm" onClick={() => setStartOpen(false)}>
               Để sau
             </InkButton>

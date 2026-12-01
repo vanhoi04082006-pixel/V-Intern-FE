@@ -15,7 +15,7 @@ import { SubmissionAiReview } from "./submission-ai-review";
 const reviewLabels: Record<(typeof rubricKeys)[number], string> = {
   functional: "Đúng chức năng", quality: "Chất lượng mã", testing: "Kiểm thử", errors: "Xử lý lỗi", security: "Bảo mật", dod: "Tiêu chí hoàn thành",
 };
-const submissionLabels = { submitted: "Chờ duyệt", approved: "Đã duyệt", rework: "Cần sửa", ai_rework: "AI yêu cầu chỉnh sửa", withdrawn: "Đã rút" };
+const submissionLabels = { submitted: "Chờ duyệt", approved: "Đã duyệt", rework: "Cần sửa", ai_rework: "Đánh giá tự động yêu cầu chỉnh sửa", withdrawn: "Đã rút" };
 
 export function TaskDetail({ id, role, canReview, canManage = false }: { id: string; role: "intern" | "instructor" | "admin"; canReview: boolean; canManage?: boolean }) {
   const task = useApi(() => getTask(id), [id]);
@@ -191,7 +191,7 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
 
   return <div className="space-y-4 border-t border-[var(--ink-faint)] pt-3">
     {reviews.loading ? <PencilLines rows={1} /> : reviews.error ? <SectionError message={reviews.error} onRetry={reviews.reload} /> : latest && <div className="space-y-1 text-sm">
-      <p>AI {latest.result?.summary ?? latest.status}</p>
+      <p>Đánh giá tự động: {latest.result?.summary ?? latest.status}</p>
       {latest.evidence?.tests && <p>Kiểm thử {latest.evidence.tests.summary} · {latest.evidence.tests.passed} đạt · {latest.evidence.tests.failed} lỗi</p>}
       {latest.result?.findings.map((finding, index) => <p key={index}>{finding.file}:{finding.line} · {finding.message}</p>)}
     </div>}

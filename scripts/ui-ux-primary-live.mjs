@@ -68,7 +68,7 @@ try {
         for await (const chunk of await download.createReadStream()) chunks.push(chunk);
         const files = Object.keys(unzipSync(Buffer.concat(chunks))).sort();
         assert.deepEqual(files, ["README.md", "data/sample.json", "demo.cjs", "package.json", "src/model.cjs", "test/acceptance.test.cjs"]);
-        await guide.getByRole("link", { name: "Quay lại thư viện mẫu" }).click();
+        await page.getByRole("link", { name: "Quay lại thư viện mẫu" }).click();
         await page.getByRole("heading", { name: "Dự án & Thư viện mẫu" }).waitFor();
       }
       const response = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/auth/logout") && r.request().method() === "POST");

@@ -237,7 +237,6 @@ export default function StaffNotifications() {
       <StaffPageHeader
         eyebrow="Hộp thư"
         title="Thông báo"
-        meta={`Đồng bộ với chuông hệ thống · ${items.length} thông báo`}
         actions={
           <InkButton
             variant="outline"

@@ -156,7 +156,7 @@ export default function StudentMentor() {
     }
   };
 
-  if (loading || (!convs && !error)) return <LoadingBlocks label="Đang mở hộp thoại AI Mentor…" />;
+  if (loading || (!convs && !error)) return <LoadingBlocks label="Đang mở hộp thoại trợ lý ảo…" />;
   if (error) return <ErrorNote message={error} onRetry={reload} />;
 
   const showTip = !tipDismissed && (!active || !active.messages.some((m) => m.from === "me"));
@@ -165,11 +165,10 @@ export default function StudentMentor() {
     <div className="space-y-4">
       <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <Eyebrow>AI MENTOR · TRỢ LÝ TRỰC 24/7</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">AI Mentor</h1>
+          <Eyebrow>TRỢ LÝ ẢO · HỖ TRỢ TRỰC TUYẾN 24/7</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">Trợ lý ảo</h1>
           <SquiggleUnderline className="mt-1 h-2.5 w-36 text-[var(--royal)]" />
         </div>
-        <MarginNote className="max-w-56">hỏi nhỏ nhận gợi ý lớn — không cần đặt lịch</MarginNote>
       </header>
 
       <SketchCard hover={false} className="overflow-hidden">
@@ -248,7 +247,7 @@ export default function StudentMentor() {
                       {unread && (
                         <span
                           role="img"
-                          aria-label="Hội thoại có tin nhắn mới từ AI Mentor"
+                          aria-label="Hội thoại có tin nhắn mới từ trợ lý ảo"
                           className="ws-dot mt-0.5 shrink-0"
                           style={{ background: "var(--royal)", borderColor: "var(--royal)" }}
                         />
@@ -303,10 +302,10 @@ export default function StudentMentor() {
                     <p className="truncate text-[0.9rem] font-bold text-[var(--ink)]">{active.title}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[0.7rem] font-semibold text-[var(--ink-soft)]">
                       <span className="ws-dot animate-blink-dot" style={{ background: "var(--success)" }} aria-hidden="true" />
-                      AI Mentor · trực 24/7
+                      Trợ lý học tập · trực 24/7
                     </p>
                   </div>
-                  <MarginNote className="hidden max-w-48 text-[0.8rem] lg:block">gợi ý của AI chỉ để tham khảo</MarginNote>
+                  <MarginNote className="hidden max-w-48 text-[0.8rem] lg:block">gợi ý tham khảo cho việc học</MarginNote>
                 </header>
 
                 {showTip && (
@@ -329,7 +328,7 @@ export default function StudentMentor() {
                 <div
                   ref={scrollRef}
                   role="log"
-                  aria-label="Nội dung hội thoại với AI Mentor"
+                  aria-label="Nội dung hội thoại với trợ lý ảo"
                   className="paper-grid min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-width:thin]"
                 >
                   <AnimatePresence initial={false}>
@@ -350,7 +349,7 @@ export default function StudentMentor() {
                             style={{ animationDelay: `${i * 0.22}s` }}
                           />
                         ))}
-                        <span className="sr-only">AI Mentor đang soạn trả lời</span>
+                        <span className="sr-only">Trợ lý ảo đang soạn trả lời</span>
                       </div>
                     </div>
                   )}
@@ -388,8 +387,8 @@ export default function StudentMentor() {
                           void send();
                         }
                       }}
-                      placeholder="Nhập câu hỏi cho AI Mentor…"
-                      aria-label="Nhập câu hỏi cho AI Mentor"
+                      placeholder="Nhập câu hỏi cho trợ lý ảo…"
+                      aria-label="Nhập câu hỏi cho trợ lý ảo"
                       className="focus-ink max-h-30 min-h-10.5 w-full min-w-0 flex-1 resize-none rounded-[10px_12px_11px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[0.85rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
                     />
                     <InkButton
@@ -397,14 +396,14 @@ export default function StudentMentor() {
                       size="md"
                       onClick={() => void send()}
                       disabled={!input.trim() || typing}
-                      aria-label="Gửi tin nhắn cho AI Mentor"
+                      aria-label="Gửi tin nhắn cho trợ lý ảo"
                       className="ink-ripple"
                     >
                       {typing ? <span className="spinner-ink" aria-hidden="true" /> : <VSend size={16} />} Gửi
                     </InkButton>
                   </div>
                   <p className="mt-1.5 text-[0.65rem] text-[var(--ink-faint)]">
-                    Enter để gửi · Shift+Enter xuống dòng — AI soạn trong vài giây
+                    Enter để gửi · Shift+Enter xuống dòng — hệ thống soạn trong vài giây
                   </p>
                 </div>
               </>

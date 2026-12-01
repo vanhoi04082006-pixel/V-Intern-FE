@@ -107,8 +107,6 @@ export default function InstructorEvaluation() {
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Chu kỳ đánh giá"
-        sub="Chấm điểm theo tiêu chí, xin gợi ý AI và chốt kết quả từng sinh viên."
-        note="Điểm tổng luôn được hệ thống tính lại theo trọng số — bạn chỉ chấm từng tiêu chí."
         icon={VClipboardCheck}
       />
       <ChipGroup

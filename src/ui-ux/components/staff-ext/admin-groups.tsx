@@ -320,9 +320,7 @@ export default function AdminGroups() {
       <StaffPageHeader
         eyebrow="Quản trị · truy cập"
         title="Nhóm & Phân quyền"
-        sub="Gom người dùng thành nhóm, gán vai trò cho cả nhóm và soi ma trận quyền hệ thống."
         icon={VUsers}
-        note="Gán vai trò theo nhóm khi nhiều người cùng cần một bộ quyền."
         actions={
           <>
             <InkBadge tone="neutral" className="tabular">
