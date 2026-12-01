@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { addTaskComment, getComments, getHistory, getTask, statusLabels, updateOwnTask, type Task } from "@/lib/api/work";
 import { confirmCodeReview, listCodeReviews, listSubmissions, rubricKeys, runCodeReview, submitCode, withdrawCode, type ReviewRubric, type TaskSubmission } from "@/lib/api/submissions";
 import { getTaskSpec } from "@/lib/api/templates";
@@ -178,13 +178,15 @@ function ManageTask({ task, returnPath, reload }: { task: Task; returnPath: stri
   </SketchCard>;
 }
 
-function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmission; version: number; reload: () => void }) {
+export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmission; version: number; reload: () => void }) {
   const reviews = useApi(() => listCodeReviews(entry.id), [entry.id]);
   const action = useLiveAction(() => { reviews.reload(); reload(); });
   const save = useLiveAction(reload);
   const [feedback, setFeedback] = useState("");
   const [reason, setReason] = useState("");
   const [penalty, setPenalty] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const formId = useId();
   const latest = reviews.data?.find(review => review.headSha === entry.headSha);
 
   return <div className="space-y-4 border-t border-[var(--ink-faint)] pt-3">
@@ -195,20 +197,47 @@ function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmission; v
     </div>}
     <div className="flex flex-wrap gap-2"><InkButton variant="outline" size="sm" disabled={action.busy || !entry.headSha} onClick={() => void action.run(() => runCodeReview(entry.id), "Đã gửi yêu cầu đánh giá mã.")}>Chạy đánh giá mã</InkButton><InkButton variant="ghost" size="sm" onClick={reviews.reload}>Tải lại đánh giá</InkButton></div>
     <ActionError message={action.error} />
-    <form className="space-y-3" key={latest?.id ?? "manual"} onSubmit={(e) => {
+    <form className="space-y-3" noValidate key={latest?.id ?? "manual"} onChange={() => setValidationError(null)} onSubmit={(e) => {
       e.preventDefault();
       const fields = new FormData(e.currentTarget);
+      const invalidScore = rubricKeys.find(key => {
+        const raw = String(fields.get(key) ?? "").trim();
+        const value = Number(raw);
+        return !raw || !Number.isFinite(value) || value < 0 || value > 100 || Number(value.toFixed(1)) !== value;
+      });
+      if (invalidScore) {
+        setValidationError(`${reviewLabels[invalidScore]}: nhập điểm từ 0 đến 100, tối đa 1 chữ số thập phân.`);
+        return;
+      }
+      const trimmedFeedback = feedback.trim();
+      const trimmedReason = reason.trim();
+      if (trimmedFeedback.length < 10 || trimmedFeedback.length > 4000) {
+        setValidationError("Nhận xét cần từ 10 đến 4.000 ký tự (không tính khoảng trắng ở hai đầu).");
+        return;
+      }
+      if (trimmedReason && (trimmedReason.length < 30 || trimmedReason.length > 2000)) {
+        setValidationError("Lý do chấm thủ công cần từ 30 đến 2.000 ký tự (không tính khoảng trắng ở hai đầu).");
+        return;
+      }
+      const penaltyValue = Number(penalty);
+      if (penalty !== "" && (!Number.isFinite(penaltyValue) || penaltyValue < 0 || penaltyValue > 100 || Number(penaltyValue.toFixed(2)) !== penaltyValue)) {
+        setValidationError("Điểm trừ đi muộn cần từ 0 đến 100, tối đa 2 chữ số thập phân.");
+        return;
+      }
+      setValidationError(null);
       const rubric = Object.fromEntries(rubricKeys.map(key => [key, Number(fields.get(key))])) as ReviewRubric;
-      void save.run(() => confirmCodeReview(entry.id, { rubric, feedback: feedback.trim(), taskVersion: version, ...(reason.trim() && { overrideReason: reason.trim() }), ...(penalty !== "" && { confirmedLatePenalty: Number(penalty) }) }), "Đã lưu quyết định của giảng viên.");
+      void save.run(() => confirmCodeReview(entry.id, { rubric, feedback: trimmedFeedback, taskVersion: version, ...(trimmedReason && { overrideReason: trimmedReason }), ...(penalty !== "" && { confirmedLatePenalty: penaltyValue }) }), "Đã lưu quyết định của giảng viên.");
     }}>
       <fieldset className="grid gap-2 sm:grid-cols-3" disabled={save.busy}>
         <legend className="mb-2 text-sm font-bold">Điểm theo tiêu chí (0–100)</legend>
-        {rubricKeys.map(key => <label key={key} className="grid gap-1 text-sm">{reviewLabels[key]}<SketchInput name={key} type="number" min={0} max={100} step="any" defaultValue={latest?.result?.rubric[key]} required /></label>)}
+        {rubricKeys.map(key => <label key={key} className="grid gap-1 text-sm">{reviewLabels[key]}<SketchInput name={key} type="number" min={0} max={100} step={0.1} defaultValue={latest?.result?.rubric[key]} required /></label>)}
       </fieldset>
-      <label className="grid gap-1 text-sm">Nhận xét<SketchTextarea value={feedback} onChange={e => setFeedback(e.target.value)} required /></label>
-      <label className="grid gap-1 text-sm">Lý do chấm thủ công (khi cần)<SketchInput value={reason} onChange={e => setReason(e.target.value)} /></label>
-      {entry.latePenalty != null && <label className="grid gap-1 text-sm">Xác nhận điểm trừ đi muộn<SketchInput type="number" min={0} max={100} step="any" value={penalty} onChange={e => setPenalty(e.target.value)} /></label>}
-      <ActionError message={save.error} />
+      <label className="grid gap-1 text-sm">Nhận xét<SketchTextarea value={feedback} onChange={e => setFeedback(e.target.value)} minLength={10} maxLength={4000} aria-describedby={`${formId}-feedback`} required /></label>
+      <p id={`${formId}-feedback`} className="text-xs text-[var(--ink-muted)]">Từ 10 đến 4.000 ký tự, không tính khoảng trắng ở hai đầu.</p>
+      <label className="grid gap-1 text-sm">Lý do chấm thủ công (khi cần)<SketchInput value={reason} onChange={e => setReason(e.target.value)} minLength={30} maxLength={2000} aria-describedby={`${formId}-reason`} /></label>
+      <p id={`${formId}-reason`} className="text-xs text-[var(--ink-muted)]">Nếu nhập, cần từ 30 đến 2.000 ký tự. Khi duyệt bài chưa có kết quả AI đủ điều kiện, máy chủ yêu cầu lý do này.</p>
+      {entry.latePenalty != null && <label className="grid gap-1 text-sm">Xác nhận điểm trừ đi muộn<SketchInput type="number" min={0} max={100} step={0.01} value={penalty} onChange={e => setPenalty(e.target.value)} /></label>}
+      <ActionError message={validationError ?? save.error} />
       <InkButton variant="royal" type="submit" disabled={save.busy || !feedback.trim()}>Xác nhận đánh giá</InkButton>
     </form>
   </div>;
