@@ -1,5 +1,5 @@
 import { request } from "./client";
-import { array, nullable, number, oneOf, record, string } from "./parse";
+import { array, boolean, nullable, number, oneOf, record, string } from "./parse";
 export function parseConversation(value: unknown) {
   const v = record(value);
   return {
@@ -19,6 +19,9 @@ export function parseMessage(value: unknown) {
     content: string(v.content),
     aiRunId: nullable(v.aiRunId, string),
     createdAt: string(v.createdAt),
+    generationState: v.generationState === undefined ? null : nullable(v.generationState,
+      (state) => oneOf(state, ["queued", "generating", "succeeded", "failed", "unknown", "cancelled"])),
+    requestId: v.requestId === undefined ? null : nullable(v.requestId, string),
   };
 }
 export function parseConversationPage(value: unknown) {
@@ -38,6 +41,7 @@ export function parseMentorDetail(value: unknown) {
   return {
     conversation: parseConversation(v.conversation),
     messages: array(v.messages, parseMessage),
+    orderingEnabled: v.orderingEnabled === undefined ? false : boolean(v.orderingEnabled),
   };
 }
 const base = "/intern/me/ai-mentor/conversations";
@@ -62,7 +66,8 @@ export const archiveConversation = (id: string) =>
   request(`${base}/${encodeURIComponent(id)}/archive`, parseConversation, {
     method: "POST",
   });
-export const sendMentorMessage = (id: string, content: string, taskId?: string) =>
+export interface MentorSendIdentity { requestId?: string; retryMessageId?: string }
+export const sendMentorMessage = (id: string, content: string, taskId?: string, identity?: MentorSendIdentity) =>
   request(
     `${base}/${encodeURIComponent(id)}/messages`,
     (value) => {
@@ -75,5 +80,11 @@ export const sendMentorMessage = (id: string, content: string, taskId?: string) 
         followUps: array(v.followUps, string),
       };
     },
-    { method: "POST", body: { content, ...(taskId ? { taskId } : {}) } },
+    { method: "POST", body: { content, ...(taskId ? { taskId } : {}),
+      ...(identity?.requestId ? { requestId: identity.requestId } : {}),
+      ...(identity?.retryMessageId ? { retryMessageId: identity.retryMessageId } : {}),
+    } },
   );
+export const cancelMentorMessage = (conversationId: string, messageId: string) =>
+  request(`${base}/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/cancel`,
+    (value) => ({ status: string(record(value).status) }), { method: "POST" });

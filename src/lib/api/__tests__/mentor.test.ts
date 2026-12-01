@@ -4,6 +4,7 @@ import {
   parseConversationPage,
   parseMentorDetail,
   sendMentorMessage,
+  cancelMentorMessage,
 } from "../mentor";
 import { request } from "../client";
 vi.mock("../client", () => ({ request: vi.fn() }));
@@ -52,6 +53,29 @@ describe("Mentor actual Nest contract", () => {
       "/intern/me/ai-mentor/conversations/c/messages",
       expect.any(Function),
       { method: "POST", body: { content: "Giúp tôi với task" } },
+    );
+  });
+  it("preserves an opaque send identity and optional saved-turn identity", async () => {
+    await sendMentorMessage("c", "Question", "task", { requestId: "intent-1", retryMessageId: "saved-1" });
+    expect(request).toHaveBeenLastCalledWith(
+      "/intern/me/ai-mentor/conversations/c/messages", expect.any(Function),
+      { method: "POST", body: { content: "Question", taskId: "task", requestId: "intent-1", retryMessageId: "saved-1" } },
+    );
+  });
+  it("parses server ordering capability and bounded generation state without exposing lease metadata", () => {
+    const detail = parseMentorDetail({ conversation, orderingEnabled: true, messages: [{
+      id: "m", role: "user", content: "Question", aiRunId: null, createdAt: "date",
+      requestId: "intent-1", generationState: "unknown", generationLeaseOwner: "private",
+    }] });
+    expect(detail.orderingEnabled).toBe(true);
+    expect(detail.messages[0].generationState).toBe("unknown");
+    expect(detail.messages[0]).not.toHaveProperty("generationLeaseOwner");
+    expect(() => parseMentorDetail({ conversation, orderingEnabled: "yes", messages: [] })).toThrow();
+  });
+  it("cancels only the addressed message using the authenticated own route", async () => {
+    await cancelMentorMessage("c", "m");
+    expect(request).toHaveBeenLastCalledWith(
+      "/intern/me/ai-mentor/conversations/c/messages/m/cancel", expect.any(Function), { method: "POST" },
     );
   });
 });

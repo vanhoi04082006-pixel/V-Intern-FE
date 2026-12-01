@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   getConversation: vi.fn(),
   sendMentorMessage: vi.fn(),
   archiveConversation: vi.fn(),
+  cancelMentorMessage: vi.fn(),
   listTasks: vi.fn(),
 }));
 vi.mock("@/lib/api/mentor", () => api);
@@ -105,4 +106,32 @@ it("archived conversations have no composer or starter buttons", async () => {
   expect(
     screen.getByRole("button", { name: /^Lưu trữ$/ }),
   ).toBeDisabled();
+});
+
+it("reuses the send identity after a transport failure when ordering is enabled", async () => {
+  api.getConversation.mockResolvedValue({ conversation, messages: [], orderingEnabled: true });
+  api.sendMentorMessage.mockRejectedValue(new Error("Synthetic network failure"));
+  const user = userEvent.setup(); render(<Mentor />);
+  await user.click(await screen.findByRole("button", { name: /Gỡ lỗi/ }));
+  await user.click(await screen.findByRole("button", { name: prompt }));
+  await user.click(screen.getByRole("button", { name: "Gửi câu hỏi" }));
+  await screen.findByRole("alert");
+  await user.click(screen.getByRole("button", { name: "Gửi câu hỏi" }));
+  await waitFor(() => expect(api.sendMentorMessage).toHaveBeenCalledTimes(2));
+  const first = api.sendMentorMessage.mock.calls[0];
+  expect(first[3]).toEqual({ requestId: expect.any(String) });
+  expect(api.sendMentorMessage.mock.calls[1][3]).toEqual(first[3]);
+});
+
+it("shows persisted terminal state and cancels a pending saved turn", async () => {
+  api.getConversation.mockResolvedValue({ conversation, orderingEnabled: true, messages: [
+    { id: "pending", role: "user", content: "Pending question", aiRunId: null, createdAt: conversation.createdAt, generationState: "queued" },
+    { id: "unknown", role: "user", content: "Unknown question", aiRunId: null, createdAt: conversation.createdAt, generationState: "unknown" },
+  ] });
+  api.cancelMentorMessage.mockResolvedValue({ status: "checked" });
+  const user = userEvent.setup(); render(<Mentor />);
+  await user.click(await screen.findByRole("button", { name: /Gỡ lỗi/ }));
+  expect(await screen.findByText(/Chưa xác định kết quả/)).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: "Hủy yêu cầu đang chờ" }));
+  await waitFor(() => expect(api.cancelMentorMessage).toHaveBeenCalledWith("conversation-1", "pending"));
 });
