@@ -12,9 +12,10 @@ import {
 import { NoteCard } from "@/components/workspace/notebook";
 import { Tape } from "@/components/v-intern/doodles";
 import { listTasks } from "@/lib/api/work";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   archiveConversation,
+  cancelMentorMessage,
   createConversation,
   getConversation,
   listConversations,
@@ -24,6 +25,13 @@ import { useResource } from "@/lib/api/use-resource";
 import { errorMessage } from "@/lib/auth/api-client";
 import { ErrorState, LoadingState } from "@/components/shared/data-state";
 import { Pager } from "./primitives";
+const mentorTurnStatus = {
+  queued: "Đang chờ đến lượt xử lý.",
+  generating: "Mentor đang xử lý câu hỏi này.",
+  failed: "Lượt xử lý đã dừng do lỗi. Kiểm tra lịch sử trước khi tạo yêu cầu mới.",
+  unknown: "Chưa xác định kết quả của lượt xử lý trước. Hệ thống không tự động gửi lại.",
+  cancelled: "Đã hủy lượt xử lý. Câu hỏi vẫn được lưu trong lịch sử.",
+};
 export function Mentor() {
   const creating = useRef(false);
   const [page, setPage] = useState(1),
@@ -179,6 +187,8 @@ export function Mentor() {
 }
 function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
   const composer = useRef<HTMLTextAreaElement>(null);
+  const sendIntent = useRef<{ content: string; taskId: string; requestId: string } | undefined>(undefined);
+  const [cancelPending, setCancelPending] = useState<string>();
   const [taskId, setTaskId] = useState("");
   const [taskSearch, setTaskSearch] = useState("");
   const ownTasks = useResource(
@@ -202,13 +212,30 @@ function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [content, setContent] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
+  useEffect(() => {
+    if (!busy || !detail.data?.orderingEnabled) return;
+    const timer = setInterval(detail.reload, 2000);
+    return () => clearInterval(timer);
+  }, [busy, detail.data?.orderingEnabled, detail.reload]);
   async function send() {
     if (mutationPending.current || !content.trim()) return;
     mutationPending.current = true;
     setBusy(true);
     setError(undefined);
     try {
-      await sendMentorMessage(id, content.trim(), taskId || undefined);
+      const text = content.trim();
+      if (detail.data?.orderingEnabled) {
+        // Retain one identity across uncertain transport outcomes. Changing
+        // content/task starts a new explicit intent; a retry cannot duplicate
+        // a committed answer or silently replay a terminal provider outcome.
+        if (sendIntent.current?.content !== text || sendIntent.current.taskId !== taskId) {
+          sendIntent.current = { content: text, taskId, requestId: crypto.randomUUID() };
+        }
+        await sendMentorMessage(id, text, taskId || undefined, { requestId: sendIntent.current.requestId });
+      } else {
+        await sendMentorMessage(id, text, taskId || undefined);
+      }
+      sendIntent.current = undefined;
       setContent("");
       detail.reload();
       onChanged();
@@ -220,6 +247,15 @@ function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
       mutationPending.current = false;
       setBusy(false);
     }
+  }
+  async function cancel(messageId: string) {
+    if (cancelPending) return;
+    setCancelPending(messageId);
+    try {
+      await cancelMentorMessage(id, messageId);
+      detail.reload(); onChanged();
+    } catch (e) { setError(e); }
+    finally { setCancelPending(undefined); }
   }
   async function archive() {
     if (mutationPending.current) return;
@@ -274,7 +310,7 @@ function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
       className="relative group"
     >
       <Tape className="-top-3 left-6" rotate={-5} />
-      {detail.loading ? (
+      {detail.loading && !detail.data ? (
         <LoadingState />
       ) : detail.error ? (
         <ErrorState error={detail.error} onRetry={detail.reload} />
@@ -309,6 +345,17 @@ function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
                         <time>
                           {new Date(m.createdAt).toLocaleString("vi-VN")}
                         </time>
+                        {detail.data?.orderingEnabled && m.role === "user" && m.generationState && m.generationState !== "succeeded" && (
+                          <div className="mt-2 space-y-2 text-caption">
+                            <p role="status">{mentorTurnStatus[m.generationState]}</p>
+                            {(m.generationState === "queued" || m.generationState === "generating") && (
+                              <button type="button" className="student-action student-action-secondary student-action-sm"
+                                disabled={Boolean(cancelPending)} onClick={() => void cancel(m.id)}>
+                                {cancelPending === m.id ? "Đang hủy…" : "Hủy yêu cầu đang chờ"}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -331,12 +378,20 @@ function MentorChat({ id, onChanged }: { id: string; onChanged: () => void }) {
                     Kiểm tra lịch sử trước khi gửi lại: câu hỏi có thể đã được
                     lưu dù AI chưa phản hồi.
                   </p>
+                  {detail.data.orderingEnabled && <p className="mt-1">Gửi lại cùng nội dung để theo dõi lượt đã lưu. Hệ thống giữ nguyên mã yêu cầu và không tạo lượt trùng.</p>}
                   <button
                     className="mt-2 min-h-9 rounded-control font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                     onClick={detail.reload}
                   >
                     Tải lại lịch sử
                   </button>
+                  {detail.data.orderingEnabled && <button type="button"
+                    className="ml-4 mt-2 min-h-9 rounded-control font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    disabled={busy} onClick={() => {
+                      sendIntent.current = undefined; setContent(""); setError(undefined); composer.current?.focus();
+                    }}>
+                    Soạn câu hỏi mới
+                  </button>}
                 </div>
               </div>
             )}

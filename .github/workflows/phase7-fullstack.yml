@@ -5,6 +5,11 @@ on:
   push:
     branches: [main, feat/full-product-fe-nest-integration]
   workflow_dispatch:
+    inputs:
+      backend_sha:
+        description: Exact reviewed 40-character backend commit to qualify with this frontend
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -20,7 +25,7 @@ jobs:
     env:
       LIVE_BE_ROOT: ${{ github.workspace }}/V-INTERN-BE
       # Update only through a reviewed compatibility PR; see docs/testing/project-first-fullstack-gate.md.
-      COMPATIBLE_BE_SHA: 3661ce71f48c34089bead45768d2c645f9dbec1f
+      COMPATIBLE_BE_SHA: 5fd6af48b7a2cafe746b4f1af3586bce27c38003
       NODE_ENV: test
       DB_HOST: localhost
       DB_PORT: "1433"
@@ -50,6 +55,16 @@ jobs:
         with:
           path: V-INTERN-FE
           persist-credentials: false
+      - name: Resolve optional exact Backend commit
+        env:
+          REQUESTED_BACKEND_SHA: ${{ inputs.backend_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED_BACKEND_SHA" ]]; then
+            [[ "$REQUESTED_BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
+            echo "COMPATIBLE_BE_SHA=$REQUESTED_BACKEND_SHA" >> "$GITHUB_ENV"
+          fi
       - name: Checkout exact Backend contract SHA (read-only deploy key)
         uses: actions/checkout@v4
         with:
@@ -87,6 +102,18 @@ jobs:
           npm run lint
           npm test
           npm run build
+      - name: Record and validate exact release pair
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$COMPATIBLE_BE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C V-INTERN-BE rev-parse HEAD)" = "$COMPATIBLE_BE_SHA"
+          test "$(git -C V-INTERN-FE rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p V-INTERN-FE/phase7-evidence
+          node -e 'const fs=require("node:fs");fs.writeFileSync("V-INTERN-FE/phase7-evidence/release-pair.json",JSON.stringify({frontend:process.env.GITHUB_SHA,backend:process.env.COMPATIBLE_BE_SHA,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,qualification:"pending subsequent gates"},null,2))'
+      - name: AI deterministic evaluation guard suite
+        working-directory: V-INTERN-BE
+        run: node -r ts-node/register scripts/evaluate-ai-local.ts
       - name: Generate masked disposable credentials
         shell: bash
         run: |

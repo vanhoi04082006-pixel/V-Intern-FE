@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { THEME_BOOTSTRAP } from "@/lib/theme";
 import { ToastProvider } from "@/components/shared/toast";
@@ -16,10 +15,16 @@ const geistMono = localFont({
 
 /* Journey Notebook typography: Be Vietnam Pro for reading, Patrick Hand for
    handwritten notes, Geist Mono for labels. Workspace keeps Be Vietnam Pro. */
-const beVietnam = Be_Vietnam_Pro({
+const beVietnam = localFont({
+  src: [
+    { path: '../fonts/BeVietnamPro-Light.ttf', weight: '300' },
+    { path: '../fonts/BeVietnamPro-Regular.ttf', weight: '400' },
+    { path: '../fonts/BeVietnamPro-Medium.ttf', weight: '500' },
+    { path: '../fonts/BeVietnamPro-SemiBold.ttf', weight: '600' },
+    { path: '../fonts/BeVietnamPro-Bold.ttf', weight: '700' },
+    { path: '../fonts/BeVietnamPro-ExtraBold.ttf', weight: '800' },
+  ],
   variable: "--font-be-vietnam",
-  subsets: ["latin", "vietnamese"],
-  weight: ["300", "400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -30,10 +35,10 @@ const patrickHand = localFont({
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
+const jetbrains = localFont({
+  src: '../fonts/JetBrainsMono[wght].ttf',
   variable: "--font-jetbrains",
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: '400 700',
   display: "swap",
 });
 

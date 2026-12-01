@@ -6,6 +6,8 @@ const primaryPaths = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Bound static generation workers in CI and the project-local qualification sandbox.
+  experimental: { cpus: 2 },
   devIndicators: false,
   output: process.env.VINTERN_STANDALONE === "1" ? "standalone" : undefined,
   // Sandbox preview reaches the dev server through the gateway/proxy chain
