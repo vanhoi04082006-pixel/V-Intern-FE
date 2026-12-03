@@ -571,7 +571,7 @@ function CreateProjectDialog({
 
 /* --------------------------- chi tiết dự án ---------------------------- */
 
-export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole }) {
+export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
   const { data: project, loading, error, reload } = useApi(() => getProject(id), [id]);
   const members = useApi(() => listProjectMembers(id), [id]);
   const sessions = useApi(() => listProjectSessions(id), [id]);
