@@ -58,6 +58,10 @@ vi.mock("@/ui-ux/components/staff/instructor-overview", () => ({
   default: () => <div>InstructorOverviewMock</div>,
 }));
 
+vi.mock("@/ui-ux/components/workspace/task-detail", () => ({
+  TaskDetail: () => <div>TaskDetailMock</div>,
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   api.listNotifications.mockResolvedValue([]);
@@ -120,11 +124,20 @@ it("integrates 'Quay lại thư viện mẫu' and breadcrumb parent links in the
   const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
   const backLink = within(nav).getByRole("link", { name: "Quay lại thư viện mẫu" });
   expect(backLink).toBeVisible();
+  expect(backLink).toHaveAttribute("href", "/instructor/templates");
   expect(within(nav).getByText("Chi tiết mẫu")).toBeVisible();
 
   await user.click(backLink);
   expect(useApp.getState().route).toBe("templates");
   await waitFor(() => expect(screen.getByText("ProjectsLibraryMock")).toBeVisible());
+});
+
+it("keeps the grading back link reloadable when its internal route has no Next.js pathname", () => {
+  useApp.setState({ route: "grading/task-1" });
+  render(<AppShell />);
+  const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
+  expect(within(nav).getByRole("link", { name: "Quay lại danh sách chấm bài" }))
+    .toHaveAttribute("href", "/#/instructor/grading");
 });
 
 it("connects the ⌘K command palette to live API projects and templates", async () => {

@@ -53,6 +53,7 @@ import { listMyTasks } from "@/ui-ux/lib/api/work";
 import type { Task } from "@/ui-ux/lib/types";
 type ProjectTemplate = Awaited<ReturnType<typeof listTemplates>>["items"][number];
 import { cn } from "@/ui-ux/lib/utils";
+import { workspaceEntryRoute } from "@/ui-ux/lib/entry-routes";
 import {
   Command,
   CommandEmpty,
@@ -180,7 +181,7 @@ function workspaceHref(role: Role, targetRoute: string): string {
   if (typeof window !== "undefined" && window.location.pathname === "/interface") {
     return `/interface#${path}`;
   }
-  return path;
+  return workspaceEntryRoute(path) === targetRoute ? path : `/#${path}`;
 }
 
 interface BreadcrumbMeta {
