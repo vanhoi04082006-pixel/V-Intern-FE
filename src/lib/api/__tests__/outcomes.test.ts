@@ -10,6 +10,13 @@ import {
   notificationLinkForRole,
 } from "../outcomes";
 describe("Outcome truth boundaries", () => {
+  it("preserves KPI period finalization independently of result calculation status", () => {
+    const result = parseKpi({ id: "k", ruleVersion: "kpi-v1", status: "calculated", finalScore: 90, calculatedAt: "date", period: { name: "Kỳ đã chốt", status: "finalized" } });
+    expect(result).toMatchObject({ status: "calculated", periodStatus: "finalized", periodName: "Kỳ đã chốt" });
+  });
+  it("rejects an unknown KPI period status rather than treating it as finalized", () => {
+    expect(() => parseKpi({ id: "k", ruleVersion: "kpi-v1", status: "calculated", finalScore: 90, calculatedAt: "date", period: { name: "Kỳ", status: "unknown" } })).toThrow();
+  });
   it("retains criterion metadata for finalized student evaluation results", () => {
     const raw = { id: "evaluation-qa", cycleId: "cycle-qa", status: "finalized", overallScore: 80, summary: null, finalizedAt: "2026-11-17T02:00:00Z", revisionNumber: 0, scores: [{ id: "score-qa", criterionId: "criterion-qa", criterionName: "Chất lượng kỹ thuật", weight: 40, maxScore: 10, score: 8, comment: null }] };
     expect(parseEvaluation(raw).scores[0]).toMatchObject({ criterionName: "Chất lượng kỹ thuật", weight: 40, maxScore: 10 });

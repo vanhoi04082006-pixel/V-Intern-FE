@@ -627,7 +627,10 @@ function FinishedView({ data }: { data: InternOverview }) {
   const certsQ = useApi(() => listMyCertificates(), []);
   const salaryQ = useApi(() => getSalary(), []);
 
-  const latestKpi = kpisQ.data?.[0] ?? null;
+  // A calculated result remains provisional until its period is finalized.
+  const latestKpi = kpisQ.data?.find(result => result.status === "calculated"
+    && result.finalScore !== null
+    && (result.periodStatus === "finalized" || result.periodStatus === "closed")) ?? null;
   const kpiScore = latestKpi?.finalScore ?? null;
   const validCerts = (certsQ.data ?? []).filter((c) => c.status === "valid").length;
   const totalCerts = certsQ.data?.length ?? 0;
@@ -649,7 +652,7 @@ function FinishedView({ data }: { data: InternOverview }) {
       ),
       note: kpisQ.error
         ? "Chưa tải được KPI"
-        : latestKpi?.periodName ?? (kpiScore !== null ? "Đã tổng hợp từ dữ liệu kỳ" : "Chưa có kỳ KPI"),
+        : latestKpi?.periodName ?? (kpiScore !== null ? "Đã tổng hợp từ dữ liệu kỳ" : "Chưa có kỳ KPI đã chốt"),
       icon: VChartColumn,
       cls: "border-[var(--success)] text-[var(--success)]",
       chip: "bg-[var(--note-mint)] text-[var(--note-mint-ink)]",
