@@ -549,7 +549,6 @@ export default function AdminRecruitment() {
       <StaffPageHeader
         eyebrow="Quản trị · tuyển dụng"
         title="Vòng tuyển dụng"
-        sub="Đợt tuyển, khung giờ phỏng vấn và hồ sơ ứng viên — tất cả trong một sổ tay."
         icon={VSparkles}
         actions={
           <>
@@ -746,7 +745,7 @@ export default function AdminRecruitment() {
                     <EmptyState
                       icon={VCalendarCheck}
                       title="Chưa có khung giờ nào ✎"
-                      note="Mỗi vai trò (backend, frontend…) cần khung giờ riêng để ứng viên đặt lịch phỏng vấn AI."
+                      note="Mỗi vai trò (backend, frontend…) cần khung giờ riêng để ứng viên đặt lịch phỏng vấn trực tuyến."
                     />
                   ) : (
                     <div className="overflow-x-auto">

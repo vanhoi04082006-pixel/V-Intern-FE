@@ -683,9 +683,7 @@ export default function AdminKnowledge({ initialCode }: { initialCode?: string }
       <StaffPageHeader
         eyebrow="Quản trị · kiến thức"
         title="Thư viện kiến thức"
-        sub="Tài liệu nuôi agent: tạo nháp, kiểm tra, xuất bản và theo dõi phiên bản."
         icon={VBook}
-        note="một tài liệu tốt là tài liệu agent đọc xong biết mình nên làm gì"
         actions={
           <>
             {tab === "docs" ? (

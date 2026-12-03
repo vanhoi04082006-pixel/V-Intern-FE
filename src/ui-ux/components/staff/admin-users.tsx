@@ -304,7 +304,6 @@ export default function AdminUsers() {
       <StaffPageHeader
         eyebrow="Quản trị · tài khoản"
         title="Người dùng"
-        note="Tìm kiếm và lọc tài khoản theo vai trò hoặc trạng thái."
         actions={
           <>
             {data && <InkBadge tone="neutral" className="tabular">{data.total} tài khoản</InkBadge>}

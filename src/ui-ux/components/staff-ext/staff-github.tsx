@@ -120,11 +120,6 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
       <StaffPageHeader
         eyebrow="CÁ NHÂN · TÍCH HỢP GIT"
         title="Liên kết GitHub"
-        note={
-          repositoryAdmin
-            ? "admin liên kết tài khoản GitHub có quyền tạo public repo, rồi chọn làm tài khoản tạo repository chung"
-            : "giảng viên liên kết để đồng bộ repo phiên và hoạt động commit của sinh viên"
-        }
       />
 
       {statusQ.loading && (

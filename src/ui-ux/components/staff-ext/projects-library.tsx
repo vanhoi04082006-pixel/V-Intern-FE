@@ -190,7 +190,6 @@ export default function ProjectsLibrary({ initialTab }: { initialTab?: LibraryTa
       <StaffPageHeader
         eyebrow={eyebrow}
         title="Dự án & Thư viện mẫu"
-        sub="Mở đề bài, tải tài liệu hoặc khởi tạo phiên thực tập từ mẫu."
         icon={VShapes}
       />
       <nav aria-label="Chọn danh sách dự án" className="flex flex-wrap gap-2">
@@ -572,7 +571,7 @@ function CreateProjectDialog({
 
 /* --------------------------- chi tiết dự án ---------------------------- */
 
-export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole }) {
+export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
   const { data: project, loading, error, reload } = useApi(() => getProject(id), [id]);
   const members = useApi(() => listProjectMembers(id), [id]);
   const sessions = useApi(() => listProjectSessions(id), [id]);
@@ -633,7 +632,6 @@ export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole })
 
   return (
     <section className="space-y-5">
-      <LibraryLink role={role} tab="projects">Quay lại danh sách dự án</LibraryLink>
       {error ? (
         <>
           <StaffPageHeader eyebrow="Dự án đang chạy" title="Không tải được dự án" />
@@ -1306,7 +1304,6 @@ export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }
 
   return (
     <section className="space-y-5">
-      <LibraryLink role={role} tab="templates">Quay lại thư viện mẫu</LibraryLink>
       {error ? (
         <>
           <StaffPageHeader eyebrow="Thư viện mẫu" title="Không tải được mẫu" />

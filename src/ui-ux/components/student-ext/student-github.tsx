@@ -382,8 +382,6 @@ export default function StudentGithub() {
       <PageHeading
         eyebrow="KHÔNG GIAN LÀM VIỆC · TÍCH HỢP GIT"
         title="Liên kết GitHub"
-        sub="Kết nối tài khoản GitHub để nhận repo bài nộp của phiên và ghi nhận hoạt động commit — OAuth scope chỉ cần read:user."
-        margin="sinh viên chỉ cần read:user — không cấp quyền ghi gì thêm"
       />
 
       {/* Trạng thái kết nối */}

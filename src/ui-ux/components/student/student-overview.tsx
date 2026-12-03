@@ -7,8 +7,10 @@
 
 import { useState } from "react";
 import { getTask, updateOwnTask } from "@/lib/api/work";
+import { getKpis, getSalary } from "@/lib/api/outcomes";
 import { ActionError, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
+import { listMyCertificates } from "@/ui-ux/lib/api/outcomes";
 import { getInternOverview } from "@/ui-ux/lib/api/work";
 import { StudentOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
@@ -71,13 +73,6 @@ function greetingName(userName: string): string {
   return userName.trim().split(" ").slice(-1)[0] ?? userName;
 }
 
-/** Dòng ngày tiếng Việt đầy đủ kèm giờ, VD "Thứ Sáu, 6 tháng 3 · 10:24". */
-function dateLineVN(now: Date): string {
-  const date = now.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const time = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  return `${date} · ${time}`;
-}
-
 export default function StudentOverview() {
   const user = useApp((s) => s.user);
   const userName = user?.name ?? "";
@@ -116,12 +111,9 @@ function ActiveView({ data }: { data: InternOverview }) {
           <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
             {timeGreetingVN()}, {firstName}!
           </h1>
-          <p className="tabular mt-0.5 text-[0.78rem] font-semibold text-[var(--ink-soft)]">{dateLineVN(new Date())}</p>
-          <p className="mt-1 font-hand text-[1.05rem] leading-snug text-[var(--pencil)]">{data.greeting}</p>
           <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
         </div>
         <div className="flex flex-wrap items-center gap-4 pb-1">
-          <MarginNote className="max-w-56">mỗi task ticked là một trang sổ được viết</MarginNote>
           {allDone && (
             <StampMoc tone="blue" rotate={-8} className="shrink-0">
               Đã hoàn tất
@@ -162,7 +154,7 @@ function ActiveView({ data }: { data: InternOverview }) {
         </section>
         <div className="space-y-4">
           <NoteCard title="Nhắc nhỏ" tone="yellow" tapeVariant="candy" rotate={1}>
-            Nộp sớm một bài đúng hạn vẫn hơn ba bài trễ hạn. <b>AI chấm nháp chỉ để tham khảo</b> —
+            Nộp sớm một bài đúng hạn vẫn hơn ba bài trễ hạn. <b>Đánh giá tự động chỉ để tham khảo</b> —
             giảng viên mới là người chốt điểm chính thức!
           </NoteCard>
           {allDone && (
@@ -509,14 +501,14 @@ function WaitingView({ data }: { data: InternOverview }) {
   const passed = recruitmentStatus === "passed";
   const grading = recruitmentStatus === "interview_in_progress" || recruitmentStatus === "evaluation_pending";
   const failed = recruitmentStatus === "failed";
-  const eyebrow = passed ? "CHỜ PHÂN CÔNG DỰ ÁN" : grading ? "ĐANG CHẤM PHỎNG VẤN" : failed ? "KẾT QUẢ PHỎNG VẤN" : "SẴN SÀNG PHỎNG VẤN AI";
+  const eyebrow = passed ? "CHỜ PHÂN CÔNG DỰ ÁN" : grading ? "ĐANG CHẤM PHỎNG VẤN" : failed ? "KẾT QUẢ PHỎNG VẤN" : "SẴN SÀNG PHỎNG VẤN";
   const heading = passed
     ? "Bạn đã đậu phỏng vấn — chỉ còn chờ phân công dự án!"
     : grading
-      ? "Buổi phỏng vấn AI đang được xử lý — bạn chờ kết quả nhé!"
+      ? "Buổi phỏng vấn trực tuyến đang được xử lý — bạn chờ kết quả nhé!"
       : failed
         ? "Kết quả phỏng vấn chưa đạt — xem phản hồi để cải thiện nhé."
-        : "Bạn đã chọn vai trò — sẵn sàng vào phỏng vấn AI!";
+        : "Bạn đã chọn vai trò — sẵn sàng vào phỏng vấn trực tuyến!";
   const statusLabel = passed ? "Chờ phân công" : grading ? "Đang chấm phỏng vấn" : failed ? "Chưa đạt" : "Chưa phỏng vấn";
 
   const steps = [
@@ -541,8 +533,6 @@ function WaitingView({ data }: { data: InternOverview }) {
         <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
           {timeGreetingVN()}, {firstName}!
         </h1>
-        <p className="tabular mt-0.5 text-[0.78rem] font-semibold text-[var(--ink-soft)]">{dateLineVN(new Date())}</p>
-        <p className="mt-1 font-hand text-[1.05rem] leading-snug text-[var(--pencil)]">{data.greeting}</p>
         <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
       </header>
 
@@ -616,11 +606,11 @@ function WaitingView({ data }: { data: InternOverview }) {
 
       <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
         <NoteCard title="Trong lúc chờ đợi" tone="mint" tapeVariant="blue" rotate={-1}>
-          Thường mất <b>3–5 ngày làm việc</b> để có phiên phân công. Trong lúc chờ, thử hỏi AI Mentor
+          Thường mất <b>3–5 ngày làm việc</b> để có phiên phân công. Trong lúc chờ, thử hỏi Trợ lý ảo
           về quy trình sprint nhé!
         </NoteCard>
         <InkButton variant="outline" size="md" onClick={() => navigate("mentor")} className="justify-center">
-          <VBot size={17} /> Trò chuyện với AI Mentor
+          <VBot size={17} /> Trò chuyện với Trợ lý ảo
         </InkButton>
       </div>
     </div>
@@ -633,46 +623,77 @@ function FinishedView({ data }: { data: InternOverview }) {
   const navigate = useApp((s) => s.navigate);
   const firstName = greetingName(data.userName);
 
+  const kpisQ = useApi(() => getKpis(), []);
+  const certsQ = useApi(() => listMyCertificates(), []);
+  const salaryQ = useApi(() => getSalary(), []);
+
+  // A calculated result remains provisional until its period is finalized.
+  const latestKpi = kpisQ.data?.find(result => result.status === "calculated"
+    && result.finalScore !== null
+    && (result.periodStatus === "finalized" || result.periodStatus === "closed")) ?? null;
+  const kpiScore = latestKpi?.finalScore ?? null;
+  const validCerts = (certsQ.data ?? []).filter((c) => c.status === "valid").length;
+  const totalCerts = certsQ.data?.length ?? 0;
+  const salaryBalance = salaryQ.data?.balance ?? null;
+
   const resultTiles = [
     {
       label: "Điểm KPI cuối kỳ",
-      valueNode: (
+      valueNode: kpisQ.loading ? (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">…</span>
+      ) : kpiScore !== null ? (
         <CountUpNumber
-          value={84}
+          value={kpiScore}
           className="text-xl font-extrabold leading-tight text-[var(--success)]"
           suffix="/100"
         />
+      ) : (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">—</span>
       ),
-      note: "Đạt — hạng Khá",
+      note: kpisQ.error
+        ? "Chưa tải được KPI"
+        : latestKpi?.periodName ?? (kpiScore !== null ? "Đã tổng hợp từ dữ liệu kỳ" : "Chưa có kỳ KPI đã chốt"),
       icon: VChartColumn,
       cls: "border-[var(--success)] text-[var(--success)]",
       chip: "bg-[var(--note-mint)] text-[var(--note-mint-ink)]",
     },
     {
       label: "Chứng nhận đạt được",
-      valueNode: (
+      valueNode: certsQ.loading ? (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">…</span>
+      ) : certsQ.data ? (
         <CountUpNumber
-          value={2}
+          value={validCerts}
           className="text-xl font-extrabold leading-tight text-[var(--note-mint-ink)]"
           suffix=""
         />
+      ) : (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">—</span>
       ),
-      note: "Kỳ thực tập + micro-credential",
+      note: certsQ.error
+        ? "Chưa tải được chứng nhận"
+        : totalCerts > 0
+          ? `${validCerts} chứng nhận đang hiệu lực`
+          : "Chưa có chứng nhận được cấp",
       icon: VCertificate,
       cls: "border-[var(--success)] text-[var(--note-mint-ink)]",
       chip: "bg-[var(--note-mint)] text-[var(--note-mint-ink)]",
     },
     {
       label: "Lương ảo tích lũy",
-      valueNode: (
+      valueNode: salaryQ.loading ? (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">…</span>
+      ) : salaryBalance !== null ? (
         <CountUpNumber
-          value={12_380_000}
+          value={salaryBalance}
           duration={1100}
           className="text-xl font-extrabold leading-tight text-[var(--royal)]"
           format={formatMoneyVND}
         />
+      ) : (
+        <span className="text-xl font-extrabold leading-tight text-[var(--ink-soft)]">—</span>
       ),
-      note: "Đã quy đổi đủ 4 sprint",
+      note: salaryQ.error ? "Chưa tải được số dư" : "Số dư từ sổ giao dịch",
       icon: VWallet,
       cls: "border-[var(--ink)] text-[var(--royal)]",
       chip: "bg-[var(--blue-mist)] text-[var(--royal)]",
@@ -687,8 +708,6 @@ function FinishedView({ data }: { data: InternOverview }) {
           <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
             {timeGreetingVN()}, {firstName}!
           </h1>
-          <p className="tabular mt-0.5 text-[0.78rem] font-semibold text-[var(--ink-soft)]">{dateLineVN(new Date())}</p>
-          <p className="mt-1 font-hand text-[1.05rem] leading-snug text-[var(--pencil)]">{data.greeting}</p>
           <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--success)]" />
         </div>
         <span className="flex items-center gap-3">

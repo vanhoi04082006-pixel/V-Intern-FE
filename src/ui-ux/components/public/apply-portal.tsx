@@ -419,7 +419,7 @@ export default function ApplyPortal() {
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold leading-tight">Cổng ứng tuyển V-Intern</p>
               <p className="hidden truncate text-[0.68rem] text-[var(--ink-soft)] sm:block">
-                Nộp CV · AI phân tích · phỏng vấn theo khung giờ thật
+                Nộp CV · Sàng lọc tự động · phỏng vấn theo khung giờ thật
               </p>
             </div>
           </div>
@@ -792,7 +792,7 @@ export default function ApplyPortal() {
                     </div>
                     <div className="rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
                       <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                        Vai trò phù hợp (AI)
+                        Vai trò gợi ý phù hợp
                       </dt>
                       <dd className="mt-1 text-sm font-bold">
                         {profile.matchedRole ? (
@@ -950,7 +950,7 @@ export default function ApplyPortal() {
               {[
                 "Chọn đợt đang nhận hồ sơ — mỗi đợt có cửa mở/đóng rõ ràng.",
                 "Nộp CV PDF/DOCX (≤ 5 MB) kèm email liên hệ — hệ thống gửi thư xác thực ngay.",
-                "Xác thực email để AI phân tích CV và đặt lịch phỏng vấn theo khung giờ thật.",
+                "Xác thực email để hệ thống phân tích CV và đặt lịch phỏng vấn theo khung giờ thật.",
               ].map((text, i) => (
                 <li key={i} className="flex items-start gap-2.5">
                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[0.65rem] font-extrabold text-[var(--royal)]">

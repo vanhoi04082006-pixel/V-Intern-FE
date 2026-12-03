@@ -243,7 +243,6 @@ export default function StudentNotifications() {
       <PageHeading
         eyebrow="Tài khoản"
         title="Thông báo"
-        sub="Mọi biến động trong hành trình của bạn — nhiệm vụ, đánh giá, KPI, lương ảo và chứng nhận."
       />
 
       {/* Thanh công cụ */}

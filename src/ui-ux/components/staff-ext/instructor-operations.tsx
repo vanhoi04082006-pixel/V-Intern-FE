@@ -157,8 +157,6 @@ export default function InstructorOperations({ initialId, initialTab = "overview
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Điều phối phiên"
-        sub="Quản trị sâu một phiên: thành viên, mốc, tham gia, thay người, GitHub và quyền truy cập repo."
-        note="Chọn một phiên ở bảng trên — mọi tab bên dưới thao tác trên phiên đó."
         icon={VTarget}
         actions={
           canManage && <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>

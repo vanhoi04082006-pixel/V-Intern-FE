@@ -81,12 +81,6 @@ export default function InstructorPerformance() {
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Hiệu suất sinh viên"
-        sub="Chỉ số nghiệm thu quyết định: hoàn thành nhiệm vụ, điểm đánh giá, tiến độ đúng hạn."
-        note={
-          data?.ranking
-            ? `Thứ tự xếp hạng của hệ thống: ${data.ranking}.`
-            : "Bạn chỉ thấy sinh viên mình trực tiếp hướng dẫn trong phiên/dự án."
-        }
         icon={VTrend}
       />
 

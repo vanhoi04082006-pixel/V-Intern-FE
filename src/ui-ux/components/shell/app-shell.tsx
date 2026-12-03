@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Stagger, StaggerItem } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge } from "@/ui-ux/components/notebook/ui";
 import {
+  VArrowLeft,
   VAward,
   VBell,
   VBot,
@@ -24,6 +25,7 @@ import {
   VLogout,
   VMenu,
   VNotebookPen,
+  VPanelLeft,
   VPencil,
   VSearch,
   VSettings,
@@ -39,11 +41,19 @@ import {
 } from "@/ui-ux/components/icons/v-icons";
 import {
   ShellNotifContext,
+  notifRouteFor,
   useShellNotif,
   useShellNotifications,
 } from "@/ui-ux/components/shared/bell-utils";
 import { NotificationBell } from "@/ui-ux/components/shared/notification-bell";
 import { ThemeToggle } from "@/ui-ux/components/shared/theme-toggle";
+import { listOpSessions, type SessionListItem } from "@/ui-ux/lib/api/operations";
+import { listProjects, listTemplates, type Project } from "@/ui-ux/lib/api/projects";
+import { listMyTasks } from "@/ui-ux/lib/api/work";
+import type { Task } from "@/ui-ux/lib/types";
+type ProjectTemplate = Awaited<ReturnType<typeof listTemplates>>["items"][number];
+import { cn } from "@/ui-ux/lib/utils";
+import { workspaceEntryRoute } from "@/ui-ux/lib/entry-routes";
 import {
   Command,
   CommandEmpty,
@@ -166,10 +176,199 @@ function isRouteAvailable(user: SessionUser, key: string): boolean {
   return !(user.role === "intern" && user.internState === "waiting" && WAITING_BLOCKED_KEYS.includes(key));
 }
 
+function workspaceHref(role: Role, targetRoute: string): string {
+  const path = `/${role}/${targetRoute}`;
+  if (typeof window !== "undefined" && window.location.pathname === "/interface") {
+    return `/interface#${path}`;
+  }
+  return workspaceEntryRoute(path) === targetRoute ? path : `/#${path}`;
+}
+
+interface BreadcrumbMeta {
+  isDetail: boolean;
+  parentRoute?: string;
+  parentHref?: string;
+  parentLabel?: string;
+  backLabel?: string;
+  currentLabel: string;
+}
+
+function resolveBreadcrumb(role: Role, route: string): BreadcrumbMeta {
+  const [section, id] = route.split("/");
+  const isRunningProjects = section === "projects" && id === "running";
+  if (!id || isRunningProjects) {
+    return {
+      isDetail: false,
+      currentLabel: routeLabel(role, route),
+    };
+  }
+
+  switch (section) {
+    case "templates": {
+      const parentRoute = "templates";
+      return {
+        isDetail: true,
+        parentRoute,
+        parentHref: workspaceHref(role, parentRoute),
+        parentLabel: role === "instructor" ? "Dự án & Mẫu" : "Mẫu dự án",
+        backLabel: "Quay lại thư viện mẫu",
+        currentLabel: "Chi tiết mẫu",
+      };
+    }
+    case "projects": {
+      const parentRoute = role === "instructor" ? "projects/running" : "projects";
+      return {
+        isDetail: true,
+        parentRoute,
+        parentHref: workspaceHref(role, parentRoute),
+        parentLabel: role === "instructor" ? "Dự án & Mẫu" : "Dự án đang chạy",
+        backLabel: "Quay lại danh sách dự án",
+        currentLabel: "Chi tiết dự án",
+      };
+    }
+    case "sprints":
+      return {
+        isDetail: true,
+        parentRoute: "sprints",
+        parentHref: workspaceHref(role, "sprints"),
+        parentLabel: routeLabel(role, "sprints"),
+        backLabel: "Quay lại danh sách Sprint",
+        currentLabel: "Chi tiết Sprint",
+      };
+    case "work":
+      return {
+        isDetail: true,
+        parentRoute: "work",
+        parentHref: workspaceHref(role, "work"),
+        parentLabel: "Công việc của tôi",
+        backLabel: "Quay lại công việc",
+        currentLabel: "Chi tiết công việc",
+      };
+    case "grading":
+      return {
+        isDetail: true,
+        parentRoute: "grading",
+        parentHref: workspaceHref(role, "grading"),
+        parentLabel: routeLabel(role, "grading"),
+        backLabel: "Quay lại danh sách chấm bài",
+        currentLabel: "Chi tiết bài nộp",
+      };
+    case "setup":
+    case "operations":
+    case "manage-session": {
+      const parentRoute = role === "admin" ? "operations" : "sessions";
+      return {
+        isDetail: true,
+        parentRoute,
+        parentHref: workspaceHref(role, parentRoute),
+        parentLabel: routeLabel(role, parentRoute),
+        backLabel: "Quay lại phiên thực tập",
+        currentLabel: section === "setup" ? "Thiết lập phiên" : "Chi tiết phiên",
+      };
+    }
+    case "evaluations":
+      return {
+        isDetail: true,
+        parentRoute: "evaluations",
+        parentHref: workspaceHref(role, "evaluations"),
+        parentLabel: "Đánh giá",
+        backLabel: "Quay lại đánh giá",
+        currentLabel: "Chi tiết đánh giá",
+      };
+    case "kpi":
+      return {
+        isDetail: true,
+        parentRoute: "kpi",
+        parentHref: workspaceHref(role, "kpi"),
+        parentLabel: "KPI & Lương ảo",
+        backLabel: "Quay lại KPI",
+        currentLabel: "Chi tiết KPI",
+      };
+    case "certificates":
+      return {
+        isDetail: true,
+        parentRoute: "certificates",
+        parentHref: workspaceHref(role, "certificates"),
+        parentLabel: "Chứng nhận",
+        backLabel: "Quay lại chứng nhận",
+        currentLabel: "Chi tiết chứng nhận",
+      };
+    case "knowledge":
+      return {
+        isDetail: true,
+        parentRoute: "knowledge",
+        parentHref: workspaceHref(role, "knowledge"),
+        parentLabel: "Thư viện kiến thức",
+        backLabel: "Quay lại thư viện kiến thức",
+        currentLabel: "Chi tiết tài liệu",
+      };
+    default:
+      return {
+        isDetail: false,
+        currentLabel: routeLabel(role, route),
+      };
+  }
+}
+
+/* Tooltip nổi cố định bên phải item khi sidebar đang ở chế độ icon-only,
+   không bị cắt bởi overflow-y-auto của <nav>. */
+function SidebarTooltip({
+  label,
+  sub,
+  enabled,
+  children,
+}: {
+  label: string;
+  sub?: string;
+  enabled: boolean;
+  children: React.ReactNode;
+}) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+
+  if (!enabled) return <>{children}</>;
+
+  const show = () => {
+    const rect = anchorRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setCoords({ top: rect.top + rect.height / 2, left: rect.right + 10 });
+  };
+  const hide = () => setCoords(null);
+
+  return (
+    <div
+      ref={anchorRef}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+      className="relative"
+    >
+      {children}
+      {coords && (
+        <div
+          role="tooltip"
+          style={{ top: coords.top, left: coords.left }}
+          className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 py-1.5 text-left shadow-ink-3"
+        >
+          <p className="text-[0.76rem] font-bold leading-tight text-[var(--ink)]">{label}</p>
+          {sub && <p className="mt-0.5 text-[0.65rem] text-[var(--ink-soft)]">{sub}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* =====================================================================
- * SIDEBAR — dùng chung desktop & drawer mobile.
+ * SIDEBAR — dùng chung desktop (hỗ trợ thu gọn icon-only) & drawer mobile.
  * ===================================================================== */
-function SidebarContent() {
+function SidebarContent({
+  collapsed = false,
+  onToggleCollapse,
+}: {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+}) {
   const user = useApp((s) => s.user)!;
   const route = useApp((s) => s.route);
   const navigate = useApp((s) => s.navigate);
@@ -178,82 +377,163 @@ function SidebarContent() {
   const RoleIcon = ROLE_ICON[user.role];
   const stateMeta =
     user.role === "intern" && user.internState ? INTERN_STATE_META[user.internState] : null;
+  const roleSubtitle =
+    user.role === "intern" && user.internState === "waiting"
+      ? "Đang chờ phân công"
+      : user.role === "intern" && user.internState === "finished"
+        ? "Kỳ thực tập đã hoàn thành"
+        : user.title.split("·")[1]?.trim() ?? "Không gian làm việc";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Logo + nhãn vai trò */}
-      <div className="border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-4 pb-4 pt-5">
-        <button
-          type="button"
-          onClick={() => navigate("overview")}
-          className="focus-ink block text-left transition-transform hover:-rotate-1"
-          aria-label="V-Intern — về Tổng quan"
-        >
-          <VLogo size={26} className="text-[var(--ink)]" />
-        </button>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-md border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]">
-            <RoleIcon size={15} />
-          </span>
-          <div className="leading-tight">
-            <p className="text-[0.8rem] font-bold">{ROLE_LABEL[user.role]}</p>
-            <p className="text-[0.68rem] text-[var(--ink-soft)]">
-              {user.role === "intern" && user.internState === "waiting"
-                ? "Đang chờ phân công"
-                : user.role === "intern" && user.internState === "finished"
-                  ? "Kỳ thực tập đã hoàn thành"
-                  : user.title.split("·")[1]?.trim() ?? "Không gian làm việc"}
-            </p>
-          </div>
+      {/* Logo + nút thu gọn + nhãn vai trò */}
+      <div
+        className={cn(
+          "border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] pb-4 pt-5",
+          collapsed ? "px-2" : "px-4",
+        )}
+      >
+        <div className={cn("flex items-center", collapsed ? "flex-col gap-2.5" : "justify-between gap-2")}>
+          <SidebarTooltip label="V-Intern · Về Tổng quan" enabled={collapsed}>
+            <button
+              type="button"
+              onClick={() => navigate("overview")}
+              className="focus-ink block text-left transition-transform hover:-rotate-1"
+              aria-label="V-Intern — về Tổng quan"
+            >
+              {collapsed ? (
+                <VLogoMark size={24} className="text-[var(--ink)]" />
+              ) : (
+                <VLogo size={26} className="text-[var(--ink)]" />
+              )}
+            </button>
+          </SidebarTooltip>
+
+          {onToggleCollapse && (
+            <SidebarTooltip
+              label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+              enabled={collapsed}
+            >
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+                aria-expanded={!collapsed}
+                title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+                className="focus-ink grid size-8 shrink-0 place-items-center rounded-[8px_10px_8px_10px] border-2 border-[color-mix(in_srgb,var(--ink)_35%,transparent)] bg-[var(--paper-raised)] text-[var(--ink-soft)] transition-all hover:border-[var(--ink)] hover:bg-[var(--blue-mist)] hover:text-[var(--ink)]"
+              >
+                <VPanelLeft size={16} />
+              </button>
+            </SidebarTooltip>
+          )}
         </div>
+
+        {collapsed ? (
+          <div className="mt-3 flex justify-center">
+            <SidebarTooltip label={ROLE_LABEL[user.role]} sub={roleSubtitle} enabled>
+              <span
+                tabIndex={0}
+                aria-label={`${ROLE_LABEL[user.role]} — ${roleSubtitle}`}
+                className="focus-ink grid h-8 w-8 place-items-center rounded-md border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]"
+              >
+                <RoleIcon size={15} />
+              </span>
+            </SidebarTooltip>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="grid h-7 w-7 place-items-center rounded-md border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]">
+              <RoleIcon size={15} />
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-[0.8rem] font-bold">{ROLE_LABEL[user.role]}</p>
+              <p className="truncate text-[0.68rem] text-[var(--ink-soft)]">{roleSubtitle}</p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Điều hướng nhóm — stagger entrance (tôn trọng reduced-motion) */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Điều hướng chính">
+      <nav
+        className={cn("flex-1 overflow-y-auto py-4 [scrollbar-width:thin]", collapsed ? "px-2" : "px-3")}
+        aria-label="Điều hướng chính"
+      >
         <Stagger>
-          {groups.map((group) => (
+          {groups.map((group, groupIndex) => (
             <StaggerItem key={group.label} className="mb-4">
-              <p className="eyebrow mb-1.5 px-2 !text-[0.62rem]">{group.label}</p>
-              <ul className="space-y-0.5">
+              {collapsed ? (
+                groupIndex > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="mx-2 mb-2.5 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)]"
+                  />
+                )
+              ) : (
+                <p className="eyebrow mb-1.5 px-2 !text-[0.62rem]">{group.label}</p>
+              )}
+              <ul className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = ROUTE_ICONS[item.key] ?? VListTodo;
                   const section = route.split("/")[0];
-                  const active = section === item.key || (user.role === "instructor" && section === "templates" && item.key === "projects");
+                  const active =
+                    section === item.key ||
+                    (user.role === "instructor" && section === "templates" && item.key === "projects");
                   const available = isRouteAvailable(user, item.key);
+                  const unreadSub =
+                    item.key === "notifications" && unreadCount > 0
+                      ? `${unreadCount} chưa đọc`
+                      : undefined;
                   return (
                     <li key={item.key}>
-                      <button
-                        type="button"
-                        disabled={!available}
-                        onClick={() => navigate(item.key)}
-                        aria-current={active ? "page" : undefined}
-                        title={available ? item.label : "Chưa khả dụng — cần dự án được phân công"}
-                        className={`focus-ink flex min-h-11 w-full items-center gap-2.5 rounded-[9px_11px_9px_11px] px-3 text-left text-[0.85rem] font-semibold transition-all ${
-                          active
-                            ? "nav-marker glow-ring border-2 border-[var(--ink)]"
-                            : available
-                              ? "hover:-translate-y-px hover:bg-[var(--blue-mist)]"
-                              : "cursor-not-allowed opacity-35"
-                        }`}
+                      <SidebarTooltip
+                        label={item.label}
+                        sub={!available ? "Chưa khả dụng — cần dự án được phân công" : unreadSub}
+                        enabled={collapsed}
                       >
-                        <Icon size={17} className="shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        {item.badge && (
-                          <InkBadge tone="neutral" className="shrink-0 px-1.5 py-0 text-[0.58rem]">
-                            {item.badge}
-                          </InkBadge>
-                        )}
-                        {item.key === "notifications" && unreadCount > 0 && (
-                          <InkBadge
-                            key={unreadCount}
-                            tone="blue"
-                            dot
-                            className="animate-pop-in shrink-0 px-1.5 py-0 tabular text-[0.58rem]"
-                          >
-                            {unreadCount > 99 ? "99+" : String(unreadCount)}
-                          </InkBadge>
-                        )}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={!available}
+                          onClick={() => navigate(item.key)}
+                          aria-current={active ? "page" : undefined}
+                          aria-label={collapsed ? item.label : undefined}
+                          title={!collapsed ? (available ? item.label : "Chưa khả dụng — cần dự án được phân công") : undefined}
+                          className={cn(
+                            "focus-ink relative flex min-h-11 w-full items-center rounded-[9px_11px_9px_11px] text-left text-[0.85rem] font-semibold transition-all",
+                            collapsed ? "justify-center px-0" : "gap-2.5 px-3",
+                            active
+                              ? "nav-marker glow-ring border-2 border-[var(--ink)]"
+                              : available
+                                ? "hover:-translate-y-px hover:bg-[var(--blue-mist)]"
+                                : "cursor-not-allowed opacity-35",
+                          )}
+                        >
+                          <Icon size={17} className="shrink-0" />
+                          {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                          {!collapsed && item.badge && (
+                            <InkBadge tone="neutral" className="shrink-0 px-1.5 py-0 text-[0.58rem]">
+                              {item.badge}
+                            </InkBadge>
+                          )}
+                          {!collapsed && item.key === "notifications" && unreadCount > 0 && (
+                            <InkBadge
+                              key={unreadCount}
+                              tone="blue"
+                              dot
+                              className="animate-pop-in shrink-0 px-1.5 py-0 tabular text-[0.58rem]"
+                            >
+                              {unreadCount > 99 ? "99+" : String(unreadCount)}
+                            </InkBadge>
+                          )}
+                          {collapsed && item.key === "notifications" && unreadCount > 0 && (
+                            <span
+                              aria-label={`${unreadCount} thông báo chưa đọc`}
+                              className="absolute right-1.5 top-1.5 grid min-w-[16px] place-items-center rounded-full border border-[var(--ink)] bg-[var(--royal)] px-1 text-[9px] font-bold tabular text-white dark:text-[#101018]"
+                            >
+                              {unreadCount > 9 ? "9+" : unreadCount}
+                            </span>
+                          )}
+                        </button>
+                      </SidebarTooltip>
                     </li>
                   );
                 })}
@@ -264,8 +544,13 @@ function SidebarContent() {
       </nav>
 
       {/* Ghi chú chờ phân công + thẻ người dùng */}
-      <div className="border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-3">
-        {user.role === "intern" && user.internState === "waiting" && (
+      <div
+        className={cn(
+          "border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)]",
+          collapsed ? "p-2" : "p-3",
+        )}
+      >
+        {!collapsed && user.role === "intern" && user.internState === "waiting" && (
           <div className="ants-border mb-2.5 rounded-[10px] bg-[var(--paper-raised)] px-3 py-2.5">
             <p className="font-hand text-[0.82rem] leading-snug text-[var(--ink-soft)]">
               Đang chờ phân công dự án — Công việc, Sprint, Đánh giá, KPI & Chứng nhận sẽ mở ngay
@@ -273,25 +558,44 @@ function SidebarContent() {
             </p>
           </div>
         )}
-        <div className="sticker-pop flex items-center gap-2.5 rounded-[10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-2.5 shadow-ink-2">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-xs font-extrabold text-white dark:text-[#101018]">
-            {user.initials}
-          </span>
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-[0.8rem] font-bold">{user.name}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <InkBadge tone="neutral" className="px-1.5 py-0 text-[0.56rem]">
-                {ROLE_LABEL[user.role]}
-              </InkBadge>
-              {stateMeta && (
-                <InkBadge tone={stateMeta.tone} dot className="px-1.5 py-0 text-[0.56rem]">
-                  {stateMeta.label}
-                </InkBadge>
-              )}
-            </div>
-            <p className="mt-1 truncate text-[0.66rem] text-[var(--ink-soft)]">{user.email}</p>
+        {collapsed ? (
+          <div className="flex justify-center">
+            <SidebarTooltip
+              label={user.name}
+              sub={`${ROLE_LABEL[user.role]}${stateMeta ? ` · ${stateMeta.label}` : ""}`}
+              enabled
+            >
+              <button
+                type="button"
+                onClick={() => navigate("profile")}
+                aria-label={`Hồ sơ của ${user.name}`}
+                className="focus-ink grid h-10 w-10 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-xs font-extrabold text-white shadow-ink-2 transition-transform hover:-translate-y-0.5 dark:text-[#101018]"
+              >
+                {user.initials}
+              </button>
+            </SidebarTooltip>
           </div>
-        </div>
+        ) : (
+          <div className="sticker-pop flex items-center gap-2.5 rounded-[10px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-2.5 shadow-ink-2">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--royal)] text-xs font-extrabold text-white dark:text-[#101018]">
+              {user.initials}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-[0.8rem] font-bold">{user.name}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <InkBadge tone="neutral" className="px-1.5 py-0 text-[0.56rem]">
+                  {ROLE_LABEL[user.role]}
+                </InkBadge>
+                {stateMeta && (
+                  <InkBadge tone={stateMeta.tone} dot className="px-1.5 py-0 text-[0.56rem]">
+                    {stateMeta.label}
+                  </InkBadge>
+                )}
+              </div>
+              <p className="mt-1 truncate text-[0.66rem] text-[var(--ink-soft)]">{user.email}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -374,23 +678,91 @@ function MobileNavigation({ onOpenPalette }: { onOpenPalette: () => void }) {
 function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const user = useApp((s) => s.user)!;
   const route = useApp((s) => s.route);
+  const navigate = useApp((s) => s.navigate);
   const logout = useApp((s) => s.logout);
+  const breadcrumb = resolveBreadcrumb(user.role, route);
+  const showOverviewBack = !breadcrumb.isDetail && route !== "overview";
 
   return (
     <header className="no-print sticky top-0 z-40 flex h-16 items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-4">
       <MobileNavigation onOpenPalette={onOpenPalette} />
 
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-        <ol className="flex items-center gap-1.5 text-[0.78rem] text-[var(--ink-soft)]">
-          <li className="hidden shrink-0 sm:flex" aria-hidden="true">
-            <VLogoMark size={15} className="text-[var(--ink)]" />
+      {/* Nút quay lại cạnh logo + Breadcrumb điều hướng phân cấp */}
+      <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2">
+        {breadcrumb.isDetail && breadcrumb.parentHref && breadcrumb.parentRoute && breadcrumb.backLabel && (
+          <a
+            href={breadcrumb.parentHref}
+            onClick={(event) => {
+              if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigate(breadcrumb.parentRoute!, breadcrumb.parentHref);
+            }}
+            aria-label={breadcrumb.backLabel}
+            className="focus-ink inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-2.5 text-[0.74rem] font-bold text-[var(--ink)] shadow-ink-2 transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)]"
+          >
+            <VArrowLeft size={14} className="shrink-0" />
+            <span className="hidden md:inline">{breadcrumb.backLabel}</span>
+          </a>
+        )}
+        {showOverviewBack && (
+          <button
+            type="button"
+            onClick={() => navigate("overview")}
+            aria-label="Quay lại Tổng quan"
+            title="Quay lại Tổng quan"
+            className="focus-ink grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--ink)] shadow-ink-2 transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)]"
+          >
+            <VArrowLeft size={14} />
+          </button>
+        )}
+
+        <ol className="flex min-w-0 items-center gap-1.5 text-[0.78rem] text-[var(--ink-soft)]">
+          <li className="hidden shrink-0 sm:flex">
+            <button
+              type="button"
+              onClick={() => navigate("overview")}
+              className="focus-ink inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-semibold text-[var(--ink-soft)] transition-colors hover:text-[var(--ink)]"
+            >
+              <VLogoMark size={15} className="text-[var(--ink)]" aria-hidden="true" />
+              <span>V-Intern</span>
+            </button>
           </li>
-          <li className="hidden sm:inline">V-Intern</li>
           <li aria-hidden="true" className="hidden sm:inline">/</li>
-          <li className="hidden shrink-0 sm:inline">{ROLE_LABEL[user.role]}</li>
+          <li className="hidden shrink-0 sm:inline">
+            <button
+              type="button"
+              onClick={() => navigate("overview")}
+              className="focus-ink rounded px-1 py-0.5 transition-colors hover:text-[var(--ink)]"
+            >
+              {ROLE_LABEL[user.role]}
+            </button>
+          </li>
           <li aria-hidden="true" className="hidden sm:inline">/</li>
-          <li className="truncate font-bold text-[var(--ink)]">{routeLabel(user.role, route)}</li>
+          {breadcrumb.isDetail && breadcrumb.parentHref && breadcrumb.parentRoute ? (
+            <>
+              <li className="hidden shrink-0 md:inline">
+                <a
+                  href={breadcrumb.parentHref}
+                  onClick={(event) => {
+                    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    navigate(breadcrumb.parentRoute!, breadcrumb.parentHref);
+                  }}
+                  className="focus-ink rounded px-1 py-0.5 transition-colors hover:text-[var(--ink)] hover:underline"
+                >
+                  {breadcrumb.parentLabel}
+                </a>
+              </li>
+              <li aria-hidden="true" className="hidden md:inline">/</li>
+              <li aria-current="page" className="truncate font-bold text-[var(--ink)]">
+                {breadcrumb.currentLabel}
+              </li>
+            </>
+          ) : (
+            <li aria-current="page" className="truncate font-bold text-[var(--ink)]">
+              {breadcrumb.currentLabel}
+            </li>
+          )}
         </ol>
       </nav>
 
@@ -401,10 +773,13 @@ function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           onClick={onOpenPalette}
           aria-label="Mở bảng lệnh nhanh"
           aria-keyshortcuts="Control+K"
-          title="Bảng lệnh nhanh — ⌘K hoặc /"
+          title="Tìm kiếm & mở nhanh — ⌘K hoặc /"
           className="focus-ink hidden h-10 items-center gap-2 rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 text-[var(--ink)] shadow-ink-2 transition-all hover:-translate-y-0.5 hover:bg-[var(--blue-mist)] sm:inline-flex"
         >
           <VSearch size={16} />
+          <span className="hidden text-[0.75rem] font-semibold text-[var(--ink-soft)] md:inline">
+            Tìm nhanh…
+          </span>
           <kbd className="hidden rounded-md border-2 border-[color-mix(in_srgb,var(--ink)_45%,transparent)] px-1.5 py-px font-geist-mono text-[0.62rem] font-bold text-[var(--ink-soft)] sm:inline-block">
             ⌘K
           </kbd>
@@ -458,9 +833,59 @@ function CommandPalette({
   const sidebarOpen = useApp((s) => s.sidebarOpen);
   const logout = useApp((s) => s.logout);
   const goLanding = useApp((s) => s.goLanding);
-  const { unreadCount } = useShellNotif();
+  const { items: notifItems, unreadCount, markRead } = useShellNotif();
   const groups = NAV_CONFIG[user.role].groups;
   const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount);
+
+  const [liveData, setLiveData] = useState<{
+    loading: boolean;
+    projects: Project[];
+    templates: ProjectTemplate[];
+    sessions: SessionListItem[];
+    tasks: Task[];
+  }>({ loading: false, projects: [], templates: [], sessions: [], tasks: [] });
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+
+    const load = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setLiveData((prev) => ({ ...prev, loading: true }));
+
+      if (user.role === "intern") {
+        if (user.internState === "waiting") {
+          if (!cancelled) setLiveData({ loading: false, projects: [], templates: [], sessions: [], tasks: [] });
+          return;
+        }
+        const tasksRes = await listMyTasks().catch(() => [] as Task[]);
+        if (!cancelled) {
+          setLiveData({ loading: false, projects: [], templates: [], sessions: [], tasks: tasksRes.slice(0, 12) });
+        }
+        return;
+      }
+
+      const [projRes, tplRes, sesRes] = await Promise.allSettled([
+        listProjects({ page: 1, pageSize: 10 }),
+        listTemplates({ page: 1, pageSize: 10 }),
+        listOpSessions({ page: 1, pageSize: 10 }),
+      ]);
+      if (cancelled) return;
+      setLiveData({
+        loading: false,
+        projects: projRes.status === "fulfilled" ? projRes.value.items : [],
+        templates: tplRes.status === "fulfilled" ? tplRes.value.items : [],
+        sessions: sesRes.status === "fulfilled" ? sesRes.value.items : [],
+        tasks: [],
+      });
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, user.role, user.internState]);
 
   /* ⌘K / Ctrl+K bật–tắt · "/" mở khi con trỏ không đang ở ô nhập */
   useEffect(() => {
@@ -485,6 +910,10 @@ function CommandPalette({
     navigate(key);
     close();
   };
+  const goHref = (key: string) => {
+    navigate(key, workspaceHref(user.role, key));
+    close();
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -495,7 +924,7 @@ function CommandPalette({
         <DialogHeader className="sr-only">
           <DialogTitle>Bảng lệnh nhanh</DialogTitle>
           <DialogDescription>
-            Tìm trang theo vai trò {ROLE_LABEL[user.role]} và các thao tác nhanh của V-Intern.
+            Tìm trang, dự án, mẫu dự án, nhiệm vụ theo vai trò {ROLE_LABEL[user.role]} và các thao tác nhanh của V-Intern.
           </DialogDescription>
         </DialogHeader>
 
@@ -506,11 +935,119 @@ function CommandPalette({
             [&_[data-slot=command-input-wrapper]]:bg-[var(--paper-raised)] [&_[data-slot=command-input-wrapper]]:px-4
             [&_[data-slot=command-input]]:text-[0.92rem]"
         >
-          <CommandInput placeholder="Tìm trang hoặc thao tác… (phím / cũng mở được)" />
-          <CommandList className="max-h-[min(22rem,60vh)] p-1.5">
+          <CommandInput placeholder="Tìm trang, dự án, mẫu hoặc nhiệm vụ… (phím /)" />
+          <CommandList className="max-h-[min(24rem,62vh)] p-1.5">
             <CommandEmpty className="py-8 font-hand text-[0.95rem] text-[var(--ink-soft)]">
-              Không tìm thấy trang nào — thử gõ từ khóa khác nhé ✎
+              {liveData.loading ? "Đang tìm dữ liệu từ hệ thống…" : "Không tìm thấy kết quả — thử gõ từ khóa khác nhé ✎"}
             </CommandEmpty>
+
+            {/* Dữ liệu thực tế từ API theo vai trò */}
+            {liveData.tasks.length > 0 && (
+              <CommandGroup heading="Nhiệm vụ của tôi" className={PALETTE_GROUP_CLS}>
+                {liveData.tasks.map((task) => (
+                  <CommandItem
+                    key={task.id}
+                    value={`task ${task.code} ${task.title} ${task.sprint}`}
+                    onSelect={() => goHref(`work/${encodeURIComponent(task.id)}`)}
+                    className={PALETTE_ITEM_CLS}
+                  >
+                    <VListTodo size={17} />
+                    <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                    <span className="ml-auto shrink-0 font-geist-mono text-[0.65rem] text-[var(--ink-soft)]">
+                      {task.code}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {liveData.projects.length > 0 && (
+              <CommandGroup heading="Dự án đang chạy" className={PALETTE_GROUP_CLS}>
+                {liveData.projects.map((proj) => (
+                  <CommandItem
+                    key={proj.id}
+                    value={`project dự án ${proj.code} ${proj.name}`}
+                    onSelect={() => goHref(`projects/${encodeURIComponent(proj.id)}`)}
+                    className={PALETTE_ITEM_CLS}
+                  >
+                    <VShapes size={17} />
+                    <span className="min-w-0 flex-1 truncate">{proj.name}</span>
+                    <span className="ml-auto shrink-0 font-geist-mono text-[0.65rem] text-[var(--ink-soft)]">
+                      {proj.code}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {liveData.templates.length > 0 && (
+              <CommandGroup heading="Mẫu dự án" className={PALETTE_GROUP_CLS}>
+                {liveData.templates.map((tpl) => (
+                  <CommandItem
+                    key={tpl.id}
+                    value={`template mẫu ${tpl.code} ${tpl.name}`}
+                    onSelect={() => goHref(`templates/${encodeURIComponent(tpl.id)}`)}
+                    className={PALETTE_ITEM_CLS}
+                  >
+                    <VBook size={17} />
+                    <span className="min-w-0 flex-1 truncate">{tpl.name}</span>
+                    <span className="ml-auto shrink-0 font-geist-mono text-[0.65rem] text-[var(--ink-soft)]">
+                      {tpl.code}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {liveData.sessions.length > 0 && (
+              <CommandGroup heading="Phiên thực tập" className={PALETTE_GROUP_CLS}>
+                {liveData.sessions.map((ses) => (
+                  <CommandItem
+                    key={ses.id}
+                    value={`session phiên ${ses.code} ${ses.name}`}
+                    onSelect={() =>
+                      goHref(
+                        user.role === "admin"
+                          ? `operations/${encodeURIComponent(ses.id)}`
+                          : `manage-session/${encodeURIComponent(ses.id)}`,
+                      )
+                    }
+                    className={PALETTE_ITEM_CLS}
+                  >
+                    <VUsers size={17} />
+                    <span className="min-w-0 flex-1 truncate">{ses.name}</span>
+                    <span className="ml-auto shrink-0 font-geist-mono text-[0.65rem] text-[var(--ink-soft)]">
+                      {ses.code}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {notifItems.length > 0 && (
+              <CommandGroup heading="Thông báo gần đây" className={PALETTE_GROUP_CLS}>
+                {notifItems.slice(0, 4).map((notif) => (
+                  <CommandItem
+                    key={notif.id}
+                    value={`thông báo notification ${notif.title} ${notif.category}`}
+                    onSelect={() => {
+                      markRead(notif.id);
+                      const target = notifRouteFor(user.role, notif.category);
+                      go(target ?? "notifications");
+                    }}
+                    className={PALETTE_ITEM_CLS}
+                  >
+                    <VBell size={17} />
+                    <span className="min-w-0 flex-1 truncate">{notif.title}</span>
+                    {!notif.read && (
+                      <span className="ml-auto shrink-0 font-hand text-[0.65rem] text-[var(--royal)]">
+                        mới
+                      </span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
 
             {/* Điều hướng — toàn bộ route của vai trò hiện tại */}
             {groups.map((group) => (
@@ -681,6 +1218,8 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
 export default function AppShell() {
   const user = useApp((s) => s.user);
   const route = useApp((s) => s.route);
+  const sidebarCollapsed = useApp((s) => s.sidebarCollapsed);
+  const toggleSidebarCollapsed = useApp((s) => s.toggleSidebarCollapsed);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -708,17 +1247,35 @@ export default function AppShell() {
         >
           Chuyển đến nội dung chính
         </a>
-        {/* Sidebar desktop */}
-        <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-60 border-r-2 border-[var(--ink)] bg-[var(--sidebar)] lg:block">
-          <div className="h-full pt-0 pl-2">
-            <SidebarContent />
+        {/* Sidebar desktop (thu gọn icon-only hoặc mở rộng) */}
+        <aside
+          className={cn(
+            "no-print fixed inset-y-0 left-0 z-40 hidden border-r-2 border-[var(--ink)] bg-[var(--sidebar)] transition-[width] duration-200 lg:block",
+            sidebarCollapsed ? "w-[4.5rem]" : "w-60",
+          )}
+        >
+          <div className={cn("h-full pt-0", sidebarCollapsed ? "pl-0" : "pl-2")}>
+            <SidebarContent collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebarCollapsed} />
           </div>
         </aside>
 
         {/* Vùng nội dung */}
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col transition-[padding] duration-200",
+            sidebarCollapsed ? "lg:pl-[4.5rem]" : "lg:pl-60",
+          )}
+        >
           <Topbar onOpenPalette={() => setPaletteOpen(true)} />
-          <main ref={mainRef} id="workspace-content" tabIndex={-1} className="mx-auto w-full max-w-[76rem] flex-1 scroll-mt-16 px-4 py-6 sm:px-6 lg:px-8">
+          <main
+            ref={mainRef}
+            id="workspace-content"
+            tabIndex={-1}
+            className={cn(
+              "mx-auto w-full flex-1 scroll-mt-16 px-4 py-6 sm:px-6 lg:px-8",
+              sidebarCollapsed ? "max-w-[84rem]" : "max-w-[76rem]",
+            )}
+          >
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${user.role}-${route}`}

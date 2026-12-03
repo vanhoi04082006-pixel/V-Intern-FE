@@ -20,8 +20,11 @@ export function useLiveAction(reload?: () => void) {
       reload?.();
       toast.success(success);
     } catch (failure) {
-      setError(failure instanceof ApiError || failure instanceof Error
-        ? failure.message
+      const details = failure instanceof ApiError && failure.code === "VALIDATION_ERROR" && Array.isArray(failure.details)
+        ? failure.details.filter((detail): detail is string => typeof detail === "string").slice(0, 8).map(detail => detail.slice(0, 240))
+        : [];
+      setError(failure instanceof Error
+        ? [failure.message, ...details].join(" · ")
         : "Không thực hiện được thao tác. Vui lòng thử lại.");
     } finally {
       pending.current = false;

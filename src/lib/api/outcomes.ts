@@ -55,6 +55,7 @@ export function parsePerformance(value: unknown) {
 }
 export function parseKpi(value: unknown) {
   const v = record(value);
+  const period = v.period == null ? null : record(v.period);
   return {
     id: string(v.id),
     ruleVersion: string(v.ruleVersion),
@@ -62,7 +63,10 @@ export function parseKpi(value: unknown) {
     finalScore: nullable(v.finalScore, number),
     calculatedAt: string(v.calculatedAt),
     ...(v.periodId === undefined ? {} : { periodId: nullable(v.periodId, string) }),
-    ...(v.period == null ? {} : { periodName: nullable(record(v.period).name ?? null, string) }),
+    ...(period === null ? {} : {
+      periodName: nullable(period.name ?? null, string),
+      periodStatus: nullable(period.status ?? null, value => oneOf(value, ["draft", "open", "calculating", "finalized", "closed"])),
+    }),
   };
 }
 export function parseKpiDetail(value: unknown) {
