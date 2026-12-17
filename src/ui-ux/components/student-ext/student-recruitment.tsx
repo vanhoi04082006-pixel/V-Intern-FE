@@ -50,6 +50,11 @@ import {
   type RecruitmentResult,
 } from "@/ui-ux/lib/api/recruitment-interview";
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
+import { confirmMeetingTurn } from "@/ui-ux/lib/api/interview-meeting";
+import { InterviewMeeting, type MeetingDraft, type MeetingQuestion } from "./interview-meeting";
+import { InterviewFullscreenGate, useInterviewFullscreen } from "./interview-fullscreen";
+import { InterviewCameraPreview, MeetingFramingGate, RequiredCameraGate, useRequiredInterviewCamera } from "./required-interview-camera";
+import { useInterviewVideo } from "./use-interview-video";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
 import {
@@ -404,7 +409,8 @@ function HistoryTable({
         <>
           <ul className="mt-4 space-y-2.5">
             {items.map((it) => {
-              const meta = interviewStatusMeta(it.status);
+              const fullscreenFailed = it.endReason === "FULLSCREEN_DEPARTURE_LIMIT";
+              const meta = fullscreenFailed ? { label: "Không đạt", tone: "red" as const } : interviewStatusMeta(it.status);
               const live = it.status === "in_progress";
               return (
                 <li
@@ -437,6 +443,7 @@ function HistoryTable({
                         </InkBadge>
                       )}
                     </div>
+                    {fullscreenFailed && <p className="mt-1 text-xs text-[var(--danger)]">Phiên kết thúc vì đã rời phòng 4 lần.</p>}
                     <p className="tabular mt-1 text-[0.72rem] leading-relaxed text-[var(--ink-soft)]">
                       Bắt đầu {it.startedAt ? formatDateTimeVN(it.startedAt) : "—"}
                       {it.submittedAt ? ` · nộp ${formatDateTimeVN(it.submittedAt)}` : ""}
@@ -1212,6 +1219,16 @@ export function InterviewRoom({
   const [review, setReview] = useState(false);
   const [pollNonce, setPollNonce] = useState(0);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const [framingConfirmedFor, setFramingConfirmedFor] = useState<MediaStream | null>(null);
+  useEffect(() => {
+    try { setMeetingOpen(sessionStorage.getItem(`vintern:interview-view:${sessionId}`) === 'meeting'); } catch { /* View preference is optional. */ }
+  }, [sessionId]);
+  const toggleMeeting = () => {
+    const next = !meetingOpen; setMeetingOpen(next);
+    setFramingConfirmedFor(null);
+    try { sessionStorage.setItem(`vintern:interview-view:${sessionId}`, next ? 'meeting' : 'chat'); } catch { /* SQL remains the state authority. */ }
+  };
 
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -1232,6 +1249,12 @@ export function InterviewRoom({
   const status = session?.status ?? null;
   const flowPhase = flow?.phase ?? null;
   const live = status === "in_progress" && flow === null;
+  const fullscreen = useInterviewFullscreen(sessionId, live, status === "cancelled");
+  const camera = useRequiredInterviewCamera(live && !fullscreen.locked);
+  const video = useInterviewVideo(sessionId, live, camera.stream);
+  const cameraLocked = live && !fullscreen.locked && !camera.stream;
+  const framingLocked = Boolean(live && meetingOpen && camera.stream && video.policy?.requireVisibleHands && framingConfirmedFor !== camera.stream);
+  const roomLocked = fullscreen.locked || cameraLocked || framingLocked;
   const flowRunning =
     flow !== null &&
     flow.phase !== "completed" &&
@@ -1341,16 +1364,18 @@ export function InterviewRoom({
     }
   };
 
-  const askClarify = async () => {
-    if (busy || !live) return;
+  const askClarify = async (request: string) => {
+    if (busy || !live) return false;
     setBusy("clarify");
     try {
-      applyView(await clarifyInterviewQuestion(sessionId, clarifyText.trim() || undefined));
+      applyView(await clarifyInterviewQuestion(sessionId, request.trim() || undefined));
       setClarifyText("");
       setClarifyOpen(false);
       toast.success("Đã gửi yêu cầu làm rõ");
+      return true;
     } catch (error) {
       toast.error(interviewErrorMessage(error));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -1402,8 +1427,9 @@ export function InterviewRoom({
     if (flow || busy) return;
     setSubmitOpen(false);
     setBusy("submit");
-    setFlow(emptyFlow({ phase: "submitting", backendStatus: "in_progress" }));
     try {
+      await video.flush();
+      setFlow(emptyFlow({ phase: "submitting", backendStatus: "in_progress" }));
       applySubmitResponse(await submitInterview(sessionId));
     } catch (error) {
       const code = error instanceof ApiError ? error.code : null;
@@ -1509,27 +1535,22 @@ export function InterviewRoom({
         active,
       };
     });
-  }, [questions, totalQ, answered, currentQ?.id, currentQ?.position]);
+  }, [questions, totalQ, answered, currentQ?.position]);
 
-  const saveAnswer = async () => {
-    const text = answerText.trim();
-    if (!currentQ || !text || busy || !live || answerInFlight.current) return;
+  const persistAnswer = async (text: string, persist: () => Promise<unknown>): Promise<boolean> => {
+    if (!currentQ || !text || busy || !live || answerInFlight.current) return false;
     answerInFlight.current = true;
     setBusy("save");
     setPendingAnswer({ text, saved: false });
     forceScrollRef.current = true;
     try {
-      if (isFollowUp) {
-        await answerInterviewFollowUp(sessionId, currentQ.id, text);
-      } else {
-        await saveInterviewAnswer(sessionId, currentQ.id, text);
-      }
+      await persist();
     } catch (error) {
       setPendingAnswer(null);
       toast.error(interviewErrorMessage(error));
       setBusy(null);
       answerInFlight.current = false;
-      return;
+      return false;
     }
     /* Hiển thị ngay; xác nhận lưu độc lập với việc AI tạo câu tiếp theo. */
     setAnswerText("");
@@ -1549,8 +1570,18 @@ export function InterviewRoom({
     } finally {
       setBusy(null);
       answerInFlight.current = false;
-      taRef.current?.focus();
+      if (!meetingOpen) taRef.current?.focus();
     }
+    return true;
+  };
+  const saveAnswer = async () => {
+    if (!currentQ) return;
+    const text = answerText.trim();
+    await persistAnswer(text, () => isFollowUp ? answerInterviewFollowUp(sessionId, currentQ.id, text) : saveInterviewAnswer(sessionId, currentQ.id, text));
+  };
+  const saveMeetingAnswer = async (turn: MeetingDraft, text: string) => {
+    if (!currentQ || turn.questionId.toLowerCase() !== currentQ.id.toLowerCase() || turn.kind !== currentQ.kind) return false;
+    return persistAnswer(text, () => confirmMeetingTurn(sessionId, turn.id, { expectedVersion: turn.roomVersion, transcriptHash: turn.transcriptHash }));
   };
 
   const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
@@ -1576,7 +1607,7 @@ export function InterviewRoom({
   /* Phiên mới: tự mở câu hỏi đầu tiên (lời chào do máy chủ sinh một lần duy nhất). */
   const autoKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!live || busy || !needQuestion) return;
+    if (!live || roomLocked || busy || !needQuestion) return;
     const key = currentQ?.id ?? "first";
     if (autoKeyRef.current === key) return;
     autoKeyRef.current = key;
@@ -1590,7 +1621,7 @@ export function InterviewRoom({
         setBusy(null);
       }
     })();
-  }, [live, busy, needQuestion, currentQ?.id, sessionId]);
+  }, [live, roomLocked, busy, needQuestion, currentQ?.id, sessionId]);
 
   /* Câu hỏi đang được máy chủ sinh (kể cả câu phụ) → dò lại trạng thái thật. */
   const questionGenerating =
@@ -1664,15 +1695,31 @@ export function InterviewRoom({
   }
 
   const meta = interviewStatusMeta(session.status);
+  const meetingMessages = meetingOpen && questionReady && currentQ
+    ? messages.filter(message => message.from === 'ai' && message.questionId?.toLowerCase() === currentQ.id.toLowerCase())
+    : [];
+  // For an unanswered main question the conversation returns its prompt,
+  // followed by its saved clarification, if one exists.
+  const meetingQuestion: MeetingQuestion | null = questionReady && currentQ && (currentQ.kind === 'main' || currentQ.kind === 'follow_up') ? {
+    id: currentQ.id,
+    kind: currentQ.kind,
+    text: (isFollowUp ? meetingMessages.at(-1)?.text : meetingMessages[0]?.text) ?? '',
+    clarification: currentQ.kind === 'main' ? meetingMessages[1]?.text : undefined,
+  } : null;
 
   return (
-    <div className="flex flex-col gap-3.5 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[34rem]">
+    <>
+    {fullscreen.locked && <InterviewFullscreenGate {...fullscreen} onExit={onExit} />}
+    {cameraLocked && <RequiredCameraGate {...camera} videoPolicy={video.policy} videoError={video.error} reloadPolicy={video.reload} onExit={onExit} />}
+    {!fullscreen.locked && framingLocked && camera.stream && <MeetingFramingGate stream={camera.stream}
+      onConfirm={() => setFramingConfirmedFor(camera.stream)} onBack={toggleMeeting} />}
+    <div hidden={roomLocked} inert={roomLocked} className={cn(roomLocked ? "!hidden" : "flex", "flex-col gap-3.5 lg:min-h-[34rem]", !meetingOpen && "lg:h-[calc(100dvh-9.5rem)]")}>
       {/* Thanh tiêu đề phòng */}
       <header className="flex shrink-0 flex-wrap items-center gap-3">
         <InkButton variant="ghost" size="sm" onClick={onExit} aria-label="Về hub phỏng vấn">
           <VArrowLeft size={16} /> Hub
         </InkButton>
-        <div className="min-w-0 flex-1">
+        <div className="order-first w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <p className="eyebrow">PHÒNG PHỎNG VẤN TRỰC TUYẾN · LẦN {session.attemptNumber ?? "?"}</p>
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
             Vai trò {session.roleCode ?? "—"}
@@ -1686,6 +1733,7 @@ export function InterviewRoom({
             <VArrowLeft size={14} /> Về kết quả
           </InkButton>
         )}
+        {live && <InkButton variant="outline" size="sm" aria-pressed={meetingOpen} onClick={toggleMeeting}>{meetingOpen ? 'Chuyển về chat' : 'Chuyển sang meeting'}</InkButton>}
         {live && secondsLeft !== null && (
           <div
             className={cn(
@@ -1702,6 +1750,23 @@ export function InterviewRoom({
         )}
       </header>
 
+      {!meetingOpen && camera.stream && <InterviewCameraPreview stream={camera.stream} compact />}
+      {meetingOpen && live && video.policy?.requireVisibleHands && <p className="text-xs text-[var(--ink-soft)]">Giữ mặt và cả hai tay trong khung hình khi phỏng vấn.</p>}
+      {video.policy?.enabled && camera.stream && <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-soft)]">
+        <p role={video.error ? "alert" : "status"}>{video.error ?? (video.recording ? "Đang ghi hình camera" : "Đang lưu đoạn video")}</p>
+        {video.error && <button type="button" className="underline" onClick={video.reload}>Thử ghi hình lại</button>}
+      </div>}
+      {meetingOpen && live && !framingLocked && <InterviewMeeting key={sessionId} sessionId={sessionId} live={live} disabled={busyAny || roomLocked} suspended={roomLocked} cameraStream={camera.stream}
+        question={meetingQuestion} messages={messages.map(message => ({ id: message.id, from: message.from === 'me' ? 'me' : 'ai', text: message.text, questionId: message.questionId }))}
+        onConfirm={saveMeetingAnswer} onClarify={askClarify} />}
+      {meetingOpen && live && <div className="flex flex-wrap items-center gap-3">
+        {(needQuestion || aiFailed) && <InkButton variant="royal" size="sm" onClick={askNext} disabled={busyAny}>{aiFailed ? 'Thử tạo lại câu hỏi' : messages.length ? 'Nhận câu hỏi tiếp theo' : 'Nhận câu hỏi đầu tiên'}</InkButton>}
+        {busyAny && <p role="status" className="text-sm text-[var(--ink-soft)]">Đang xử lý hội thoại…</p>}
+        {aiFailed && <p role="alert" className="text-sm text-[var(--danger)]">AI chưa tạo được câu hỏi. Câu trả lời trước vẫn được giữ; bạn có thể thử lại.</p>}
+        {allAnswered && !currentQ && <><p className="text-sm">Đã trả lời {answered}/{totalQ} câu. Nộp bài để hệ thống đánh giá.</p><InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}>Nộp bài phỏng vấn</InkButton></>}
+      </div>}
+
+      {!(meetingOpen && live) && <>
       {/* Thanh tiến độ gọn trên mobile/tablet nhỏ */}
       <div className="flex items-center justify-between gap-3 rounded-[12px_14px_12px_14px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3.5 py-2.5 shadow-ink-2 lg:hidden">
         <div className="min-w-0 flex-1">
@@ -1905,7 +1970,7 @@ export function InterviewRoom({
                   <span>
                     <b>Enter</b> gửi · <b>Shift+Enter</b> xuống dòng
                   </span>
-                  {!isFollowUp && (
+                  {!meetingOpen && !isFollowUp && (
                     <button
                       type="button"
                       onClick={() => setClarifyOpen((open) => !open)}
@@ -1915,7 +1980,7 @@ export function InterviewRoom({
                     </button>
                   )}
                 </div>
-                {clarifyOpen && !isFollowUp && (
+                {!meetingOpen && clarifyOpen && !isFollowUp && (
                   <div className="flex flex-wrap items-end gap-2 rounded-[10px_12px_10px_12px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_38%,transparent)] bg-[var(--paper-raised)] p-2.5">
                     <input
                       value={clarifyText}
@@ -1925,7 +1990,7 @@ export function InterviewRoom({
                           setClarifyOpen(false);
                         } else if (event.key === "Enter" && !busyAny) {
                           event.preventDefault();
-                          void askClarify();
+                          void askClarify(clarifyText);
                         }
                       }}
                       maxLength={300}
@@ -1933,7 +1998,7 @@ export function InterviewRoom({
                       aria-label="Nhập yêu cầu làm rõ câu hỏi"
                       className="focus-ink min-h-9 w-full min-w-0 flex-1 rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-1.5 text-[0.8rem] leading-snug outline-none placeholder:text-[var(--ink-faint)]"
                     />
-                    <InkButton variant="outline" size="sm" onClick={askClarify} disabled={busyAny}>
+                    <InkButton variant="outline" size="sm" onClick={() => { void askClarify(clarifyText); }} disabled={busyAny}>
                       <VInfo size={14} /> {busy === "clarify" ? "Đang hỏi…" : "Làm rõ"}
                     </InkButton>
                   </div>
@@ -2073,8 +2138,9 @@ export function InterviewRoom({
         </aside>
       </div>
 
+      </>}
       {/* Xác nhận nộp bài — số liệu thật từ phiên hiện tại */}
-      <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
+      <Dialog open={submitOpen && !roomLocked} onOpenChange={setSubmitOpen}>
         <DialogContent
           aria-describedby={undefined}
           className="rounded-[16px_18px_16px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 shadow-ink-6 sm:max-w-lg"
@@ -2120,6 +2186,7 @@ export function InterviewRoom({
         </DialogContent>
       </Dialog>
     </div>
+    </>
   );
 }
 

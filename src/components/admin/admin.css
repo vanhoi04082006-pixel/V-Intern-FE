@@ -35,7 +35,6 @@
 }
 .admin-workspace .admin-template-grid > li:nth-child(odd) { rotate: -0.55deg; }
 .admin-workspace .admin-template-grid > li:nth-child(even) { rotate: 0.45deg; }
-.admin-workspace .admin-template-grid > li:hover { rotate: 0deg; }
 .admin-workspace .admin-template-archived { opacity: 0.9; }
 .admin-workspace .admin-template-code {
   display: inline-flex; align-items: center;

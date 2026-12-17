@@ -49,6 +49,13 @@ it('continues polling when automatic review has not been reserved yet', async ()
   expect(screen.getByText('Đánh giá tự động đề xuất đạt · Chờ giảng viên xác nhận')).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Nộp bài qua GitHub' })).toBeNull();
 });
+it.each(['queued','waiting_ai'])('keeps polling the persisted %s review until a real terminal status arrives',async status=>{
+ api.listCodeReviews.mockResolvedValueOnce([review(status)]).mockResolvedValue([review('awaiting_instructor')]);
+ await act(async()=>{render(<TaskDetail id={task.id} role="intern" canReview={false}/>);});
+ expect(screen.getByText(status==='queued'?'Đang chờ worker đánh giá bài nộp':'Đang chờ AI khả dụng để đánh giá bài nộp')).toBeVisible();
+ await act(async()=>{await vi.advanceTimersByTimeAsync(2100);});
+ expect(screen.getByText('Đánh giá tự động đề xuất đạt · Chờ giảng viên xác nhận')).toBeVisible();
+});
 
 it.each(['failed', 'inconclusive'])('distinguishes %s from a rejected implementation and stops polling', async (status) => {
   api.listCodeReviews.mockResolvedValue([review(status)]);

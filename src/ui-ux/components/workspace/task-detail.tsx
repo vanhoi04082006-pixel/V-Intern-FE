@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { addTaskComment, getComments, getHistory, getTask, statusLabels, updateOwnTask, type Task } from "@/lib/api/work";
 import { confirmCodeReview, listCodeReviews, listSubmissions, rubricKeys, runCodeReview, submitCode, withdrawCode, type ReviewRubric, type TaskSubmission } from "@/lib/api/submissions";
+import {isCodeReviewActive} from '@/lib/api/code-review-state';
 import { getTaskSpec } from "@/lib/api/templates";
 import { deleteTask, managerTransitions, saveManagedTask } from "@/lib/api/management";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
@@ -11,6 +12,8 @@ import { PencilLines, SectionError, SketchInput, SketchTextarea, StaffPageHeader
 import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
 import { SubmissionAiReview } from "./submission-ai-review";
+import { SubmissionFeedback } from '@/components/product/code-review-result';
+import { ApiError } from '@/lib/auth/api-client';
 
 const reviewLabels: Record<(typeof rubricKeys)[number], string> = {
   functional: "Đúng chức năng", quality: "Chất lượng mã", testing: "Kiểm thử", errors: "Xử lý lỗi", security: "Bảo mật", dod: "Tiêu chí hoàn thành",
@@ -103,12 +106,12 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
     <SketchCard hover={false} className="space-y-3 p-5">
       <h2 className="text-lg font-bold">Bài nộp</h2>
       {submissions.loading ? <PencilLines rows={2} /> : submissions.error ? <SectionError message={submissions.error} onRetry={submissions.reload} /> : submissions.data?.length ? submissions.data.map(entry => <article key={entry.id} className="space-y-2 rounded-lg border border-[var(--ink-faint)] p-4">
-        <InkBadge tone={entry.status === "approved" ? "green" : "blue"}>{submissionLabels[entry.status]}</InkBadge>
+        <InkBadge tone={entry.status === 'approved' ? 'green' : ['ai_rework', 'rework'].includes(entry.status) ? 'red' : 'blue'}>{submissionLabels[entry.status]}</InkBadge>
         <p className="whitespace-pre-wrap break-words">{entry.summary}</p>
         {entry.headSha && <p className="break-all font-mono text-xs">SHA {entry.headSha}</p>}
-        {entry.score !== null && <p>Điểm {entry.score}/100</p>}
-        {entry.feedback && <p className="whitespace-pre-wrap">{entry.feedback}</p>}
-        {role === "intern" && entry.headSha && ["submitted", "rework", "ai_rework"].includes(entry.status) && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
+        <SubmissionFeedback entry={entry} />
+        {entry.status === 'ai_rework' && entry.feedback && <p className="whitespace-pre-wrap break-words">{entry.feedback}</p>}
+        {role === "intern" && entry.headSha && entry.status !== 'withdrawn' && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
         {role === "intern" && entry.status === "submitted" && (withdrawId === entry.id ? <div className="flex flex-wrap gap-2">
           <InkButton variant="outline" disabled={action.busy} onClick={() => setWithdrawId(null)}>Giữ bài nộp</InkButton>
           <InkButton variant="royal" disabled={action.busy} onClick={() => void action.run(async () => { await withdrawCode(entry.id); setWithdrawId(null); }, "Đã rút bài nộp.")}>Xác nhận rút bài</InkButton>
@@ -183,11 +186,20 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
   const action = useLiveAction(() => { reviews.reload(); reload(); });
   const save = useLiveAction(reload);
   const [feedback, setFeedback] = useState("");
-  const [reason, setReason] = useState("");
-  const [penalty, setPenalty] = useState("");
+  const [penalty, setPenalty] = useState<{ baseScore: number; latePenalty: number; score: number } | null>(null);
+  const [acceptedPenalty, setAcceptedPenalty] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const formId = useId();
-  const latest = reviews.data?.find(review => review.headSha === entry.headSha);
+  const latest = reviews.data?.[0];
+  const canConfirm = Boolean(entry.headSha && latest?.headSha === entry.headSha && latest?.status === 'awaiting_instructor' && !reviews.loading && !reviews.error);
+  const { reload: reloadReviews, error: reviewError } = reviews;
+  useEffect(() => {
+    if (!latest || !isCodeReviewActive(latest.status) || reviewError) return;
+    const refresh = () => { if (document.visibilityState === 'visible') reloadReviews(); };
+    const timer = setTimeout(refresh, 2000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [latest, reviewError, reloadReviews]);
 
   return <div className="space-y-4 border-t border-[var(--ink-faint)] pt-3">
     {reviews.loading ? <PencilLines rows={1} /> : reviews.error ? <SectionError message={reviews.error} onRetry={reviews.reload} /> : latest && <div className="space-y-1 text-sm">
@@ -195,10 +207,18 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
       {latest.evidence?.tests && <p>Kiểm thử {latest.evidence.tests.summary} · {latest.evidence.tests.passed} đạt · {latest.evidence.tests.failed} lỗi</p>}
       {latest.result?.findings.map((finding, index) => <p key={index}>{finding.file}:{finding.line} · {finding.message}</p>)}
     </div>}
-    <div className="flex flex-wrap gap-2"><InkButton variant="outline" size="sm" disabled={action.busy || !entry.headSha} onClick={() => void action.run(() => runCodeReview(entry.id), "Đã gửi yêu cầu đánh giá mã.")}>Chạy đánh giá mã</InkButton><InkButton variant="ghost" size="sm" onClick={reviews.reload}>Tải lại đánh giá</InkButton></div>
+    <div className="flex flex-wrap gap-2"><InkButton variant="outline" size="sm" disabled={action.busy || !entry.headSha || Boolean(latest&&isCodeReviewActive(latest.status))} onClick={() => void action.run(() => runCodeReview(entry.id), "Đã gửi yêu cầu đánh giá mã.")}>Chạy đánh giá mã</InkButton><InkButton variant="ghost" size="sm" onClick={reviews.reload}>Tải lại đánh giá</InkButton></div>
     <ActionError message={action.error} />
-    <form className="space-y-3" noValidate key={latest?.id ?? "manual"} onChange={() => setValidationError(null)} onSubmit={(e) => {
+    {!canConfirm && <p role="status" className="text-sm">Chỉ mở đánh giá của giảng viên sau khi AI và kiểm thử đề xuất đạt cho đúng commit đã nộp. Hãy xử lý lỗi hoặc chạy lại đánh giá khi đủ điều kiện.</p>}
+    {canConfirm && <form className="space-y-3" noValidate key={latest?.id} onChange={event => {
+      setValidationError(null);
+      const target = event.target;
+      if (target instanceof HTMLInputElement && rubricKeys.some(key => key === target.name)) {
+        setPenalty(null); setAcceptedPenalty(false);
+      }
+    }} onSubmit={(e) => {
       e.preventDefault();
+      if (!canConfirm) return;
       const fields = new FormData(e.currentTarget);
       const invalidScore = rubricKeys.find(key => {
         const raw = String(fields.get(key) ?? "").trim();
@@ -210,23 +230,34 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
         return;
       }
       const trimmedFeedback = feedback.trim();
-      const trimmedReason = reason.trim();
       if (trimmedFeedback.length < 10 || trimmedFeedback.length > 4000) {
         setValidationError("Nhận xét cần từ 10 đến 4.000 ký tự (không tính khoảng trắng ở hai đầu).");
         return;
       }
-      if (trimmedReason && (trimmedReason.length < 30 || trimmedReason.length > 2000)) {
-        setValidationError("Lý do chấm thủ công cần từ 30 đến 2.000 ký tự (không tính khoảng trắng ở hai đầu).");
-        return;
-      }
-      const penaltyValue = Number(penalty);
-      if (penalty !== "" && (!Number.isFinite(penaltyValue) || penaltyValue < 0 || penaltyValue > 100 || Number(penaltyValue.toFixed(2)) !== penaltyValue)) {
-        setValidationError("Điểm trừ đi muộn cần từ 0 đến 100, tối đa 2 chữ số thập phân.");
+      if (penalty && !acceptedPenalty) {
+        setValidationError('Cần xác nhận điểm trừ theo bằng chứng và chính sách thời hạn trước khi lưu.');
         return;
       }
       setValidationError(null);
       const rubric = Object.fromEntries(rubricKeys.map(key => [key, Number(fields.get(key))])) as ReviewRubric;
-      void save.run(() => confirmCodeReview(entry.id, { rubric, feedback: trimmedFeedback, taskVersion: version, ...(trimmedReason && { overrideReason: trimmedReason }), ...(penalty !== "" && { confirmedLatePenalty: penaltyValue }) }), "Đã lưu quyết định của giảng viên.");
+      void save.run(async () => {
+        try {
+          return await confirmCodeReview(entry.id, { rubric, feedback: trimmedFeedback, taskVersion: version, ...(penalty && acceptedPenalty && { confirmedLatePenalty: penalty.latePenalty }) });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'PARTICIPATION_PENALTY_CONFIRM_REQUIRED') {
+            setPenalty(null); setAcceptedPenalty(false);
+            if (typeof error.details === 'object' && error.details !== null && !Array.isArray(error.details)) {
+              const { baseScore, latePenalty, score } = error.details as Record<string, unknown>;
+              if (typeof baseScore === 'number' && typeof latePenalty === 'number' && typeof score === 'number'
+                && [baseScore, latePenalty, score].every(value => Number.isFinite(value) && value >= 0 && value <= 100)
+                && latePenalty > 0 && Math.abs(baseScore - latePenalty - score) < 0.01) {
+                setPenalty({ baseScore, latePenalty, score });
+              }
+            }
+          }
+          throw error;
+        }
+      }, "Đã lưu quyết định của giảng viên.");
     }}>
       <fieldset className="grid gap-2 sm:grid-cols-3" disabled={save.busy}>
         <legend className="mb-2 text-sm font-bold">Điểm theo tiêu chí (0–100)</legend>
@@ -234,11 +265,14 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
       </fieldset>
       <label className="grid gap-1 text-sm">Nhận xét<SketchTextarea value={feedback} onChange={e => setFeedback(e.target.value)} minLength={10} maxLength={4000} aria-describedby={`${formId}-feedback`} required /></label>
       <p id={`${formId}-feedback`} className="text-xs text-[var(--ink-muted)]">Từ 10 đến 4.000 ký tự, không tính khoảng trắng ở hai đầu.</p>
-      <label className="grid gap-1 text-sm">Lý do chấm thủ công (khi cần)<SketchInput value={reason} onChange={e => setReason(e.target.value)} minLength={30} maxLength={2000} aria-describedby={`${formId}-reason`} /></label>
-      <p id={`${formId}-reason`} className="text-xs text-[var(--ink-muted)]">Nếu nhập, cần từ 30 đến 2.000 ký tự. Khi duyệt bài chưa có kết quả AI đủ điều kiện, máy chủ yêu cầu lý do này.</p>
-      {entry.latePenalty != null && <label className="grid gap-1 text-sm">Xác nhận điểm trừ đi muộn<SketchInput type="number" min={0} max={100} step={0.01} value={penalty} onChange={e => setPenalty(e.target.value)} /></label>}
+      {penalty && <section aria-label="Xác nhận điểm trừ do nộp trễ" className="space-y-3 rounded-lg border border-[var(--ink-faint)] p-3 text-sm">
+        <h4 className="font-bold">Điểm sau khi xét thời hạn</h4>
+        <dl className="grid grid-cols-3 gap-3"><div><dt>Rubric gốc</dt><dd className="font-bold">{penalty.baseScore}/100</dd></div><div><dt>Trừ nộp trễ</dt><dd className="font-bold">−{penalty.latePenalty}</dd></div><div><dt>Điểm cuối</dt><dd className="font-bold">{penalty.score}/100</dd></div></dl>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={acceptedPenalty} onChange={event => setAcceptedPenalty(event.target.checked)} disabled={save.busy} className="mt-1 size-4" />Tôi xác nhận trừ {penalty.latePenalty} điểm theo bằng chứng và chính sách thời hạn của phiên.</label>
+        <p>Thay đổi rubric sẽ yêu cầu kiểm tra mức trừ lại. Backend tính và xác nhận điểm chính thức.</p>
+      </section>}
       <ActionError message={validationError ?? save.error} />
-      <InkButton variant="royal" type="submit" disabled={save.busy || !feedback.trim()}>Xác nhận đánh giá</InkButton>
-    </form>
+      <InkButton variant="royal" type="submit" disabled={save.busy || !feedback.trim() || Boolean(penalty && !acceptedPenalty)}>Xác nhận đánh giá</InkButton>
+    </form>}
   </div>;
 }

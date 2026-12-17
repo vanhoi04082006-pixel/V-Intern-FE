@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -93,6 +94,7 @@ function memberRowsOf(session: InstructorSession): MemberRow[] {
 }
 
 export default function InstructorSessions() {
+  const router = useRouter();
   const navigate = useApp((s) => s.navigate);
   const { data, loading, error, reload } = useApi<InstructorSession[]>(listSessions);
 
@@ -178,7 +180,7 @@ export default function InstructorSessions() {
   return (
     <div className="space-y-5">
       <PageHeading eyebrow="Sổ tay hành trình · Giảng viên" title="Phiên thực tập">
-        <InkButton variant="royal" size="sm" onClick={() => window.location.assign("/instructor/projects")}>
+        <InkButton variant="royal" size="sm" onClick={() => router.push("/instructor/projects")}>
           <VPlus size={15} /> Mở phiên mới
         </InkButton>
       </PageHeading>

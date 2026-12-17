@@ -1,4 +1,5 @@
 "use client";
+import { NotificationOutcome } from '@/components/product/notification-outcome';
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -297,6 +298,7 @@ export function NotificationBell({ href }: { href: string }) {
                     )}
                   >
                     <span className="mb-1 flex items-center gap-2">
+                      <NotificationOutcome type={item.type} />
                       {!item.readAt ? (
                         <span
                           role="img"

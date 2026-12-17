@@ -14,6 +14,7 @@
  * ===================================================================== */
 import { request } from "./client";
 import { array, nullable, number, record, string } from "./parse";
+import { parsePlanProcessing,type PlanProcessing } from '@/lib/api/plan-processing';
 
 /* ------------------------------- shapes --------------------------------- */
 
@@ -61,6 +62,7 @@ export interface SprintPlanDraft {
 }
 
 export interface AiPlanSummary {
+  processing?:PlanProcessing|null;
   planId: string;
   projectId: string;
   sessionId: string;
@@ -147,6 +149,7 @@ function parseSprintPlanDraft(value: unknown): SprintPlanDraft {
 function parsePlanSummary(value: unknown): AiPlanSummary {
   const v = record(value);
   return {
+    processing:parsePlanProcessing(v.processing),
     planId: string(v.planId ?? v.id),
     projectId: nullable(v.projectId, string) ?? "",
     sessionId: nullable(v.sessionId, string) ?? "",

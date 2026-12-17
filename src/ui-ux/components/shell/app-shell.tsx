@@ -100,6 +100,8 @@ import AdminOverview from "@/ui-ux/components/staff/admin-overview";
 import AdminUsers from "@/ui-ux/components/staff/admin-users";
 import AdminQuestions from "@/ui-ux/components/staff/admin-questions";
 import AdminRecruitment from "@/ui-ux/components/staff-ext/admin-recruitment";
+import { RecruitmentApplicationRecord, RecruitmentCandidateList, RecruitmentCandidateRecord } from "@/ui-ux/components/staff-ext/recruitment-records";
+import { CvProcessingDetail } from "@/components/admin/cv-processing-detail";
 import AdminEvaluation from "@/ui-ux/components/staff-ext/admin-evaluation";
 import AdminKpi from "@/ui-ux/components/staff-ext/admin-kpi";
 import AdminGroups from "@/ui-ux/components/staff-ext/admin-groups";
@@ -194,7 +196,18 @@ interface BreadcrumbMeta {
 }
 
 function resolveBreadcrumb(role: Role, route: string): BreadcrumbMeta {
-  const [section, id] = route.split("/");
+  const [section, id, ...segments] = route.split("/");
+  if (section === "recruitment" && role !== "intern" && id) {
+    const currentLabel = id === "round" ? "Chi tiết đợt tuyển" : id === "candidates" ? "Hồ sơ phỏng vấn" : "Hồ sơ ứng viên";
+    const parentRoute = id === "application" && segments[0] ? `recruitment/round/${segments[0]}`
+      : id === "candidate" ? "recruitment/candidates" : "recruitment";
+    const parentLabel = id === "candidate" ? "Hồ sơ phỏng vấn" : id === "application" ? "Chi tiết đợt tuyển" : routeLabel(role, "recruitment");
+    return { isDetail: true, parentRoute, parentHref: workspaceHref(role, parentRoute), parentLabel, backLabel: parentLabel, currentLabel };
+  }
+  if (section === "ai-config" && id) {
+    return { isDetail: true, parentRoute: section, parentHref: workspaceHref(role, section),
+      parentLabel: "CV Processing Monitor", backLabel: "CV Processing Monitor", currentLabel: "Chi tiết xử lý CV" };
+  }
   const isRunningProjects = section === "projects" && id === "running";
   if (!id || isRunningProjects) {
     return {
@@ -398,7 +411,7 @@ function SidebarContent({
             <button
               type="button"
               onClick={() => navigate("overview")}
-              className="focus-ink block text-left transition-transform hover:-rotate-1"
+              className="focus-ink block text-left transition-transform "
               aria-label="V-Intern — về Tổng quan"
             >
               {collapsed ? (
@@ -1150,6 +1163,19 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
   const denied = <EmptyState title="Bạn chưa có quyền mở trang này" note="Kiểm tra vai trò đang đăng nhập hoặc liên hệ quản trị viên." />;
   const missing = <EmptyState title="Không tìm thấy trang" note="Hãy mở mục tương ứng từ menu." />;
   if (section === "forbidden") return denied;
+  if (section === "recruitment" && role !== "intern" && id) {
+    const canReviewInterviews = permissions.includes("recruitment.view");
+    const canManageApplications = permissions.includes("applications.manage");
+    if (id === "candidates" && !rest.length) return canReviewInterviews ? <RecruitmentCandidateList /> : denied;
+    if (id === "candidate" && rest.length === 1) return canReviewInterviews ? <RecruitmentCandidateRecord key={rest[0]} id={rest[0]} /> : denied;
+    if (id === "round" && rest.length === 1) return canManageApplications ? <AdminRecruitment key={rest[0]} initialRoundId={rest[0]} /> : denied;
+    if (id === "application" && rest.length === 2) return canManageApplications
+      ? <RecruitmentApplicationRecord key={rest[1]} roundId={rest[0]} id={rest[1]} canReviewInterviews={canReviewInterviews} /> : denied;
+    return missing;
+  }
+  if (section === "ai-config" && role === "admin" && id && !rest.length) {
+    return permissions.includes("applications.manage") ? <CvProcessingDetail key={id} id={id} /> : denied;
+  }
   if (rest.length || !canNavigate(role, route)) return missing;
   if (!isRouteAvailable(user, section)) return denied;
   if (section === "profile" && !id) return <AccountProfile user={user} />;
@@ -1194,7 +1220,8 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "performance": return permissions.includes("performance.view") ? <InstructorPerformance /> : denied;
     case "ai-plan": return permissions.includes("sprints.manage") ? <InstructorAiPlan /> : denied;
     case "reports": return permissions.includes("performance.view") ? <InstructorReports /> : denied;
-    case "recruitment": return permissions.includes("applications.manage") ? <AdminRecruitment /> : denied;
+    case "recruitment": return permissions.includes("applications.manage") ? <AdminRecruitment />
+      : permissions.includes("recruitment.view") ? <RecruitmentCandidateList /> : denied;
     case "notifications": return <StaffNotifications />;
     case "github": return <StaffGithub repositoryAdmin={role === "admin"} />;
     case "users": return <AdminUsers />;

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/ui-ux/components/ui/sonner";
+import { AiSimulationNotice } from '@/components/shared/ai-simulation-notice';
 import "./globals.css";
 
 /* Journey Notebook typography: Be Vietnam Pro cho nội dung đọc,
@@ -87,6 +88,7 @@ export default function RootLayout({
           storageKey="v-intern-theme"
           disableTransitionOnChange
         >
+          <AiSimulationNotice />
           {children}
           <Toaster position="top-right" richColors closeButton />
         </ThemeProvider>

@@ -6,6 +6,12 @@ const api = vi.hoisted(() => ({ getAiConfiguration: vi.fn(), saveAiConfiguration
 vi.mock("@/lib/api/system-admin", () => api);
 vi.mock("@/lib/api/ai-operations", () => ({ getAiOperations: api.getAiOperations }));
 vi.mock("@/components/admin/business-agent-monitor", () => ({ BusinessAgentMonitor: () => null }));
+// These independent API panels have their own contract/component tests.
+vi.mock("@/components/admin/domain-worker-operations", () => ({ DomainWorkerOperations: () => null }));
+vi.mock("@/components/admin/backup-operations", () => ({ BackupOperations: () => null }));
+vi.mock("@/components/admin/local-ai-operations", () => ({ LocalAiOperations: () => null }));
+vi.mock("@/components/admin/local-ai-configuration", () => ({ LocalAiConfiguration: () => null }));
+vi.mock("@/components/admin/workflow-jobs", () => ({ WorkflowJobs: () => null }));
 
 const config = { policy: { model: "gemini-2.5-flash", timeoutMs: 90000, maxRetries: 2, version: 4 }, source: "database", provider: "gemini", credentialsConfigured: true, appliesTo: [] };
 beforeEach(() => {

@@ -91,6 +91,7 @@ export interface RecruitmentResultSummary {
 
 export interface InterviewHistoryItem extends InterviewSession {
   result: RecruitmentResultSummary | null;
+  endReason?: 'FULLSCREEN_DEPARTURE_LIMIT';
 }
 
 export interface InterviewQuestion {
@@ -114,6 +115,7 @@ export interface ConversationMessage {
   text: string;
   at: string | null;
   kind: string | null;
+  questionId?: string | null;
 }
 
 export interface CurrentQuestionRef {
@@ -181,6 +183,7 @@ export interface RecruitmentCandidate {
   roleCode: string | null;
   overallScore: number | null;
   updatedAt: string | null;
+  applications?: { id: string; roundId: string; roundName: string; createdAt: string | null }[];
   raw: Record<string, unknown>;
 }
 
@@ -231,6 +234,7 @@ function parseHistoryItem(value: unknown): InterviewHistoryItem {
   return {
     ...parseSession(value),
     result: v.result === null || v.result === undefined ? null : parseResultSummary(v.result),
+    ...(v.endReason === 'FULLSCREEN_DEPARTURE_LIMIT' ? { endReason: v.endReason } : {}),
   };
 }
 
@@ -267,6 +271,7 @@ function parseMessage(value: unknown, index: number): ConversationMessage {
     text: optStr(v, "text", "content", "message", "prompt", "body", "answerText") ?? "",
     at: optStr(v, "at", "createdAt", "sentAt", "timestamp", "time"),
     kind: optStr(v, "kind", "type") ?? (roleLower || null),
+    questionId: optStr(v, "questionId"),
   };
 }
 
@@ -367,6 +372,14 @@ function parseCandidate(value: unknown): RecruitmentCandidate {
     roleCode: optStr(v, "roleCode", "selectedRole"),
     overallScore: optNum(v, "overallScore", "score"),
     updatedAt: optStr(v, "updatedAt"),
+    ...(v.applications === undefined ? {} : { applications: array(v.applications, value => {
+      const row = record(value);
+      const id = optStr(row, "id");
+      const roundId = optStr(row, "roundId");
+      const roundName = optStr(row, "roundName");
+      if (!id || !roundId || !roundName) throw new Error("INVALID_RESPONSE");
+      return { id, roundId, roundName, createdAt: optStr(row, "createdAt") };
+    }) }),
     raw: v,
   };
 }
@@ -557,10 +570,22 @@ export async function listRecruitmentCandidates(
   );
 }
 
+export function searchRecruitmentCandidates(page: number, pageSize: number, search: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (search) query.set('search', search);
+  return request(`/recruitment/candidates?${query}`, value => {
+    const payload = record(value);
+    const total = optNum(payload, "total");
+    if (total === null) throw new Error("INVALID_RESPONSE");
+    return { items: array(payload.items, parseCandidate), total };
+  }, { signal });
+}
+
 /** GET /recruitment/candidates/{userId} — hồ sơ tuyển dụng một ứng viên. */
-export async function getRecruitmentCandidate(userId: string): Promise<RecruitmentCandidate> {
+export async function getRecruitmentCandidate(userId: string, signal?: AbortSignal): Promise<RecruitmentCandidate> {
   return request(
     `/recruitment/candidates/${encodeURIComponent(userId)}`,
     parseCandidate,
+    { signal },
   );
 }

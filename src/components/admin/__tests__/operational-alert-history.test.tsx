@@ -1,0 +1,25 @@
+import { fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { beforeEach,expect,it,vi } from 'vitest';
+import { OperationalAlertHistory } from '../operational-alert-history';
+const api=vi.hoisted(()=>({getOperationalAlertHistory:vi.fn(),getOperationalAlertCurrent:vi.fn(),acknowledgeOperationalAlert:vi.fn()}));
+vi.mock('@/lib/api/operational-alert-history',()=>({...api,OPERATIONAL_ALERT_STATES:['firing','clear','unknown','not_applicable']}));
+const id='10000000-0000-4000-8000-000000000001',monitor={enabled:true,sourceId:'api-1',running:false,lastScanAt:null,errorCode:null,intervalSeconds:30,staleAfterSeconds:90,scope:'One API source',externalDelivery:'not_configured'};
+const row={id,sourceId:'api-1',code:'HOST_RAM_LOW',state:'firing',severity:'warning',observedValue:1,threshold:1073741824,unit:'bytes',windowCode:'point_in_time',observedAt:'2026-12-07T10:00:00Z',acknowledgementCount:0};
+it('retries failed history and current readings independently',async()=>{
+  api.getOperationalAlertHistory.mockRejectedValueOnce(Error('history offline'));
+  api.getOperationalAlertCurrent.mockRejectedValueOnce(Error('current offline'));
+  render(<OperationalAlertHistory/>);
+  await screen.findByText('Chưa tải được lịch sử cảnh báo');
+  await screen.findByText('Chưa xác nhận được nguồn đo hiện tại');
+  const retries=screen.getAllByRole('button',{name:'Thử lại'});
+  expect(retries).toHaveLength(2);
+  fireEvent.click(retries[0]);
+  fireEvent.click(retries[1]);
+  await waitFor(()=>expect(api.getOperationalAlertHistory).toHaveBeenCalledTimes(2));
+  await waitFor(()=>expect(api.getOperationalAlertCurrent).toHaveBeenCalledTimes(2));
+  await screen.findByText(/64 sự kiện/);
+});
+beforeEach(()=>{vi.clearAllMocks();api.getOperationalAlertHistory.mockResolvedValue({items:[row],total:64,page:1,pageSize:25,monitor});api.getOperationalAlertCurrent.mockResolvedValue({items:[{...row,eventId:id,state:'unknown',recordedState:'firing',observedValue:null,fresh:false,lastErrorCode:null}],total:1,page:1,pageSize:25,monitor});api.acknowledgeOperationalAlert.mockResolvedValue({requestId:id,eventId:id,reason:'investigating',changesState:false});});
+it('shows SQL totals, Unknown freshness and sends search/state/page filters to Backend',async()=>{render(<OperationalAlertHistory/>);await screen.findByText(/64 sự kiện/);await screen.findByText(/1 nguồn đo chưa xác nhận/);fireEvent.click(screen.getByRole('button',{name:'Cảnh báo trang sau'}));await waitFor(()=>expect(api.getOperationalAlertHistory).toHaveBeenLastCalledWith(expect.objectContaining({page:2}),expect.any(AbortSignal)));fireEvent.change(screen.getByLabelText('Tìm nguồn / mã / ID cảnh báo'),{target:{value:'RAM'}});fireEvent.change(screen.getByLabelText('Trạng thái lúc ghi nhận'),{target:{value:'firing'}});fireEvent.click(screen.getByRole('button',{name:'Lọc lịch sử cảnh báo'}));await waitFor(()=>expect(api.getOperationalAlertHistory).toHaveBeenLastCalledWith(expect.objectContaining({page:1,state:'firing',search:'RAM'}),expect.any(AbortSignal)));expect(screen.getByText(/xác nhận không tự tắt cảnh báo/i)).toBeInTheDocument();});
+it('retries an unknown acknowledgement with the same intent and keeps the recorded firing state',async()=>{api.acknowledgeOperationalAlert.mockRejectedValueOnce(Error('offline'));render(<OperationalAlertHistory/>);await screen.findByText(/64 sự kiện/);fireEvent.click(screen.getByRole('button',{name:'Ghi nhận đang điều tra'}));await screen.findByText('Chưa xác nhận được thao tác cảnh báo');fireEvent.click(screen.getByRole('button',{name:'Thử lại xác nhận cảnh báo'}));await screen.findByText(/Đã ghi nhận đang điều tra/);expect(api.acknowledgeOperationalAlert).toHaveBeenCalledTimes(2);expect(api.acknowledgeOperationalAlert.mock.calls[0][0]).toEqual(api.acknowledgeOperationalAlert.mock.calls[1][0]);expect(screen.getByRole('cell',{name:'Bật lúc ghi nhận'})).toBeInTheDocument();});
+it('refreshes visible history on polling and cleans up its timer on unmount',async()=>{const interval=vi.spyOn(globalThis,'setInterval'),clear=vi.spyOn(globalThis,'clearInterval');const view=render(<OperationalAlertHistory/>);await screen.findByText(/64 sự kiện/);expect(interval).toHaveBeenCalledWith(expect.any(Function),30000);view.unmount();expect(clear).toHaveBeenCalled();interval.mockRestore();clear.mockRestore();});

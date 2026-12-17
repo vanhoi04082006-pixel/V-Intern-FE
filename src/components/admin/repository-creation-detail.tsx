@@ -1,0 +1,31 @@
+"use client";
+import { useCallback,useEffect,useRef,useState } from 'react';
+import { authorizeRepositoryCreation,getRepositoryCreation,type CreationResolution } from '@/lib/api/repository-creation';
+import { useResource } from '@/lib/api/use-resource';
+import { ErrorState,LoadingState } from '@/components/shared/data-state';
+import { InkButton } from '@/ui-ux/components/notebook/reveal';
+const date=(value:string|null)=>value?new Date(value).toLocaleString('vi-VN'):'Chưa có dữ liệu';
+const labels={legacy_unknown:'Lịch sử tạo cũ chưa được xác định',unattempted:'Chưa gửi POST trong chu kỳ được cấp phép',dispatching:'Đã ghi nhận ý định gửi POST',uncertain:'Chưa rõ kết quả tạo',confirmed:'Đã đối soát repository',definite_failed:'Bị từ chối rõ ràng, chờ backoff',exhausted:'Hết lượt thử tự động'};
+export function RepositoryCreationDetail({id,onClose}:{id:string;onClose:()=>void}){
+ const [page,setPage]=useState(1),[reason,setReason]=useState(''),[acknowledged,setAcknowledged]=useState(false),[intent,setIntent]=useState<CreationResolution|null>(null),[pending,setPending]=useState(false),[error,setError]=useState<unknown>(),[notice,setNotice]=useState('');
+ const active=useRef(false),state=useResource(useCallback((signal:AbortSignal)=>getRepositoryCreation(id,page,signal),[id,page]));
+ const reload=state.reload;
+ useEffect(()=>{if(intent||pending)return;const timer=setInterval(()=>{if(document.visibilityState==='visible')reload();},10000);return()=>clearInterval(timer);},[intent,pending,reload]);
+ async function execute(){if(!intent||active.current)return;active.current=true;setPending(true);setError(undefined);try{await authorizeRepositoryCreation(id,intent);setIntent(null);setNotice('Đã cấp phép chu kỳ xử lý mới; thao tác này chưa gửi POST tạo repository. Theo dõi kết quả đối soát tiếp theo.');reload();}catch(cause){setError(cause);}finally{active.current=false;setPending(false);}}
+ const data=state.data,row=data?.repository;
+ return <section className="space-y-3 rounded border p-4" aria-label={'Đối soát tạo repository '+id}>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Đối soát tạo repository</h3><InkButton variant="outline" disabled={pending} onClick={onClose}>Đóng đối soát repository</InkButton></div>
+  {notice&&<p role="status">{notice}</p>}
+  {state.error?<ErrorState title="Không đọc được trạng thái tạo repository" error={state.error} onRetry={reload}/>:!data||!row?<LoadingState/>:<>
+   <p className="break-all font-mono text-xs">Business Job: session_repositories / {row.sessionId}</p><p className="break-all">{row.ownerLogin}/{row.repoName} · {labels[row.creationState]}</p><p>Trạng thái repository: {row.status} · Lỗi: {row.errorCode??'Chưa ghi nhận'} · Cập nhật: {date(row.updatedAt)}</p>
+   <p className="text-sm">Lượt tạo đã dispatch trong chu kỳ hiện tại: {row.creationRetryCount}/3. Lịch sử trước khi bật theo dõi có thể chưa được biết. Backoff tiếp theo: {date(row.nextCreationAttemptAt)}.</p>
+   <p className="text-sm font-semibold">Kết quả POST chưa rõ chỉ được đọc lại để đối soát. GET trả 404 chưa chứng minh yêu cầu cũ không tạo repository. Không gửi lại mutation tự động trong trạng thái chưa rõ.</p>
+   {row.canAuthorize?<div className="space-y-2"><label className="grid gap-1 text-sm">Lý do cho phép lượt tạo repository mới<textarea className="min-h-24 rounded border bg-transparent p-2" maxLength={1000} disabled={pending||intent!==null} value={reason} onChange={event=>setReason(event.target.value)}/></label><label className="flex items-start gap-2 text-sm"><input type="checkbox" disabled={pending||intent!==null} checked={acknowledged} onChange={event=>setAcknowledged(event.target.checked)}/><span>Tôi đã đối soát và hiểu nguy cơ tạo trùng khi kết quả cũ chưa rõ.</span></label><InkButton variant="outline" disabled={pending||state.loading||intent!==null||!acknowledged||reason.trim().length<10} onClick={()=>{setError(undefined);setIntent({requestId:crypto.randomUUID(),version:row.version,action:'authorize_new_attempt',reason:reason.trim(),acknowledgeUnknownOutcome:true});}}>Yêu cầu cấp phép lượt tạo repository mới</InkButton></div>:<p>{row.busy?'Lượt tạo đang có lease hoạt động; chờ kết quả hoặc đối soát sau.':'Trạng thái hiện tại không cho phép cấp phép tạo lại.'}</p>}
+   {intent&&<section className="space-y-2 rounded border p-3" aria-label="Xác nhận cấp phép tạo repository"><p>Chỉ cấp phép một chu kỳ tối đa 3 lần thử có kết quả từ chối rõ ràng. Thao tác này không gửi POST. Luồng tạo/đồng bộ kiểm tra lại danh tính và trạng thái trước khi thực hiện.</p><p className="break-all text-xs">Mã yêu cầu: {intent.requestId} · Phiên bản dự kiến: {intent.version}</p><p>{intent.reason}</p><div className="flex flex-wrap gap-2"><InkButton variant="outline" disabled={pending} onClick={()=>void execute()}>{pending?'Đang gửi…':error?'Gửi lại cùng lệnh cấp phép':'Xác nhận cấp phép tạo repository'}</InkButton><InkButton variant="outline" disabled={pending} onClick={()=>{setIntent(null);setError(undefined);reload();}}>Đóng và đối soát lại</InkButton></div></section>}
+   {error?<ErrorState title="Chưa xác nhận được kết quả cấp phép; giữ nguyên mã lệnh khi gửi lại" error={error}/>:null}
+   <p>{data.attempts.total} receipt tạo đã ghi nhận · Trang {data.attempts.page}</p><ol className="space-y-2">{data.attempts.items.map(item=><li key={item.id} className="rounded border p-3 text-sm"><strong>{item.status}</strong><p>Dispatch: {date(item.dispatchedAt)} · Quan sát kết quả: {date(item.completedAt)}</p><p>{item.errorCode??'Chưa ghi nhận lỗi'} · Repository ID: {item.remoteRepoId??'Chưa xác định'}</p><p className="break-all font-mono text-xs">Receipt {item.id}</p></li>)}</ol>
+   {!data.attempts.items.length&&<p>Chưa có receipt từ khi bật theo dõi; không suy diễn rằng lịch sử cũ có 0 lần tạo.</p>}
+   <div className="flex flex-wrap gap-2"><InkButton variant="outline" disabled={pending||state.loading||page===1} onClick={()=>setPage(page-1)}>Receipt tạo trước</InkButton><InkButton variant="outline" disabled={pending||state.loading||page*data.attempts.pageSize>=data.attempts.total} onClick={()=>setPage(page+1)}>Receipt tạo tiếp</InkButton><InkButton variant="outline" disabled={pending||state.loading} onClick={reload}>Cập nhật đối soát tạo</InkButton></div>
+  </>}
+ </section>;
+}

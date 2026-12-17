@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   VAlert,
@@ -61,7 +62,6 @@ type ChangeCtx = {
   loginPassword: string;
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REMEMBER_KEY = "v-intern-remembered-email";
 const CHANGE_PASSWORD_MIN_LENGTH = 12;
 
@@ -731,6 +731,7 @@ export default function AuthScreen() {
               <div className="mt-10 hidden xl:block">
                 <PolaroidFrame
                   src="/ui-ux/images/characters/student-walker.png"
+                  width={864} height={1152}
                   alt="Vẽ tay sinh viên đeo balo bước trên hành trình thực tập"
                   caption="trang đầu tiên bắt đầu từ đây →"
                   rotate={2}
@@ -974,13 +975,12 @@ export default function AuthScreen() {
                             >
                               Ghi nhớ email
                             </InkCheckbox>
-                            <button
-                              type="button"
-                              onClick={() => window.location.assign("/forgot-password")}
+                            <Link
+                              href="/forgot-password"
                               className="focus-ink rounded-[6px] text-sm font-semibold text-[var(--royal)] underline decoration-dotted decoration-1 underline-offset-4 transition-colors hover:text-[var(--royal-deep)]"
                             >
                               Quên mật khẩu?
-                            </button>
+                            </Link>
                           </div>
 
                           {lockedMsg ? (

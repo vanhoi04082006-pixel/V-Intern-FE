@@ -64,6 +64,7 @@ export interface SystemStatus {
       sealedSuites: number | null;
       suiteConfigValid: boolean;
       connectivity: string | null;
+      checkedAt?: string | null;
     };
   };
 }
@@ -152,6 +153,7 @@ export function getSystemStatus(): Promise<SystemStatus> {
           sealedSuites: nullable(runner.sealedSuites, number),
           suiteConfigValid: runner.suiteConfigValid === true,
           connectivity: nullable(runner.connectivity, string),
+          checkedAt: nullable(runner.checkedAt, string),
         },
       },
     };
@@ -166,6 +168,7 @@ export interface HealthStatus {
   dbLatencyMs: number | null;
   ai: string | null;
   aiProvider: string | null;
+  aiSimulation?: boolean;
   aiModel: string | null;
   uptimeSeconds: number | null;
   timestamp: string | null;
@@ -182,6 +185,7 @@ export function getHealth(): Promise<HealthStatus> {
       dbLatencyMs: nullable(checks.dbLatencyMs, number),
       ai: nullable(checks.ai, string),
       aiProvider: nullable(checks.aiProvider, string),
+      aiSimulation: checks.aiSimulation === true,
       aiModel: nullable(checks.aiModel, string),
       uptimeSeconds: nullable(v.uptimeSeconds, number),
       timestamp: nullable(v.timestamp, string),

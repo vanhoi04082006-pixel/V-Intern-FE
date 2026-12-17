@@ -255,6 +255,7 @@ export const getHealth = (signal?: AbortSignal) =>
         database: string(c.database),
         latency: number(c.dbLatencyMs),
         ai: string(c.ai),
+        aiSimulation: c.aiSimulation === true,
         aiProvider: nullable(c.aiProvider, string),
         aiModel: nullable(c.aiModel, string),
         uptimeSeconds: number(v.uptimeSeconds),

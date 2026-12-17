@@ -43,7 +43,7 @@ flowchart LR
   S --> A[lib/api: adapter + parser]
   A --> C[auth/api-client: Bearer + refresh cookie]
   C --> API[NestJS /api/v1]
-  API --> DB[(SQL Server 2019)]
+  API --> DB[(SQL Server)]
   API --> X[AI · GitHub · Grading runner]
 ```
 
@@ -70,7 +70,7 @@ flowchart LR
 
 - Node.js **22+** và npm
 - NestJS API đang chạy (mặc định `http://localhost:8080/api/v1`)
-- SQL Server 2019 đã được API kết nối thành công
+- SQL Server đã được API kết nối thành công; CI SQL 2019 là gate tương thích riêng
 
 ### Chạy local
 
@@ -150,7 +150,7 @@ git diff --check
 
 CI `verify` chạy lint → typecheck → test → audit dependency production → build trên mọi PR vào `main`. Workflow `sql2019` dựng SQL Server 2019, checkout đúng BE contract SHA và chạy bộ kiểm tra full-stack. **Không merge khi một trong hai gate đỏ.**
 
-Trạng thái gần nhất (26/11/2026): **hơn 800 test Vitest**; lint, typecheck và build đạt trên nhánh `codex/production-readiness-20261123`.
+Qualification local bắt đầu 03/12/2026: **170 test files / 944 test Vitest** PASS; typecheck/build thành công, lint 0 errors (còn warnings). Đây là working tree local, chưa phải CI remote cho release mới. Xem [AI runtime](docs/ai-local-runtime.md) và báo cáo BE cho phạm vi đo thực tế.
 
 ## Tài liệu
 
@@ -182,16 +182,20 @@ Trạng thái gần nhất (26/11/2026): **hơn 800 test Vitest**; lint, typeche
 - **Không commit secret.** `.env`, token, mật khẩu và `manual-runtime/private` chỉ tồn tại trên máy.
 - **Tài nguyên trong workspace.** Dependency, cache, log và bằng chứng nằm dưới `E:\Projects\V-INTERN\.runtime`.
 
+## AI development và operations
+
+Frontend hiển thị provider, simulation và trạng thái WAITING_FOR_AI từ Backend; không gọi Ollama trực tiếp. Admin local AI panel có số đo thật, model tags/loaded models, giới hạn admission, pause/cancel/reconciliation và configuration chờ restart. Chỉ số chưa đo được hiển thị rõ. Xem [hướng dẫn AI local runtime](docs/ai-local-runtime.md).
+
 ## Trạng thái
 
 | Hạng mục | Giá trị |
 |---|---|
-| Nhánh làm việc | `codex/production-readiness-20261123` |
-| Commit | `05810af` |
+| Source snapshot | Working tree local; kiểm tra `git branch --show-current`, `git rev-parse HEAD` và `git status` |
+| Qualification | Bắt đầu 03/12/2026; không deploy production trong đợt này |
 | Route | 81 page source (80 classic + 1 primary shell) |
-| Test | hơn 800 Vitest test |
+| Test local | 944 Vitest tests / 170 files |
 | API | NestJS `/api/v1`, Swagger `/api/docs` |
 | Giao diện chính | UI-UX shell tại `/interface`; classic sau `VINTERN_CLASSIC_ROUTES=1` |
 | Thiết kế | Journey Notebook, dark mode “chalkboard night” |
 
-> Đây là repository nội bộ. Thông tin đăng nhập, khóa và cấu hình môi trường được bàn giao qua kênh riêng, không nằm trong README.
+> Thông tin đăng nhập, khóa và cấu hình môi trường được quản lý riêng, không commit vào repository.

@@ -60,6 +60,7 @@ import { ErrorState, LoadingState } from "@/components/shared/data-state";
 import { Tape } from "@/components/v-intern/doodles";
 import { ChartFrame, EmptyNotebook } from "@/components/notebook/kit";
 import { NotificationText } from "./notification-text";
+import { NotificationOutcome } from './notification-outcome';
 import {
   buttonClass,
   Empty,
@@ -1741,6 +1742,7 @@ export function Notifications() {
                           data-unread={n.readAt ? undefined : "true"}
                         >
                           <div className="flex flex-wrap items-center gap-2">
+                            <NotificationOutcome type={n.type} />
                             <h3
                               className={
                                 intern

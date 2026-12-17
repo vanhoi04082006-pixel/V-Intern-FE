@@ -30,7 +30,6 @@ import {
   VEye,
   VGithub,
   VHistory,
-  VInbox,
   VInfo,
   VMail,
   VRefresh,
@@ -54,6 +53,7 @@ import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
 import { AdminIntegrations } from './admin-integrations';
 import { AiOperationsPanel } from '@/components/admin/ai-operations';
+import { MeetingObservationSettings } from './meeting-observation-settings';
 import { aiConfigurationLabel, repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
@@ -151,21 +151,6 @@ function MiniStat({ label, value }: { label: string; value: number | string | nu
   );
 }
 
-function SketchSelect({
-  className,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select
-      {...props}
-      className={cn(
-        "focus-ink w-full appearance-none rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors",
-        className,
-      )}
-    />
-  );
-}
-
 function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.ReactNode }) {
   return (
     <label
@@ -181,6 +166,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 
 export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" } = {}) {
   const navigate = useApp((s) => s.navigate);
+  const settingsPermissions = useApp((s) => s.user?.permissions);
   const [sysTab, setSysTab] = useState(initialTab);
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
@@ -425,7 +411,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                   {health.dbLatencyMs != null ? `${health.dbLatencyMs} ms` : "—"}
                 </InkBadge>
                 <InkBadge tone="neutral" className="!text-[0.65rem]">
-                  <VBot size={12} /> AI {aiConfigurationLabel(health.ai)}
+                  <VBot size={12} /> AI {health.aiSimulation?'MÔ PHỎNG':aiConfigurationLabel(health.ai)}
                   {health.aiModel ? ` · ${health.aiModel}` : ""}
                 </InkBadge>
                 {health.uptimeSeconds != null && (
@@ -883,6 +869,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
       {sysTab === "config" && (
         <div className="space-y-4">
           <AdminOrientation />
+          {settingsPermissions?.includes("settings.read") && <MeetingObservationSettings canUpdate={settingsPermissions.includes("settings.update")} />}
           {/* Cấu hình AI */}
           <AiOperationsPanel />
           <SketchCard hover={false} className="p-5">
@@ -890,10 +877,10 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               <p className="text-sm font-extrabold text-[var(--ink)]">Cấu hình AI runtime</p>
               {ai && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <ConfiguredBadge
+                  {['ollama','mock'].includes(ai.provider??'')?<InkBadge tone="neutral" className="!text-[0.62rem]">{ai.provider==='mock'?'AI MÔ PHỎNG':'Không dùng API key cloud'}</InkBadge>:<ConfiguredBadge
                     configured={ai.credentialsConfigured}
                     label="Có credentials"
-                  />
+                  />}
                   {ai.provider && (
                     <InkBadge tone="blue" className="!text-[0.62rem]">
                       provider: {ai.provider}
@@ -915,6 +902,8 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               <div className="mt-4">
                 <SectionError message={aiQ.error} onRetry={aiQ.reload} />
               </div>
+            ) : ai && ['shopaikey','ollama','mock'].includes(ai.provider ?? '') ? (
+              <p className="mt-4 text-sm text-[var(--ink-soft)]">Provider {ai.provider} dùng cấu hình triển khai riêng. Kiểm tra AI local và model map theo agent trong cấu hình môi trường; biểu mẫu Gemini không áp dụng cho provider này.</p>
             ) : ai ? (
               <>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">

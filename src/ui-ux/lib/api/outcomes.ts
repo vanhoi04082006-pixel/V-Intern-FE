@@ -121,7 +121,7 @@ const CATEGORY_VN: Record<string, string> = {
 
 function mapCategory(raw: string | null): NotificationItem["category"] {
   if (!raw) return "Hệ thống";
-  const key = raw.toLowerCase();
+  const key = raw.toLowerCase().split('.')[0];
   const vn = CATEGORY_VN[key];
   if (vn) return vn as NotificationItem["category"];
   /* BE có thể trả sẵn nhãn tiếng Việt — giữ nguyên. */
@@ -131,6 +131,7 @@ function mapCategory(raw: string | null): NotificationItem["category"] {
 function parseNotification(value: unknown): NotificationItem {
   const v = record(value);
   return {
+    type: pickStr(v.type) ?? undefined,
     id: pickStr(v.id) ?? "",
     role: (pickStr(v.role) ?? "intern") as Role,
     category: mapCategory(pickStr(v.category, v.type, v.kind)),

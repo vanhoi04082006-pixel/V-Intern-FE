@@ -218,7 +218,9 @@ export interface ApplicationBooking {
 
 export interface RoundApplicationDetail {
   id: string;
+  candidateUserId?: string | null;
   fullName: string;
+  email?: string | null;
   status: string;
   matchedRole: string | null;
   revision: number | null;
@@ -253,7 +255,9 @@ function parseApplicationDetail(value: unknown): RoundApplicationDetail {
     : null;
   return {
     id: string(v.id),
+    candidateUserId: nullable(v.candidateUserId, string),
     fullName: nullable(v.fullName, string) ?? "",
+    email: nullable(v.email, string),
     status: nullable(v.status, string) ?? "",
     matchedRole: nullable(v.matchedRole, string),
     revision: nullable(v.revision, number),
@@ -303,10 +307,11 @@ export async function listRoundApplications(roundId: string): Promise<RoundAppli
 }
 
 /** GET /recruitment-rounds/{id}/applications/{applicationId} — chi tiết hồ sơ. */
-export async function getRoundApplication(roundId: string, applicationId: string): Promise<RoundApplicationDetail> {
+export async function getRoundApplication(roundId: string, applicationId: string, signal?: AbortSignal): Promise<RoundApplicationDetail> {
   return request(
     `/recruitment-rounds/${encodeURIComponent(roundId)}/applications/${encodeURIComponent(applicationId)}`,
     parseApplicationDetail,
+    { signal },
   );
 }
 

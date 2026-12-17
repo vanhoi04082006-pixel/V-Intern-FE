@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 /* =====================================================================
  * STUDENT OVERVIEW — "Tổng quan" (Sổ tay hành trình).
@@ -49,7 +50,6 @@ import {
   VHourglass,
   VInbox,
   VKanban,
-  VStar,
   VTerminal,
   VTimer,
   VTrophy,
@@ -540,7 +540,7 @@ function WaitingView({ data }: { data: InternOverview }) {
         <SketchCard className="relative p-5 md:p-7">
           <Tape variant="candy" rotate={-4} className="-top-3 left-10 !h-5 !w-24" />
           <div className="grid items-center gap-6 md:grid-cols-[210px_1fr]">
-            <img
+            <Image unoptimized width={864} height={1152}
               src="/ui-ux/images/student-mascot-v2.png"
               alt="Linh vật sinh viên V-Intern vẫy tay chào"
               className="mx-auto w-40 max-w-full animate-bob select-none md:w-full"

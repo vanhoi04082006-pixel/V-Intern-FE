@@ -1,39 +1,221 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InterviewRoom } from './student-recruitment';
 import type { ConversationView } from '@/ui-ux/lib/api/recruitment-interview';
+import type { MeetingQuestion } from './interview-meeting';
+import type { MeetingMessage } from './meeting-conversation';
 
-const api = vi.hoisted(() => ({ get: vi.fn(), questions: vi.fn(), next: vi.fn(), save: vi.fn(), followUp: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), questions: vi.fn(), next: vi.fn(), save: vi.fn(), followUp: vi.fn(), meetingConfirm: vi.fn(), clarify: vi.fn(), departures: vi.fn(), depart: vi.fn(), videoPolicy: vi.fn() }));
+vi.mock('@/ui-ux/lib/api/interview-meeting', () => ({
+  confirmMeetingTurn: api.meetingConfirm, getFullscreenDepartures: api.departures, recordFullscreenDeparture: api.depart,
+}));
+vi.mock('@/ui-ux/lib/api/interview-video', () => ({ getInterviewVideoPolicy: api.videoPolicy }));
+vi.mock('./interview-meeting', () => ({ InterviewMeeting: ({ onConfirm, question, onClarify, messages }: {
+  onConfirm: (turn: unknown, text: string) => Promise<boolean>; question: MeetingQuestion | null; onClarify: (text: string) => Promise<boolean>;
+  messages: MeetingMessage[];
+}) => <section aria-label="Meeting fixture">
+  <button onClick={() => { void onConfirm({ id: 'turn1', questionId: 'q1', kind: 'main', roomVersion: 4, transcriptHash: 'saved-hash' }, 'Confirmed voice answer'); }}>Confirm voice fixture</button>
+  <button onClick={() => { void onClarify('Làm rõ phạm vi'); }}>Clarify voice fixture</button>
+  {question?.clarification && <section aria-label="Giải thích câu hỏi">{question.clarification}</section>}
+  <div role="log">{messages.map(message => <p key={message.id}>{message.text}</p>)}</div>
+</section> }));
 vi.mock('@/ui-ux/lib/api/recruitment-interview', async original => ({
   ...await original<typeof import('@/ui-ux/lib/api/recruitment-interview')>(),
   getInterviewConversation: api.get, getInterviewQuestions: api.questions,
-  nextInterviewQuestion: api.next, saveInterviewAnswer: api.save, answerInterviewFollowUp: api.followUp,
+  nextInterviewQuestion: api.next, saveInterviewAnswer: api.save, answerInterviewFollowUp: api.followUp, clarifyInterviewQuestion: api.clarify,
 }));
 
 function view(answered = 0): ConversationView {
   return {
     session: { id:'s1', roleCode:'frontend', status:'in_progress', questionCount:10, attemptNumber:1,
       startedAt:null, expiresAt:new Date(Date.now()+600000).toISOString(), submittedAt:null, evaluatedAt:null, serverNow:null, secondsRemaining:600 },
-    messages:[{ id:'m1', from:'ai', text:'Hãy mô tả một dự án bạn đã thực hiện?', at:null, kind:'main' }],
+    messages:[{ id:'m1', from:'ai', text:'Hãy mô tả một dự án bạn đã thực hiện?', at:null, kind:'main', questionId:`q${answered+1}` }],
     answeredCount:answered,
     currentQuestion:answered===10 ? null : { id:`q${answered+1}`, position:answered+1, kind:'main', phase:'technical', status:'ready', errorCode:null },
   };
 }
 function deferred<T>() { let resolve!: (v:T)=>void; let reject!: (e:Error)=>void; const promise=new Promise<T>((ok,no)=>{resolve=ok;reject=no;}); return {promise,resolve,reject}; }
-function open() { render(<InterviewRoom sessionId="s1" onExit={()=>{}} onFinished={()=>{}}/>); }
+async function open() {
+  render(<InterviewRoom sessionId="s1" onExit={()=>{}} onFinished={()=>{}}/>);
+  const entry = await screen.findByRole('button', { name: 'Vào toàn màn hình' });
+  await waitFor(() => expect(entry).toBeEnabled());
+  fireEvent.click(entry);
+  await enableCamera();
+  await screen.findByRole('button', { name: 'Chuyển sang meeting' });
+}
+async function enableCamera() {
+  const button = await screen.findByRole('button', { name: 'Bật camera' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+let fullscreenElement: Element | null;
+let visibility: DocumentVisibilityState;
+const requestFullscreen = vi.fn(async () => {
+  fullscreenElement = document.documentElement;
+  document.dispatchEvent(new Event('fullscreenchange'));
+});
+const getUserMedia = vi.fn();
 
 beforeEach(()=>{
   vi.resetAllMocks();
+  api.videoPolicy.mockResolvedValue({ enabled: false, retentionDays: 7, requireVisibleHands: false });
+  getUserMedia.mockImplementation(async () => {
+    const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() });
+    track.stop.mockImplementation(() => { track.readyState = 'ended'; });
+    return { getTracks: () => [track], getVideoTracks: () => [track] };
+  });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  api.departures.mockResolvedValue({ count: 0, limit: 4, ended: false });
+  let departureCount = 0;
+  api.depart.mockImplementation(async () => {
+    departureCount++;
+    return { count: departureCount, limit: 4, ended: departureCount >= 4 };
+  });
+  fullscreenElement = null;
+  visibility = 'visible';
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: requestFullscreen });
+  Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: vi.fn(async () => { fullscreenElement = null; }) });
+  requestFullscreen.mockImplementation(async () => {
+    fullscreenElement = document.documentElement;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  });
   HTMLElement.prototype.scrollTo=vi.fn();
   api.get.mockResolvedValue(view());
   api.questions.mockResolvedValue({session:view().session,questions:[]});
   api.next.mockResolvedValue(view()); api.save.mockResolvedValue(undefined);
+  sessionStorage.clear(); api.meetingConfirm.mockResolvedValue({ saved: true });
+});
+afterEach(() => {
+  Reflect.deleteProperty(document, 'fullscreenElement');
+  Reflect.deleteProperty(document, 'visibilityState');
+  Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+  Reflect.deleteProperty(document, 'exitFullscreen');
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+  vi.unstubAllGlobals();
+});
+
+it('locks chat on fullscreen exit and locks meeting on a tab switch until the user resumes', async () => {
+  await open();
+  const chat = screen.getByRole('textbox', { name: 'Ô câu trả lời phỏng vấn' });
+  fireEvent.change(chat, { target: { value: 'Bản nháp cần giữ' } });
+  act(() => { fullscreenElement = null; document.dispatchEvent(new Event('fullscreenchange')); });
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('1/3');
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại toàn màn hình' }));
+  await enableCamera();
+  expect(await screen.findByRole('textbox', { name: 'Ô câu trả lời phỏng vấn' })).toHaveValue('Bản nháp cần giữ');
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang meeting' }));
+  expect(screen.getByRole('region', { name: 'Meeting fixture' })).toBeVisible();
+  act(() => {
+    visibility = 'hidden'; document.dispatchEvent(new Event('visibilitychange'));
+    visibility = 'visible'; document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(screen.queryByRole('region', { name: 'Meeting fixture' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('2/3');
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại toàn màn hình' }));
+  await enableCamera();
+  expect(await screen.findByRole('region', { name: 'Meeting fixture' })).toBeVisible();
+  expect(requestFullscreen).toHaveBeenCalledTimes(2);
+});
+
+it('warns on the third departure and prevents resume on the fourth', async () => {
+  api.departures.mockResolvedValue({ count: 2, limit: 4, ended: false });
+  api.depart.mockResolvedValueOnce({ count: 3, limit: 4, ended: false }).mockResolvedValueOnce({ count: 4, limit: 4, ended: true });
+  await open();
+  const leave = () => act(() => {
+    fullscreenElement = null;
+    document.dispatchEvent(new Event('fullscreenchange'));
+    visibility = 'hidden'; document.dispatchEvent(new Event('visibilitychange'));
+    visibility = 'visible'; document.dispatchEvent(new Event('visibilitychange'));
+  });
+  leave();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lần tiếp theo sẽ kết thúc phiên.');
+  expect(api.depart).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại toàn màn hình' }));
+  await enableCamera();
+  await screen.findByRole('textbox');
+  leave();
+  expect(await screen.findByRole('heading', { name: 'Không đạt — phiên đã kết thúc' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Quay lại toàn màn hình' })).not.toBeInTheDocument();
+  expect(api.depart).toHaveBeenCalledTimes(2);
+});
+
+it('covers chat and meeting until the camera is granted and covers the interview again if the device ends', async () => {
+  getUserMedia.mockRejectedValueOnce(new Error('permission denied'));
+  const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() });
+  getUserMedia.mockResolvedValueOnce({ getTracks: () => [track], getVideoTracks: () => [track] });
+  render(<InterviewRoom sessionId="s1" onExit={() => {}} onFinished={() => {}} />);
+  const entry = await screen.findByRole('button', { name: 'Vào toàn màn hình' });
+  await waitFor(() => expect(entry).toBeEnabled());
+  fireEvent.click(entry);
+  await enableCamera();
+  expect(await screen.findByText(/Chưa truy cập được camera/)).toBeVisible();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Chuyển sang meeting' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bật camera' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Chuyển sang meeting' }));
+  act(() => { track.readyState = 'ended'; track.dispatchEvent(new Event('ended')); });
+  expect(screen.getByText(/Camera đã ngắt/)).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Meeting fixture' })).not.toBeInTheDocument();
+});
+
+it('requires framing confirmation for meeting when configured and repeats it on re-entry', async () => {
+  api.videoPolicy.mockResolvedValue({ enabled: false, retentionDays: 7, requireVisibleHands: true });
+  await open();
+  expect(screen.getByRole('textbox', { name: 'Ô câu trả lời phỏng vấn' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang meeting' }));
+  const confirm = 'Tôi đã đặt cả hai tay trong khung hình';
+  expect(screen.getByRole('button', { name: confirm })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Meeting fixture' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: confirm }));
+  expect(screen.getByRole('region', { name: 'Meeting fixture' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển về chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang meeting' }));
+  expect(screen.getByRole('button', { name: confirm })).toBeVisible();
+});
+
+it('keeps the interview covered when the browser denies fullscreen', async () => {
+  requestFullscreen.mockRejectedValueOnce(new Error('not permitted'));
+  render(<InterviewRoom sessionId="s1" onExit={() => {}} onFinished={() => {}} />);
+  const entry = await screen.findByRole('button', { name: 'Vào toàn màn hình' });
+  await waitFor(() => expect(entry).toBeEnabled());
+  fireEvent.click(entry);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không bật được toàn màn hình');
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+});
+
+it('uses the persisted meeting confirmation and existing conversation advancement without submitting a second text answer', async () => {
+  const saved = view(1); saved.messages.push({ id: 'a1', from: 'me', text: 'Confirmed voice answer', at: null, kind: 'user' });
+  api.get.mockResolvedValueOnce(view()).mockResolvedValue(saved); api.next.mockResolvedValue(saved);
+  await open(); fireEvent.click(await screen.findByRole('button', { name: 'Chuyển sang meeting' }));
+  const confirmButton = screen.getByRole('button', { name: 'Confirm voice fixture' }); fireEvent.click(confirmButton); fireEvent.click(confirmButton);
+  await waitFor(() => expect(api.next).toHaveBeenCalledOnce());
+  expect(api.meetingConfirm).toHaveBeenCalledExactlyOnceWith('s1', 'turn1', { expectedVersion: 4, transcriptHash: 'saved-hash' });
+  expect(api.save).not.toHaveBeenCalled(); expect(api.followUp).not.toHaveBeenCalled();
+  expect(within(screen.getByRole('log')).getByText('Confirmed voice answer')).toBeInTheDocument();
+});
+
+it('uses the existing clarification endpoint and routes the saved explanation to the meeting', async () => {
+  const updated = view();
+  updated.messages.push({ id: 'm2', from: 'ai', text: 'Chọn một dự án bạn trực tiếp đóng góp.', at: null, kind: 'assistant', questionId: 'Q1' });
+  api.clarify.mockResolvedValue(updated);
+  await open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Chuyển sang meeting' }));
+  const room = within(screen.getByRole('region', { name: 'Meeting fixture' }));
+  fireEvent.click(room.getByRole('button', { name: 'Clarify voice fixture' }));
+
+  expect(await room.findByRole('region', { name: 'Giải thích câu hỏi' })).toHaveTextContent('Chọn một dự án bạn trực tiếp đóng góp.');
+  expect(api.clarify).toHaveBeenCalledExactlyOnceWith('s1', 'Làm rõ phạm vi');
+  expect(api.meetingConfirm).not.toHaveBeenCalled();
+  expect(api.next).not.toHaveBeenCalled();
 });
 
 it('shows the answer immediately while saving and while the next AI question is delayed',async()=>{
   const save=deferred<void>(); const next=deferred<ConversationView>();
   api.save.mockReturnValueOnce(save.promise); api.next.mockReturnValueOnce(next.promise);
-  open();
+  await open();
   fireEvent.change(await screen.findByRole('textbox',{name:'Ô câu trả lời phỏng vấn'}),{target:{value:'My immediately visible answer'}});
   fireEvent.click(screen.getByRole('button',{name:'Gửi câu trả lời'}));
   expect(within(screen.getByRole('log')).getByText('My immediately visible answer')).toBeInTheDocument();
@@ -47,7 +229,7 @@ it('shows the answer immediately while saving and while the next AI question is 
 
 it('retains the draft and removes the unconfirmed bubble when saving fails',async()=>{
   const save=deferred<void>(); api.save.mockReturnValueOnce(save.promise);
-  open(); const input=await screen.findByRole('textbox',{name:'Ô câu trả lời phỏng vấn'});
+  await open(); const input=await screen.findByRole('textbox',{name:'Ô câu trả lời phỏng vấn'});
   fireEvent.change(input,{target:{value:'Unsaved draft'}}); fireEvent.click(screen.getByRole('button',{name:'Gửi câu trả lời'}));
   await act(async()=>{save.reject(new Error('offline'));});
   expect(input).toHaveValue('Unsaved draft');
@@ -57,7 +239,7 @@ it('retains the draft and removes the unconfirmed bubble when saving fails',asyn
 
 it('does not offer or request more questions after the last answer, including after reload',async()=>{
   const initial=view(9); api.get.mockResolvedValueOnce(initial).mockResolvedValue(view(10));
-  open(); const input=await screen.findByRole('textbox',{name:'Ô câu trả lời phỏng vấn'});
+  await open(); const input=await screen.findByRole('textbox',{name:'Ô câu trả lời phỏng vấn'});
   fireEvent.change(input,{target:{value:'Final answer'}}); fireEvent.click(screen.getByRole('button',{name:'Gửi câu trả lời'}));
   await waitFor(()=>expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
   expect(api.next).not.toHaveBeenCalled();
@@ -70,14 +252,14 @@ it('renders ten main slots even with a partial question response and distinguish
   current.messages=Array.from({length:3},(_,i)=>({id:`a${i}`,from:'me' as const,text:`Answer ${i}`,at:null,kind:'user'}));
   api.get.mockResolvedValue(current);
   api.questions.mockResolvedValue({session:current.session,questions:[{id:'q1',position:1,category:'soft',phase:'introduction',prompt:null,answered:true,status:'ready'}]});
-  open(); await screen.findByRole('textbox');
+  await open(); await screen.findByRole('textbox');
   expect(screen.getAllByRole('listitem')).toHaveLength(10);
   expect(screen.getByText(/1 câu hỏi thêm đã trả lời/)).toBeInTheDocument();
   expect(screen.getByText('Tiến độ câu chính')).toBeInTheDocument();
 });
 
 it('does not automatically start another question when reloading a fully answered interview', async()=>{
-  api.get.mockResolvedValue(view(10)); open();
+  api.get.mockResolvedValue(view(10)); await open();
   await screen.findByText('Đã đủ câu — sẵn sàng nộp bài');
   expect(api.next).not.toHaveBeenCalled();
   expect(screen.queryByRole('button',{name:/Nhận câu hỏi/})).not.toBeInTheDocument();
@@ -89,7 +271,7 @@ it('keeps a saved answer visible if generating the next question fails', async()
   saved.currentQuestion!.status='failed';
   api.get.mockResolvedValueOnce(initial).mockResolvedValue(saved);
   api.next.mockRejectedValueOnce(new Error('timeout'));
-  open();
+  await open();
   fireEvent.change(await screen.findByRole('textbox'),{target:{value:'Persisted despite timeout'}});
   fireEvent.click(screen.getByRole('button',{name:'Gửi câu trả lời'}));
   await waitFor(()=>expect(api.next).toHaveBeenCalledOnce());

@@ -507,10 +507,6 @@ html {
   transform: rotate(var(--tape-rotate, -6deg));
   transition: transform var(--motion-normal, 200ms) var(--motion-ease, ease);
 }
-.group:hover .tape-peel,
-.tape-peel:hover {
-  transform: rotate(calc(var(--tape-rotate, -6deg) - 2deg)) translateY(-1.5px) scale(1.03);
-}
 
 /* Gạch chân lượn vẽ dần theo scroll (pathLength chuẩn hoá = 120) */
 .squiggle-draw path {
@@ -680,10 +676,6 @@ html.dark body::after {
     box-shadow: 2px 3px 0 0 var(--hard-shadow);
     transition: transform var(--motion-normal, 200ms) var(--motion-ease, ease);
   }
-  .group:hover .sticker-wiggle,
-  .sticker-wiggle:hover {
-    animation: v-wiggle 560ms ease-in-out;
-  }
 
   /* --- G. Gáy xoắn lò xo — dải lỗ tròn dọc, đặt cạnh mép trái sidebar -- */
   .spiral-binding {
@@ -752,9 +744,6 @@ html.dark body::after {
     transform: rotate(var(--paper-tilt, -0.6deg));
     transition: transform 260ms var(--motion-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
       box-shadow 260ms var(--motion-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
-  }
-  .paper-tilt-hover:hover {
-    transform: rotate(0deg) translateY(-3px);
   }
 }
 

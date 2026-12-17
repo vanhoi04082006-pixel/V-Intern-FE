@@ -1,7 +1,9 @@
 import { request } from "./client";
 import { array, number, record, string } from "./parse";
+import { parsePlanProcessing,type PlanProcessing } from './plan-processing';
 
 export interface PlanSummary {
+  processing?:PlanProcessing|null;
   planId: string;
   projectId: string;
   sessionId: string;
@@ -44,6 +46,7 @@ export interface PlannedMilestone { key: string; title: string; dueDate: string;
 export interface SprintPlan { sprints: PlannedSprint[]; milestones?: PlannedMilestone[] }
 
 export interface PlanDetail {
+  processing?:PlanProcessing|null;
   planId: string;
   projectId: string;
   sessionId: string;
@@ -70,6 +73,7 @@ function optNum(v: unknown): number | null {
 export function parsePlanSummary(value: unknown): PlanSummary {
   const v = record(value);
   return {
+    processing:parsePlanProcessing(v.processing),
     planId: string(v.planId),
     projectId: string(v.projectId),
     sessionId: string(v.sessionId),
@@ -117,6 +121,7 @@ export function parsePlanDetail(value: unknown): PlanDetail {
   const v = record(value);
   const d = v.draft === null || v.draft === undefined ? null : record(v.draft);
   return {
+    processing:parsePlanProcessing(v.processing),
     planId: string(v.planId),
     projectId: string(v.projectId),
     sessionId: string(v.sessionId),

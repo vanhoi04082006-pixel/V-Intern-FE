@@ -44,14 +44,17 @@ function parseReport(value: unknown) {
       return { status: p.oneOf(s.status, statuses), total: p.number(s.total) };
     }),
     limit: p.number(v.limit),
+    total:p.nullable(v.total??null,p.number),page:v.page===undefined?1:p.number(v.page),pageSize:v.pageSize===undefined?p.number(v.limit):p.number(v.pageSize),
   };
 }
 export type RepositoryAccessItem = ReturnType<typeof parseJob>;
-export const ownRepositoryAccess = (signal?: AbortSignal) =>
-  request("/github/me/repository-access", parseReport, { signal });
-export const sessionRepositoryAccess = (id: string, signal?: AbortSignal) =>
+export interface RepositoryAccessFilters{page:number;pageSize:number;search:string;status:string}
+const query=(filters?:RepositoryAccessFilters)=>{if(!filters)return '';const q=new URLSearchParams();for(const [key,value]of Object.entries(filters))if(value!=='')q.set(key,String(value));return '?'+q.toString();};
+export const ownRepositoryAccess = (signal?: AbortSignal,filters?:RepositoryAccessFilters) =>
+  request("/github/me/repository-access"+query(filters), parseReport, { signal });
+export const sessionRepositoryAccess = (id: string, signal?: AbortSignal,filters?:RepositoryAccessFilters) =>
   request(
-    `/sessions/${encodeURIComponent(id)}/participation/repository-access-jobs`,
+    `/sessions/${encodeURIComponent(id)}/participation/repository-access-jobs`+query(filters),
     parseReport,
     { signal },
   );
@@ -65,3 +68,12 @@ export const retryRepositoryAccess = (
     p.record,
     { method: "POST", body },
   );
+export function parseRepositoryAccessDetail(raw:unknown){
+ const value=p.record(raw),job=p.record(value.job),history=p.record(value.attempts),business=p.record(value.businessJob);
+ const text=(v:unknown)=>p.nullable(v,p.string);
+ return {job:{id:p.string(job.id),sessionId:p.string(job.sessionId),status:p.oneOf(job.status,statuses),errorCode:text(job.errorCode),attempts:p.number(job.attempts),createdAt:p.string(job.createdAt),updatedAt:p.string(job.updatedAt),nextAttemptAt:p.string(job.nextAttemptAt)},
+  businessJob:{source:p.oneOf(business.source,['repository_access_jobs'] as const),id:p.string(business.id)},parentReplacementId:p.string(value.parentReplacementId),historyScope:p.string(value.historyScope),inferenceScope:p.string(value.inferenceScope),
+  attempts:{total:p.number(history.total),page:p.number(history.page),pageSize:p.number(history.pageSize),items:p.array(history.items,rawItem=>{const item=p.record(rawItem);return {id:p.string(item.id),attempt:p.number(item.attempt),status:p.oneOf(item.status,['leased','done','retry','waiting_user','failed','interrupted'] as const),startedAt:text(item.startedAt),completedAt:text(item.completedAt),observedAt:p.string(item.observedAt),legacyObservation:p.boolean(item.legacyObservation),errorCode:text(item.errorCode),outcomeKind:text(item.outcomeKind),nextAttemptAt:text(item.nextAttemptAt),executionDurationMs:p.nullable(item.executionDurationMs,p.number)};})}};
+}
+export const getRepositoryAccessDetail=(id:string,sessionId:string|undefined,page:number,signal?:AbortSignal,scope?:'admin')=>request(
+ (scope==='admin'?'/admin/repository-access-jobs/':sessionId?`/sessions/${encodeURIComponent(sessionId)}/participation/repository-access-jobs/`:'/github/me/repository-access/')+encodeURIComponent(id)+'?page='+page+'&pageSize=25',parseRepositoryAccessDetail,{signal});

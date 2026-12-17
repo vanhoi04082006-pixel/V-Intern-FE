@@ -42,12 +42,14 @@ export function KnowledgeRunMonitor({
   cancel = cancelKnowledgeRun,
   resume = resumeKnowledgeRun,
   initialRun = null,
+  allowCreate = true,
 }: {
   get?: typeof getKnowledgeRun;
   create?: typeof createKnowledgeRun;
   cancel?: typeof cancelKnowledgeRun;
   resume?: typeof resumeKnowledgeRun;
   initialRun?: KnowledgeRun | null;
+  allowCreate?: boolean;
 }) {
   const [question, setQuestion] = useState("");
   const [roleCode, setRoleCode] = useState("");
@@ -56,7 +58,7 @@ export function KnowledgeRunMonitor({
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    if (!run || !inFlight(run)) return;
+    if (!run || !inFlight(run) && run.waitingForWorkerControl !== true) return;
     const runId = run.id;
     const timer = setInterval(() => {
       void get(runId)
@@ -101,6 +103,7 @@ export function KnowledgeRunMonitor({
           });
         }}
       >
+        {allowCreate && <>
         <Field
           label="Câu hỏi"
           htmlFor="knowledge-run-question"
@@ -131,14 +134,15 @@ export function KnowledgeRunMonitor({
             onChange={(e) => setRoleCode(e.target.value)}
           />
         </Field>
+        </>}
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          {allowCreate && <button
             className={buttonClass}
             disabled={busy || inFlight(run)}
             type="submit"
           >
             {busy ? "Đang gửi…" : "Chạy truy vấn"}
-          </button>
+          </button>}
           {run && inFlight(run) && (
             <button
               type="button"
@@ -156,7 +160,7 @@ export function KnowledgeRunMonitor({
               <button
                 type="button"
                 className={btn("secondary")}
-                disabled={busy}
+                disabled={busy || run.waitingForWorkerControl === true}
                 onClick={() =>
                   void act(async () => {
                     await resume(run.id);
@@ -205,6 +209,11 @@ export function KnowledgeRunMonitor({
           <p className="break-all font-mono text-caption text-muted-foreground">
             {run.id} · hạn xử lý {new Date(run.deadlineAt).toLocaleString("vi-VN")}
           </p>
+          {run.waitingForWorkerControl === true && (
+            <InlineAlert tone="warning">
+              Đang chờ worker được tiếp tục hoặc bỏ tạm ngưng trong Trung tâm vận hành. Trạng thái lưu trong SQL; chưa có kết quả đánh giá AI.
+            </InlineAlert>
+          )}
           {run.errorCode && (
             <p className="break-all font-mono text-caption text-destructive">
               {run.errorCode}

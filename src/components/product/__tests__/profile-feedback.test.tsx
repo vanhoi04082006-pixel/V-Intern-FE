@@ -2,13 +2,16 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Profile } from '../outcomes';
-import { getSessionUser } from '@/lib/auth/session';
+import { clearSession, getSessionUser, notifyOtherTabs } from '@/lib/auth/session';
 import { refreshSession } from '@/lib/auth/auth-service';
+import { request } from '@/lib/api/client';
 
 const location = vi.hoisted(() => ({ path: '/intern/profile' }));
-vi.mock('next/navigation', () => ({ usePathname: () => location.path }));
-vi.mock('@/lib/auth/session', () => ({ getSessionUser: vi.fn() }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ usePathname: () => location.path, useRouter: () => router }));
+vi.mock('@/lib/auth/session', () => ({ getSessionUser: vi.fn(), clearSession: vi.fn(), notifyOtherTabs: vi.fn() }));
 vi.mock('@/lib/auth/auth-service', () => ({ refreshSession: vi.fn() }));
+vi.mock('@/lib/api/client', () => ({ request: vi.fn() }));
 const account = { id: 'qa', displayName: 'Nguyễn An', email: 'qa@example.test', roles: ['intern'], permissions: [] };
 beforeEach(() => {
   vi.resetAllMocks(); location.path = '/intern/profile';
@@ -17,6 +20,22 @@ beforeEach(() => {
 });
 
 describe('Profile across three roles', () => {
+  it('waits for confirmed password change, clears identity and navigates to sign-in once', async () => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(request).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    render(<Profile />);
+    await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), 'Fixture-Old-Password');
+    await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'Fixture-New-Password-1');
+    await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'Fixture-New-Password-1');
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(clearSession).not.toHaveBeenCalled();expect(router.replace).not.toHaveBeenCalled();
+    await act(async () => { finish({ changed: true }); });
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(notifyOtherTabs).toHaveBeenCalledWith('session-changed');
+    expect(router.replace).toHaveBeenCalledWith('/login?password=changed');
+    expect(vi.mocked(clearSession).mock.invocationCallOrder[0]).toBeLessThan(router.replace.mock.invocationCallOrder[0]);
+  });
   it.each([
     ['intern', 'Sinh viên', '/intern/github'],
     ['instructor', 'Giảng viên', '/instructor/github'],

@@ -1,4 +1,6 @@
 "use client";
+import { NotificationOutcome } from '@/components/product/notification-outcome';
+import { notificationOutcome } from '@/lib/notification-presentation';
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -53,7 +55,8 @@ function NotifRow({
   onOpen: (route: string) => void;
   route: string | null;
 }) {
-  const tone = notifToneFor(n.category);
+  const outcome = notificationOutcome(n.type);
+  const tone = outcome === 'needs_changes' ? 'red' : outcome === 'approved' ? 'green' : notifToneFor(n.category);
   const unread = !read;
   const linked = !!route;
   const invitation = githubInvitationHref(n.linkUrl);
@@ -74,7 +77,7 @@ function NotifRow({
           "sketch-border-thin rounded-[10px] p-3.5 pl-4 pr-12 shadow-ink-2 transition-all duration-150 hover:-translate-y-0.5",
           linked &&
             "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-          unread
+          outcome === 'needs_changes' ? 'border-l-4 border-l-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_7%,var(--paper-raised))]' : unread
             ? "border-l-4 border-l-[var(--royal)] bg-[var(--blue-mist)]/60"
             : "bg-[var(--paper-raised)] opacity-75",
         )}
@@ -83,6 +86,7 @@ function NotifRow({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <InkBadge tone={tone}>{n.category}</InkBadge>
+              <NotificationOutcome type={n.type} />
               {unread && (
                 <span
                   role="img"
@@ -93,7 +97,7 @@ function NotifRow({
               )}
               <h3 className="text-[0.88rem] font-bold leading-snug">{n.title}</h3>
             </div>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[var(--ink-soft)]">{n.body}</p>
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-[0.8rem] leading-relaxed text-[var(--ink-soft)]">{n.body}</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <p className="tabular text-[0.7rem] text-[var(--ink-faint)]" title={formatDateTimeVN(n.at)}>
                 {relativeTimeVN(n.at)}

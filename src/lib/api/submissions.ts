@@ -54,7 +54,6 @@ export const confirmCodeReview = (
     rubric: ReviewRubric;
     feedback: string;
     taskVersion: number;
-    overrideReason?: string;
     confirmedLatePenalty?: number;
   },
 ) =>
@@ -69,11 +68,14 @@ function parseCodeReviews(value: unknown) {
       id: p.string(v.id),
       headSha: p.string(v.headSha),
       status: p.oneOf(v.status, [
+        "queued",
+        "waiting_ai",
         "running",
         "awaiting_instructor",
         "needs_changes",
         "inconclusive",
         "failed",
+        "cancelled",
       ]),
       model: p.nullable(v.model, p.string),
       inputHash: p.nullable(v.inputHash, p.string),

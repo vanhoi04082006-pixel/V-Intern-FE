@@ -112,6 +112,34 @@ it('does not claim webhook delivery or expose an untranslated runner probe statu
   expect(screen.getByText('Chưa kiểm tra kết nối')).toBeVisible();
 });
 
+it('shows the verified runner connection instead of hardcoding not checked', async () => {
+  status.integrations.runner.connectivity='reachable';
+  render(<AdminSystem />);
+  const card=within(await screen.findByRole('region',{name:'Runner chấm bài'}));
+  expect(card.getByText('Kết nối và xác thực thành công')).toBeVisible();
+  expect(card.queryByText('Chưa kiểm tra kết nối')).not.toBeInTheDocument();
+  expect(card.getByText(/Kết quả chấm được xác minh riêng/)).toBeVisible();
+});
+
+it.each([
+  ['unreachable','Không kết nối được runner'],
+  ['authentication_failed','Lỗi xác thực runner'],
+  ['invalid_configuration','Địa chỉ runner không hợp lệ'],
+])('shows a verified connection failure without claiming ready: %s', async (connectivity,label) => {
+  status.integrations.runner.connectivity=connectivity;
+  render(<AdminSystem />);
+  expect(await screen.findByText(label)).toBeVisible();
+  expect(screen.queryByText('Kết nối và xác thực thành công')).not.toBeInTheDocument();
+});
+
+it('explains that a missing webhook disables automatic events rather than direct grading', async () => {
+  status.integrations.webhook.configured=false;
+  render(<AdminSystem />);
+  const card=within(await screen.findByRole('region',{name:'Webhook'}));
+  expect(card.getByText('Chưa thiết lập')).toBeVisible();
+  expect(card.getByText(/Vẫn có thể nộp URL GitHub và yêu cầu đánh giá trực tiếp/)).toBeVisible();
+});
+
 it.each([
   { sealedSuites: 0, suiteConfigValid: true, label: 'Chưa có hợp đồng chấm' },
   { sealedSuites: 2, suiteConfigValid: false, label: 'Lỗi cấu hình chấm' },

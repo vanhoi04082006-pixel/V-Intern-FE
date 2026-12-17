@@ -22,7 +22,6 @@ import {
 } from "@/ui-ux/lib/api/student-extra";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import { useApi } from "@/ui-ux/lib/use-api";
-import { cn } from "@/ui-ux/lib/utils";
 import {
   InkBadge,
   MarginNote,
@@ -34,11 +33,9 @@ import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import {
   VAlert,
   VBot,
-  VChartColumn,
   VCheck,
   VClock,
   VFlag,
-  VInbox,
   VKanban,
   VLightbulb,
   VSparkles,

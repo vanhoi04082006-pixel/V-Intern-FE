@@ -1,4 +1,6 @@
 "use client";
+import { NotificationOutcome } from '@/components/product/notification-outcome';
+import { notificationOutcome } from '@/lib/notification-presentation';
 
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -81,7 +83,7 @@ export function NotificationBell() {
             transition={{ duration: 0.55 }}
             className="inline-flex"
           >
-            <VBell size={19} className="transition-transform group-hover:rotate-[8deg]" />
+            <VBell size={19} className="transition-transform " />
           </motion.span>
         </motion.span>
         {unreadCount > 0 && (
@@ -132,15 +134,16 @@ export function NotificationBell() {
                     onClick={() => openItem(item)}
                     className={cn(
                       "focus-ink block w-full px-4 py-3 text-left transition-colors hover:bg-[var(--blue-mist)]",
-                      item.read
+                      notificationOutcome(item.type) === 'needs_changes' ? 'border-l-4 border-l-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_7%,var(--paper-raised))]' : item.read
                         ? "opacity-70"
                         : "bg-[color-mix(in_srgb,var(--blue-mist)_55%,transparent)]",
                     )}
                   >
-                    <span className="mb-1 flex items-center gap-2">
+                    <span className="mb-1 flex flex-wrap items-center gap-2">
                       <InkBadge tone={notifToneFor(item.category)} className="px-2 py-0 text-[0.62rem]">
                         {item.category}
                       </InkBadge>
+                      <NotificationOutcome type={item.type} />
                       {!item.read && (
                         <span
                           role="img"

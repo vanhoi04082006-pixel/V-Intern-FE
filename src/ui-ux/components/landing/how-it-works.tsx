@@ -129,6 +129,7 @@ export function HowItWorks() {
           <div className="flex flex-col items-center gap-10 md:flex-row md:justify-center md:gap-16">
             <PolaroidFrame
               src="/ui-ux/images/landing/journey-map.png"
+              width={1344} height={768}
               alt="Bản đồ minh hoạ hành trình 7 chặng của kỳ thực tập ảo"
               caption="bản đồ hành trình · 7 chặng"
               rotate={-2.5}

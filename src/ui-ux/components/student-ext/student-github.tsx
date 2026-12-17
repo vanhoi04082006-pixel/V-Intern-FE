@@ -12,14 +12,13 @@
  * ===================================================================== */
 
 import { useEffect, useState } from "react";
+import { RepositoryAccessStatus } from "@/components/participation/repository-access";
 import { toast } from "sonner";
 import {
   connectGithub,
   disconnectGithub,
   getGithubStatus,
-  getRepositoryAccess,
   type GithubStatus,
-  type RepoAccessView,
 } from "@/ui-ux/lib/api/github";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import { useApi } from "@/ui-ux/lib/use-api";
@@ -27,11 +26,9 @@ import { useApp } from "@/ui-ux/lib/store";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui-ux/components/ui/dialog";
 import {
   InkBadge,
-  MarginNote,
   NoteCard,
   SketchCard,
   Tape,
-  formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import {
@@ -41,40 +38,11 @@ import {
   VKey,
   VLink,
   VLock,
-  VPlug,
   VRefresh,
-  VFolderOpen,
 } from "@/ui-ux/components/icons/v-icons";
-import { EmptyFigure, ErrorPanel, LoadingPanel, PageHeading } from "@/ui-ux/components/student/nb-kit-5c2";
+import { ErrorPanel, LoadingPanel, PageHeading } from "@/ui-ux/components/student/nb-kit-5c2";
 
 /* ------------------------------ meta hiển thị ------------------------------ */
-
-const PERMISSION_TONE: Record<string, string> = {
-  admin: "red",
-  maintain: "amber",
-  write: "blue",
-  triage: "amber",
-  read: "neutral",
-};
-
-function permissionBadge(permission: string): { tone: string; label: string } {
-  const key = permission.toLowerCase();
-  return {
-    tone: PERMISSION_TONE[key] ?? "neutral",
-    label:
-      key === "admin"
-        ? "Admin"
-        : key === "maintain"
-          ? "Bảo trì"
-          : key === "write"
-            ? "Ghi"
-            : key === "triage"
-              ? "Sắp xếp"
-              : key === "read"
-                ? "Đọc"
-                : permission,
-  };
-}
 
 /* --------------------------- card trạng thái --------------------------- */
 
@@ -202,124 +170,8 @@ function StatusCard({
 
 /* --------------------------- bảng quyền truy cập --------------------------- */
 
-function AccessTable({ view }: { view: RepoAccessView }) {
-  return (
-    <SketchCard as="section" hover={false} className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] text-[var(--royal)]">
-            <VFolderOpen size={17} />
-          </span>
-          <div>
-            <h2 className="text-base font-extrabold">Quyền truy cập repo</h2>
-            <p className="text-[0.75rem] text-[var(--ink-soft)]">
-              Các kho bài nộp bạn được cấp quyền — tối đa {view.limit.toLocaleString("vi-VN")} repo.
-            </p>
-          </div>
-        </div>
-        {view.summary.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {view.summary.map((row) => (
-              <InkBadge key={row.label} tone={permissionBadge(row.label).tone}>
-                {permissionBadge(row.label).label} · {row.count.toLocaleString("vi-VN")}
-              </InkBadge>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {view.items.length === 0 ? (
-        <div className="mt-2">
-          <EmptyFigure
-            image="/ui-ux/images/empty-states/open-notebook.png"
-            alt="Trang sổ mở trống — chưa có repo nào được cấp quyền"
-            title="Chưa có repo nào được cấp quyền cho bạn"
-          >
-            <MarginNote className="mt-1 max-w-sm">
-              khi giảng viên mở phiên và mời bạn vào repo, danh sách xuất hiện tại đây
-            </MarginNote>
-          </EmptyFigure>
-        </div>
-      ) : (
-        <>
-          {/* Bảng (md trở lên) */}
-          <div className="mt-4 hidden overflow-hidden rounded-[10px] md:block">
-            <table className="w-full border-collapse text-left text-[0.82rem]">
-              <thead>
-                <tr className="border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_35%,transparent)] text-[0.7rem] uppercase tracking-wide text-[var(--ink-soft)]">
-                  <th scope="col" className="px-3 py-2 font-bold">Repo</th>
-                  <th scope="col" className="px-3 py-2 font-bold">Quyền</th>
-                  <th scope="col" className="px-3 py-2 font-bold">Phiên</th>
-                  <th scope="col" className="px-3 py-2 font-bold">Cấp lúc</th>
-                  <th scope="col" className="px-3 py-2 font-bold">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.items.map((item) => {
-                  const badge = permissionBadge(item.permission);
-                  return (
-                    <tr
-                      key={item.id ?? item.repoName}
-                      className="border-b border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] last:border-0"
-                    >
-                      <td className="px-3 py-2.5">
-                        <span className="font-geist-mono font-bold">{item.repoName}</span>
-                        {item.ownerLogin && (
-                          <span className="ml-1.5 text-[0.72rem] text-[var(--ink-soft)]">
-                            @{item.ownerLogin}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <InkBadge tone={badge.tone}>{badge.label}</InkBadge>
-                      </td>
-                      <td className="px-3 py-2.5">{item.sessionName ?? item.sessionCode ?? "—"}</td>
-                      <td className="tabular px-3 py-2.5 text-[var(--ink-soft)]">
-                        {item.grantedAt ? formatDateTimeVN(item.grantedAt) : "—"}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {item.status ? (
-                          <InkBadge tone={item.status === "active" || item.status === "ready" ? "green" : "neutral"}>
-                            {item.status}
-                          </InkBadge>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Thẻ xếp dọc (mobile) */}
-          <ul className="mt-4 space-y-2.5 md:hidden">
-            {view.items.map((item) => {
-              const badge = permissionBadge(item.permission);
-              return (
-                <li
-                  key={item.id ?? item.repoName}
-                  className="sketch-border-thin bg-[var(--paper-raised)] p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-geist-mono min-w-0 truncate text-[0.82rem] font-bold">{item.repoName}</p>
-                    <InkBadge tone={badge.tone} className="shrink-0">
-                      {badge.label}
-                    </InkBadge>
-                  </div>
-                  <p className="mt-1 text-[0.72rem] text-[var(--ink-soft)]">
-                    {item.sessionName ?? item.sessionCode ?? "Phiên thực tập"}
-                    {item.grantedAt ? ` · ${formatDateTimeVN(item.grantedAt)}` : ""}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </SketchCard>
-  );
+function AccessTable({refreshKey}:{refreshKey:unknown}) {
+  return <SketchCard as="section" hover={false} className="p-5"><RepositoryAccessStatus refreshKey={refreshKey}/></SketchCard>;
 }
 
 /* ------------------------------ màn hình ------------------------------ */
@@ -328,7 +180,7 @@ export default function StudentGithub() {
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
   const statusQ = useApi<GithubStatus>(() => getGithubStatus(), []);
-  const accessQ = useApi<RepoAccessView>(() => getRepositoryAccess(), []);
+  const { reload: reloadStatus } = statusQ;
 
   const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -339,13 +191,12 @@ export default function StudentGithub() {
     if (!githubCallback) return;
     if (githubCallback === "connected") {
       toast.success("Đã kết nối GitHub — trạng thái được tải lại từ hệ thống.");
-      statusQ.reload();
-      accessQ.reload();
+      reloadStatus();
     } else {
       toast.error("Liên kết GitHub chưa thành công — vui lòng thử lại.");
     }
     clearGithubCallback();
-  }, [githubCallback, clearGithubCallback]);
+  }, [githubCallback, clearGithubCallback, reloadStatus]);
 
   const connect = async () => {
     setBusy("connect");
@@ -366,7 +217,6 @@ export default function StudentGithub() {
       await disconnectGithub();
       toast.success("Đã ngắt liên kết GitHub");
       statusQ.reload();
-      accessQ.reload();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -418,11 +268,7 @@ export default function StudentGithub() {
       )}
 
       {/* Quyền truy cập repo */}
-      {accessQ.loading && <LoadingPanel rows={1} label="Đang mở sổ quyền truy cập..." />}
-      {!accessQ.loading && accessQ.error && (
-        <ErrorPanel message={accessQ.error} onRetry={accessQ.reload} />
-      )}
-      {!accessQ.loading && !accessQ.error && accessQ.data && <AccessTable view={accessQ.data} />}
+      <AccessTable refreshKey={status} />
 
       {/* Ghi chú scope OAuth */}
       <div className="grid gap-4 md:grid-cols-2">

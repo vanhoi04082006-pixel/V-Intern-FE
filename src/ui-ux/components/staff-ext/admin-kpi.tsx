@@ -196,7 +196,7 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
 
   /* ------------------------------ dữ liệu chung --------------------------- */
   const periodsApi = useApi(() => listKpiPeriods({ pageSize: 100 }), []);
-  const periods = periodsApi.data?.items ?? [];
+  const periods = useMemo(() => periodsApi.data?.items ?? [], [periodsApi.data]);
   const usersApi = useApi(() => listUserOptions(), []);
   const users = usersApi.data ?? [];
   const userName = (userId: string) =>

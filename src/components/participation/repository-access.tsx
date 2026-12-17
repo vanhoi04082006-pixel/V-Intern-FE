@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Modal,
   Field,
@@ -10,6 +10,7 @@ import {
 import { ErrorState, LoadingState } from "@/components/shared/data-state";
 import { errorMessage } from "@/lib/auth/api-client";
 import { useResource } from "@/lib/api/use-resource";
+import { RepositoryAccessDetail } from './repository-access-detail';
 import {
   ownRepositoryAccess,
   sessionRepositoryAccess,
@@ -26,18 +27,23 @@ const labels: Record<RepositoryAccessItem["displayStatus"], string> = {
   review_required: "Admin cần đối chiếu",
 };
 const date = (value: string) => new Date(value).toLocaleString("vi-VN");
-export function RepositoryAccessStatus({ sessionId }: { sessionId?: string }) {
+export function RepositoryAccessStatus({ sessionId,refreshKey }: { sessionId?: string;refreshKey?:unknown }) {
+  const [filters,setFilters]=useState({page:1,pageSize:25,search:'',status:''}),[form,setForm]=useState({search:'',status:''});
   const report = useResource(
     useCallback(
       (signal: AbortSignal) =>
         sessionId
-          ? sessionRepositoryAccess(sessionId, signal)
-          : ownRepositoryAccess(signal),
-      [sessionId],
+          ? sessionRepositoryAccess(sessionId, signal,filters)
+          : ownRepositoryAccess(signal,filters),
+      [sessionId,filters],
     ),
+    refreshKey,
   );
   const [selected, setSelected] = useState<RepositoryAccessItem | null>(null),
     [notice, setNotice] = useState("");
+  const [detailId,setDetailId]=useState<string|null>(null);
+  const reload=report.reload;
+  useEffect(()=>{if(selected)return;const timer=setInterval(()=>{if(document.visibilityState==='visible')reload();},10000);return()=>clearInterval(timer);},[selected,reload]);
   return (
     <section
       aria-label="Quyền GitHub sau bàn giao"
@@ -61,6 +67,11 @@ export function RepositoryAccessStatus({ sessionId }: { sessionId?: string }) {
           Cập nhật quyền
         </button>
       </div>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={event=>{event.preventDefault();setFilters({...filters,...form,page:1});}}>
+        <label className="grid gap-1 text-sm">Tìm lượt đối chiếu / người / phiên<input className="min-h-11 rounded border bg-transparent p-2" maxLength={100} value={form.search} onChange={event=>setForm({...form,search:event.target.value})}/></label>
+        <label className="grid gap-1 text-sm">Trạng thái đối chiếu<select className="min-h-11 rounded border bg-[var(--paper)] p-2" value={form.status} onChange={event=>setForm({...form,status:event.target.value})}><option value="">Tất cả</option>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <button type="submit" className={btn('secondary')}>Lọc lượt đối chiếu</button>
+      </form>
       {notice && (
         <p
           role="status"
@@ -182,6 +193,7 @@ export function RepositoryAccessStatus({ sessionId }: { sessionId?: string }) {
                         Đối chiếu lại
                       </button>
                     )}
+                    <button className="font-medium text-primary hover:underline" onClick={()=>setDetailId(job.id)} aria-label={'Timeline quyền repository '+job.id}>Timeline xử lý</button>
                   </div>
                 </li>
               ))}
@@ -189,13 +201,16 @@ export function RepositoryAccessStatus({ sessionId }: { sessionId?: string }) {
           )}
           {report.data.items.length > 0 && (
             <p className="text-caption text-muted-foreground">
-              Tối đa {report.data.limit} lượt gần nhất. “Đã đối chiếu” mô tả kết
+              “Đã đối chiếu” mô tả kết
               quả kiểm tra; lời mời đang chờ vẫn cần sinh viên chấp nhận.
             </p>
           )}
+          <p className="text-sm">{report.data.total??'Chưa có dữ liệu tổng số'} lượt khớp bộ lọc · Trang {report.data.page??1}. Thống kê theo toàn bộ phạm vi được cấp quyền; danh sách phân trang tại Backend.</p>
+          <div className="flex flex-wrap gap-2"><button className={btn('secondary')} disabled={report.loading||filters.page===1} onClick={()=>setFilters({...filters,page:filters.page-1})}>Lượt đối chiếu trước</button><button className={btn('secondary')} disabled={report.loading||report.data.total==null||filters.page*(report.data.pageSize??report.data.limit)>=report.data.total} onClick={()=>setFilters({...filters,page:filters.page+1})}>Lượt đối chiếu tiếp</button></div>
         </>
       )}
-      {selected && sessionId && (
+      {detailId&&<RepositoryAccessDetail key={(sessionId??'own')+detailId} id={detailId} sessionId={sessionId} onClose={()=>setDetailId(null)}/>}
+      {selected && sessionId && selected.sessionId.toLowerCase()===sessionId.toLowerCase() && (
         <RetryDialog
           job={selected}
           sessionId={sessionId}

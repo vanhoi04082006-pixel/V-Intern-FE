@@ -18,6 +18,7 @@
  *   · POST .../github/members/{userId}/invite · GET .../github/activity
  * ===================================================================== */
 import { useMemo, useRef, useState } from "react";
+import { RepositoryAccessStatus } from "@/components/participation/repository-access";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -54,7 +55,6 @@ import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   addSessionInstructors,
   addSessionMembers,
-  approveReplacement,
   configureSessionGithubWebhook,
   createMilestone,
   createSession,
@@ -68,14 +68,12 @@ import {
   inviteAllSessionGithub,
   inviteMemberSessionGithub,
   listOpSessions,
-  listRepositoryAccessJobs,
   listSessionGithubActivity,
   listSessionInstructors,
   listSessionMembers,
   listSessionMilestones,
   listSessionTimeline,
   listSessionWork,
-  previewReplacement,
   provisionSessionGithub,
   reconcileSessionGithub,
   refreshParticipation,
@@ -83,8 +81,6 @@ import {
   removeSessionMember,
   requestReplacementAdvice,
   resolveIncident,
-  retryRepositoryAccessJob,
-  saveParticipationPolicy,
   updateMilestone,
   updateSession,
   type OptionUser,
@@ -139,7 +135,7 @@ export default function InstructorOperations({ initialId, initialTab = "overview
   const [tab, setTab] = useState<TabKey>(initialTab);
   const selectedDetail = useApi(() => selectedId ? getSessionDetail(selectedId) : Promise.resolve(null), [selectedId]);
 
-  const items = sessions.data?.items ?? [];
+  const items = useMemo(() => sessions.data?.items ?? [], [sessions.data]);
   const selected = useMemo(
     () => selectedDetail.data ?? items.find((s) => s.id === selectedId) ?? null,
     [items, selectedId, selectedDetail.data],
@@ -1322,91 +1318,8 @@ function GithubTab({ sessionId }: { sessionId: string }) {
  * TAB QUYỀN REPO — repository access jobs
  * ===================================================================== */
 
-function RepoTab({ sessionId }: { sessionId: string }) {
-  const jobs = useApi(() => listRepositoryAccessJobs(sessionId), [sessionId]);
-  const [busy, setBusy] = useState(false);
-
-  async function retry(jobId: string) {
-    setBusy(true);
-    try {
-      await retryRepositoryAccessJob(sessionId, jobId, {
-        expectedRevision: "1",
-        reason: "Thử lại sau khi đã kết nối lại GitHub",
-      });
-      toast.success("Đã đưa job vào hàng chờ thử lại");
-      jobs.reload();
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--ink-soft)]">
-        Job cấp quyền repository ({jobs.data?.items.length ?? 0}/{jobs.data?.limit ?? 0} giới hạn)
-      </h2>
-      {jobs.loading ? (
-        <PencilLines rows={3} />
-      ) : jobs.error ? (
-        <SectionError message={jobs.error} onRetry={jobs.reload} />
-      ) : (jobs.data?.items.length ?? 0) === 0 ? (
-        <EmptyState
-          icon={VGithub}
-          title="Chưa có job nào"
-          note="Job được sinh khi hệ thống mời thành viên vào repo — nếu lỗi, bấm thử lại."
-        />
-      ) : (
-        <SketchCard hover={false} className="overflow-x-auto p-0">
-          <table className="w-full min-w-[560px] text-left text-sm">
-            <thead>
-              <tr className="border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_25%,transparent)] text-[0.7rem] uppercase tracking-wider text-[var(--ink-soft)]">
-                <th className="px-4 py-2.5 font-bold">Người dùng</th>
-                <th className="px-4 py-2.5 font-bold">Trạng thái</th>
-                <th className="px-4 py-2.5 font-bold">Cập nhật</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody>
-              {(jobs.data?.items ?? []).map((job, idx) => (
-                <tr key={idx} className="border-b border-dashed border-[color-mix(in_srgb,var(--ink)_15%,transparent)]">
-                  <td className="px-4 py-2.5 font-semibold">
-                    {rawText(job.raw, ["displayName", "userLogin", "userName"], shortId(rawText(job.raw, ["userId"], "")))}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <InkBadge
-                      tone={rawText(job.raw, ["status"], "") === "failed" ? "red" : "blue"}
-                      dot
-                      className="px-2 py-0.5 text-[0.66rem]"
-                    >
-                      {rawText(job.raw, ["status"], "—")}
-                    </InkBadge>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-[var(--ink-soft)]">
-                    {job.raw.updatedAt ? formatDateTimeVN(String(job.raw.updatedAt)) : "—"}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <InkButton
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        const id = rawText(job.raw, ["id", "jobId"], "");
-                        if (id) retry(id);
-                      }}
-                    >
-                      Thử lại
-                    </InkButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </SketchCard>
-      )}
-    </div>
-  );
+export function RepoTab({ sessionId }: { sessionId: string }) {
+  return <SketchCard as="section" hover={false} className="p-5"><RepositoryAccessStatus sessionId={sessionId} /></SketchCard>;
 }
 
 /* =====================================================================

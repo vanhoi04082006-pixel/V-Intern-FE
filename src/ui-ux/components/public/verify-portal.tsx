@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 /* =====================================================================
  * VERIFY PORTAL — tra cứu chứng chỉ công khai (view #/verify, không cần đăng nhập).
  *
@@ -345,7 +346,7 @@ export default function VerifyPortal() {
         {/* ------------------------- cột phải: giải thích ------------------------- */}
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <SketchCard hover={false} className="p-5">
-            <img
+            <Image unoptimized width={1024} height={1024}
               src="/ui-ux/images/landing/robot-mascot.png"
               alt="Linh vật robot của V-Intern giữ con dấu xác thực"
               className="mx-auto block h-36 w-auto select-none"

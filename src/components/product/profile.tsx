@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import {
   IconArrowUpRight,
@@ -30,6 +30,7 @@ const roleLabels: Record<string, string> = {
 };
 
 export function Profile() {
+  const router = useRouter();
   const pathname = usePathname();
   const role = pathname.startsWith("/admin") ? "admin" : pathname.startsWith("/instructor") ? "instructor" : "intern";
   const [user, setUser] = useState(() => getSessionUser());
@@ -59,7 +60,7 @@ export function Profile() {
       });
       clearSession();
       notifyOtherTabs("session-changed");
-      window.location.assign("/login?password=changed");
+      router.replace("/login?password=changed");
     });
   }
 

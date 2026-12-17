@@ -2,10 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { listCodeReviews, type TaskSubmission } from '@/lib/api/submissions';
+import { isCodeReviewActive } from '@/lib/api/code-review-state';
 import { InkButton } from '@/ui-ux/components/notebook/reveal';
+import { CodeReviewReport } from '@/components/product/code-review-result';
 
 type CodeReview = Awaited<ReturnType<typeof listCodeReviews>>[number];
 const labels: Record<CodeReview['status'], string> = {
+  queued: 'Đang chờ worker đánh giá bài nộp',
+  waiting_ai: 'Đang chờ AI khả dụng để đánh giá bài nộp',
+  cancelled: 'Đã hủy đánh giá tự động bài nộp',
   running: 'Đang đánh giá tự động bài nộp',
   awaiting_instructor: 'Đánh giá tự động đề xuất đạt · Chờ giảng viên xác nhận',
   needs_changes: 'Đánh giá tự động yêu cầu sửa bài',
@@ -32,7 +37,7 @@ export function SubmissionAiReview({ entry, onSettled }: { entry: TaskSubmission
         if (!alive) return;
         const review = rows.find(row => row.headSha === entry.headSha);
         setBundle({ id: entry.id, review });
-        if (review && review.status !== 'running') {
+        if (review && !isCodeReviewActive(review.status)) {
           const key = `${entry.id}:${review.id}:${review.status}`;
           if (entry.status === 'submitted' && settled.current !== key) {
             settled.current = key;
@@ -51,27 +56,12 @@ export function SubmissionAiReview({ entry, onSettled }: { entry: TaskSubmission
 
   const current = bundle?.id === entry.id ? bundle : null;
   const review = current?.review;
-  const technical = review?.status === 'failed' || review?.status === 'inconclusive';
   return <section aria-label="Đánh giá tự động bài nộp" className="space-y-2 border-t border-dashed border-[var(--ink-faint)] pt-3 text-sm">
-    <p className="font-bold" role="status">{review ? labels[review.status] : 'Đang chờ đánh giá tự động bài nộp'}</p>
+    <p className="font-bold" role="status">{review?.status === 'awaiting_instructor' && ['approved', 'rework'].includes(entry.status) ? `AI đề xuất đạt · ${entry.status === 'approved' ? 'Giảng viên đã duyệt' : 'Giảng viên yêu cầu sửa'}` : review ? labels[review.status] : 'Đang chờ đánh giá tự động bài nộp'}</p>
     {current?.error && <div role="alert" className="space-y-2">
       <p>{current.error}</p>
       <InkButton variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>Thử tải lại đánh giá tự động</InkButton>
     </div>}
-    {technical && <p>Bài nộp vẫn được lưu. Đây chưa phải kết luận bài làm không đạt; giảng viên cần kiểm tra hoặc chạy lại đánh giá.</p>}
-    {review?.status === 'needs_changes' && <p>Sửa các vấn đề dưới đây, kiểm thử và nộp lại code để được đánh giá lần nữa.</p>}
-    {review?.result?.summary && <p className="whitespace-pre-wrap break-words">{review.result.summary}</p>}
-    {review?.result?.limitations.map((limitation, index) => <p key={index} className="whitespace-pre-wrap break-words">{limitation}</p>)}
-    {review?.result?.findings.map((finding, index) => <p key={index} className="break-words">{finding.file}:{finding.line} · {finding.message}</p>)}
-    {review?.evidence?.tests && <div className="space-y-1">
-      <p>Kiểm thử tin cậy: {review.evidence.tests.status === 'completed'
-        ? `${review.evidence.tests.passed} đạt · ${review.evidence.tests.failed} lỗi`
-        : review.evidence.tests.status === 'not_configured' ? 'Chưa cấu hình bộ kiểm thử' : 'Chưa có bằng chứng thực thi hoàn tất'}</p>
-      <p className="break-words">{review.evidence.tests.summary}</p>
-      {review.evidence.tests.checks.map((check, index) => <div key={index}>
-        <p className="font-semibold">{check.passed ? 'Đạt' : 'Chưa đạt'} · {check.name}</p>
-        <p className="whitespace-pre-wrap break-words">{check.log}</p>
-      </div>)}
-    </div>}
+    {review && <CodeReviewReport review={review} officialStatus={entry.status} />}
   </section>;
 }

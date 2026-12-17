@@ -241,7 +241,7 @@ export default function InstructorSprints() {
 
   /* ---------- dữ liệu suy ra ---------- */
 
-  const sprints = sprintList ?? [];
+  const sprints = useMemo(() => sprintList ?? [], [sprintList]);
   const transitions = useMemo(
     () => Object.fromEntries(sprints.map((s) => [s.id, sprintTransitionsOf(s.status)])),
     [sprints],
@@ -818,7 +818,7 @@ export default function InstructorSprints() {
                       {col.tasks.map((t) => (
                         <li
                           key={t.id}
-                          className={`sketch-border-thin bg-[var(--paper-raised)] p-3 transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:rotate-[-0.4deg] hover:shadow-ink-3 ${
+                          className={`sketch-border-thin bg-[var(--paper-raised)] p-3 transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5  hover:shadow-ink-3 ${
                             t.status === "review" ? "border-l-[3px] border-l-[var(--warning)]" : ""
                           }`}
                         >

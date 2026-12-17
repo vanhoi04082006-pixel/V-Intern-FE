@@ -15,6 +15,7 @@ const run = (overrides: Partial<KnowledgeRun> = {}): KnowledgeRun => ({
   outputTokens: 55,
   errorCode: null,
   retryable: false,
+  waitingForWorkerControl: null,
   output: {
     answer: "Paracetamol.",
     insufficientEvidence: false,
@@ -27,6 +28,19 @@ const run = (overrides: Partial<KnowledgeRun> = {}): KnowledgeRun => ({
 });
 
 describe("KnowledgeRunMonitor", () => {
+  it("shares typed result and cancellation UI with the modern dialog without another launch form", async () => {
+    const cancel = vi.fn().mockResolvedValue(run({ status: 'cancelled', output: null }));
+    render(<KnowledgeRunMonitor initialRun={run({ status: 'queued', waitingForWorkerControl: true, output: null })} allowCreate={false} cancel={cancel} />);
+    expect(screen.queryByLabelText('Câu hỏi')).not.toBeInTheDocument();
+    expect(screen.getByText(/Đang chờ worker được tiếp tục/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy lượt chạy' }));
+    expect(await screen.findByText('Đã hủy')).toBeInTheDocument(); expect(cancel).toHaveBeenCalledWith('run-1');
+  });
+  it("explains an operational wait and prevents retry while its worker is paused", () => {
+    render(<KnowledgeRunMonitor initialRun={run({ status: "failed", retryable: true, output: null, waitingForWorkerControl: true })} />);
+    expect(screen.getByText(/Đang chờ worker được tiếp tục/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chạy lại" })).toBeDisabled();
+  });
   it("creates a run from the form and shows the live status", async () => {
     const create = vi.fn().mockResolvedValue(run({ status: "queued", output: null }));
     render(<KnowledgeRunMonitor create={create} />);

@@ -44,7 +44,7 @@ export function Navbar() {
         <div className="flex items-center gap-10">
           <a
             href="#platform"
-            className="flex min-h-11 items-center rounded-lg transition-transform hover:-rotate-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            className="flex min-h-11 items-center rounded-lg transition-transform  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
             aria-label="V-Intern - Về đầu trang"
           >
             <Logo />

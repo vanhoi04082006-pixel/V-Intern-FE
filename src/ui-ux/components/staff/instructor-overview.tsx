@@ -16,16 +16,13 @@ import {
   VClipboardCheck,
   VArrowRight,
   VCalendarCheck,
-  VCheckCheck,
   VGitPullRequest,
   VHourglass,
   VKanban,
   VSparkles,
   VStopwatch,
   VUsers,
-  VX,
 } from "@/ui-ux/components/icons/v-icons";
-import type { VIconComponent } from "@/ui-ux/components/icons/v-icons";
 import { relativeTimeVN } from "@/ui-ux/components/shared/bell-utils";
 import { FadeIn } from "@/ui-ux/components/notebook/reveal";
 import {
@@ -89,7 +86,7 @@ export default function InstructorOverview() {
   const error = dashboard.error ?? sessions.error ?? grading.error ?? boardError;
 
   const sessionList = sessions.data ?? [];
-  const activeSessions = sessionList.filter((s) => s.status === "active");
+  const activeSessions = useMemo(() => (sessions.data ?? []).filter((s) => s.status === "active"), [sessions.data]);
   const pendingItems = (grading.data ?? []).filter((g) => g.status === "pending");
 
   /* Tổng quan — gộp từ dashboard contract; sprintCompletion/avgAiScore không có
@@ -108,7 +105,7 @@ export default function InstructorOverview() {
         Math.round((gradingRows.reduce((s, g) => s + g.aiScore, 0) / Math.max(gradingRows.length, 1)) * 10) / 10,
       pendingReviews: metrics.pendingReviews,
     };
-  }, [dashboard.data, sessions.data, grading.data]);
+  }, [dashboard.data, sessions.data, grading.data, activeSessions]);
 
   const burndownData = useMemo(() => {
     const raw = board?.burndown ?? [];

@@ -15,6 +15,7 @@ import { StampMoc } from "@/components/workspace/notebook";
 import { useAction } from "@/components/product/use-action";
 import { useResource } from "@/lib/api/use-resource";
 import { PlanEditor } from "./plan-editor";
+import { PlanProcessingStatus } from './plan-processing-status';
 import {
   confirmPlan,
   draftSprintPlan,
@@ -259,7 +260,8 @@ function AiPlanWorkspace({
               )}
             </button>
           </div>
-          {generating && (
+          <PlanProcessingStatus processing={plan?.processing}/>
+          {generating && !plan?.processing && (
             <p
               role="status"
               className="inline-flex items-center gap-2 text-caption text-primary"

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import type { ReactNode } from "react";
 import { SketchCard, MarginNote } from "@/ui-ux/components/notebook/ui";
@@ -87,7 +88,7 @@ export function EmptyFigure({
   return (
     <div className="flex flex-col items-center gap-1.5 py-10 text-center">
       {image && (
-        <img
+        <Image unoptimized width={1024} height={1024}
           src={image}
           alt={alt ?? ""}
           className="w-44 max-w-[72%] select-none"

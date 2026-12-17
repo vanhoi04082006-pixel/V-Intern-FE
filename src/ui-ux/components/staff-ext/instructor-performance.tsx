@@ -33,7 +33,6 @@ import {
 } from "@/ui-ux/components/staff/staff-kit";
 import { MiniBar } from "@/ui-ux/components/staff/instructor-shared";
 import { useApi } from "@/ui-ux/lib/use-api";
-import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   getInternAiRecommendations,
   getInternPerformance,

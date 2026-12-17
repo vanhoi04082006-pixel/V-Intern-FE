@@ -6,6 +6,8 @@
  * ===================================================================== */
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { toast } from "sonner";
 import {
   DndContext,
@@ -67,6 +69,7 @@ const COLUMNS: { key: TaskStatus; label: string; tape: "slate" | "blue" | "warm"
 ];
 
 export default function StudentSprint() {
+  const router = useRouter();
   const workspace = useApi(getWorkspace, []);
   const sprint = workspace.data?.currentSprint;
   const { data, loading, error, reload } = useApi<Task[]>(
@@ -113,7 +116,7 @@ export default function StudentSprint() {
     }
     if (task.status === status) return;
     if (task.status === "doing" && status === "review") {
-      window.location.href = `/intern/work/${task.id}`;
+      router.push(`/intern/work/${task.id}`);
       return;
     }
     if (task.status !== "todo" || status !== "doing") return;
@@ -484,7 +487,7 @@ function EmptyBoard() {
   return (
     <SketchCard hover={false} className="relative p-8 text-center">
       <Tape variant="slate" rotate={-4} className="-top-3 left-10 !h-5 !w-24" />
-      <img
+      <Image unoptimized width={1024} height={1024}
         src="/ui-ux/images/empty-states/open-notebook.png"
         alt="Trang sổ tay mở trống chờ sprint đầu tiên"
         className="mx-auto w-52 max-w-full select-none"

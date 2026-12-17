@@ -272,6 +272,7 @@ export type NotificationCategory =
   | "Người dùng";
 
 export interface NotificationItem {
+  type?: string;
   linkUrl?: string | null;
   id: string;
   role: Role;

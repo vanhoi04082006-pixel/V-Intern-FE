@@ -183,6 +183,7 @@ export function safeNotificationLink(value: string | null): string | null {
 export function parseNotification(value: unknown) {
   const v = record(value);
   return {
+    ...(typeof v.type === 'string' ? { type: v.type } : {}),
     id: string(v.id),
     title: string(v.title),
     body: nullable(v.body, string),

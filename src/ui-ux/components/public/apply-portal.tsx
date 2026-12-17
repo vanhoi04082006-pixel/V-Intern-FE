@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 /* =====================================================================
  * APPLY PORTAL — cổng ứng tuyển công khai (view #/apply, không cần tài khoản).
  *
@@ -126,6 +127,16 @@ const CANDIDATE_STATUS_META: Record<string, { label: string; tone: string }> = {
 
 function candidateStatusMeta(status: string) {
   return CANDIDATE_STATUS_META[status] ?? { label: status, tone: "neutral" };
+}
+
+function pendingRoleText(status: string, processingState?: string | null) {
+  if (processingState === "WAITING_FOR_AI") return "CV đã lưu; đang chờ AI hoạt động trở lại";
+  switch (status) {
+    case "queued": return "CV đang chờ xử lý";
+    case "analyzing": return "Đang phân tích CV";
+    case "waitlisted": return "Hồ sơ đang chờ khung phỏng vấn phù hợp";
+    default: return "Chưa có vai trò gợi ý";
+  }
 }
 
 /* ============================== component ============================== */
@@ -763,7 +774,7 @@ export default function ApplyPortal() {
                 </div>
                 {profile && (
                   <InkBadge tone={candidateStatusMeta(profile.status).tone} dot>
-                    {candidateStatusMeta(profile.status).label}
+                    {profile.processingState==='WAITING_FOR_AI'?'Đang chờ dịch vụ AI khả dụng':candidateStatusMeta(profile.status).label}
                   </InkBadge>
                 )}
               </div>
@@ -792,7 +803,7 @@ export default function ApplyPortal() {
                     </div>
                     <div className="rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
                       <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                        Vai trò gợi ý phù hợp
+                        Vai trò gợi ý
                       </dt>
                       <dd className="mt-1 text-sm font-bold">
                         {profile.matchedRole ? (
@@ -800,7 +811,7 @@ export default function ApplyPortal() {
                             {profile.matchedRole}
                           </InkBadge>
                         ) : (
-                          <span className="text-[var(--ink-soft)]">{["queued", "analyzing"].includes(profile.status) ? "Đang phân tích CV" : "Chưa có vị trí phù hợp"}</span>
+                          <span className="text-[var(--ink-soft)]">{pendingRoleText(profile.status, profile.processingState)}</span>
                         )}
                       </dd>
                     </div>
@@ -937,7 +948,7 @@ export default function ApplyPortal() {
         {/* ------------------------- cột phải: hướng dẫn ------------------------- */}
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <SketchCard hover={false} className="overflow-hidden p-5">
-            <img
+            <Image unoptimized width={1024} height={1024}
               src="/ui-ux/images/landing/robot-mascot.png"
               alt="Linh vật robot của V-Intern đang giơ càng tay chào"
               className="mx-auto block h-40 w-auto select-none"

@@ -44,7 +44,7 @@ function KanbanBoard() {
   return (
     <div
       aria-hidden="true"
-      className="rotate-[1.2deg] rounded-xl border-2 border-royal/60 bg-coal-soft/80 p-3 dog-ear shadow-[6px_6px_0_0_rgba(32,96,240,0.55)] transition-transform duration-500 ease-out motion-safe:hover:rotate-0"
+      className="rotate-[1.2deg] rounded-xl border-2 border-royal/60 bg-coal-soft/80 p-3 dog-ear shadow-[6px_6px_0_0_rgba(32,96,240,0.55)] transition-transform duration-500 ease-out "
     >
       <div className="flex items-center justify-between gap-3 border-b-2 border-dashed border-chalk/15 px-2 pb-2.5">
         <p className="font-hand text-lg leading-none text-chalk">bảng sprint #4</p>

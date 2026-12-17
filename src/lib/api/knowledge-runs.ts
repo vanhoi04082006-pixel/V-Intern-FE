@@ -30,6 +30,7 @@ export function parseKnowledgeRun(raw: unknown) {
     outputTokens: nullable(r.outputTokens, number),
     errorCode: nullable(r.errorCode, string),
     retryable: boolean(r.retryable),
+    waitingForWorkerControl: r.waitingForWorkerControl === undefined ? null : nullable(r.waitingForWorkerControl, boolean),
     output: nullable(r.output, (value) => {
       const o = record(value);
       return {

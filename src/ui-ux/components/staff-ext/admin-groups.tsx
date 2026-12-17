@@ -53,7 +53,6 @@ import {
   DialogTitle,
 } from "@/ui-ux/components/ui/dialog";
 import {
-  type GroupRow,
   type PermissionRow,
   type RoleRow,
   addGroupMembers,
@@ -105,7 +104,7 @@ export default function AdminGroups() {
 
   /* ------------------------------ dữ liệu chính --------------------------- */
   const groupsApi = useApi(() => listGroups({ pageSize: 100 }), []);
-  const groups = groupsApi.data?.items ?? [];
+  const groups = useMemo(() => groupsApi.data?.items ?? [], [groupsApi.data]);
   const rolesApi = useApi(() => listRoles(), []);
   const roles = rolesApi.data?.items ?? [];
   const usersApi = useApi(() => listUserOptions(), []);
@@ -141,7 +140,7 @@ export default function AdminGroups() {
     () => (selectedId ? listGroupRoles(selectedId) : Promise.resolve([] as string[])),
     [selectedId, groupRolesVersion],
   );
-  const members = membersApi.data ?? [];
+  const members = useMemo(() => membersApi.data ?? [], [membersApi.data]);
   const memberIds = useMemo(() => new Set(members.map((m) => m.userId)), [members]);
   const groupRoleCodes = groupRolesApi.data ?? [];
 

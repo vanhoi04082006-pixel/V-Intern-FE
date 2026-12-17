@@ -29,7 +29,7 @@ const job: api.RepositoryAccessItem = {
 const report = {
   items: [job],
   summary: [{ status: "review_required" as const, total: 1 }],
-  limit: 50,
+  limit: 25,total:1,page:1,pageSize:25,
 };
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -47,7 +47,7 @@ beforeEach(() => {
 it("loads only the signed-in student report and explains preserved permissions without exposing staff actions", async () => {
   render(<RepositoryAccessStatus />);
   await screen.findByText("Sổ tay");
-  expect(api.ownRepositoryAccess).toHaveBeenCalledWith(expect.any(AbortSignal));
+  expect(api.ownRepositoryAccess).toHaveBeenCalledWith(expect.any(AbortSignal),{page:1,pageSize:25,search:'',status:''});
   expect(api.sessionRepositoryAccess).not.toHaveBeenCalled();
   expect(
     screen.queryByRole("button", { name: "Đối chiếu lại" }),
@@ -119,4 +119,9 @@ it("recovers a failed report read with retry", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
   await screen.findByText("Sổ tay");
   expect(api.ownRepositoryAccess).toHaveBeenCalledTimes(2);
+});
+it('pages and filters the authorized Backend report rather than truncating history in the UI',async()=>{
+ vi.mocked(api.sessionRepositoryAccess).mockResolvedValue({...report,total:56});render(<RepositoryAccessStatus sessionId="session"/>);await screen.findByText('Sổ tay');
+ fireEvent.click(screen.getByRole('button',{name:'Lượt đối chiếu tiếp'}));await waitFor(()=>expect(api.sessionRepositoryAccess).toHaveBeenLastCalledWith('session',expect.any(AbortSignal),{page:2,pageSize:25,search:'',status:''}));
+ fireEvent.change(screen.getByLabelText('Tìm lượt đối chiếu / người / phiên'),{target:{value:'job'}});fireEvent.change(screen.getByLabelText('Trạng thái đối chiếu'),{target:{value:'failed'}});fireEvent.click(screen.getByRole('button',{name:'Lọc lượt đối chiếu'}));await waitFor(()=>expect(api.sessionRepositoryAccess).toHaveBeenLastCalledWith('session',expect.any(AbortSignal),{page:1,pageSize:25,search:'job',status:'failed'}));
 });

@@ -38,7 +38,6 @@ import {
   VRocket,
   VSearch,
   VShield,
-  VStop,
   VTrash,
 } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
@@ -55,7 +54,6 @@ import { useApi } from "@/ui-ux/lib/use-api";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
   archiveKnowledge,
-  cancelKnowledgeRun,
   checkKnowledgePublication,
   createKnowledge,
   createKnowledgeRun,
@@ -67,13 +65,13 @@ import {
   listKnowledgeRevisions,
   publishKnowledge,
   restoreKnowledge,
-  resumeKnowledgeRun,
   updateKnowledge,
   type KnowledgeDetail,
   type KnowledgeDraftInput,
   type PublicationCheck,
 } from "@/ui-ux/lib/api/knowledge";
 import { cn } from "@/ui-ux/lib/utils";
+import { KnowledgeRunMonitor } from '@/components/admin/knowledge-run-monitor';
 import {
   ChipGroup,
   EmptyState,
@@ -175,17 +173,6 @@ function MetaBadge({
   );
 }
 
-function formatRaw(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
 function newRequestId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -259,31 +246,6 @@ function Pager({
         </InkButton>
       </div>
     </div>
-  );
-}
-
-/** Danh sách khóa-giá trị từ response thô (dialog theo dõi agent run). */
-function RawKvList({ data }: { data: Record<string, unknown> }) {
-  const entries = Object.entries(data);
-  if (entries.length === 0) {
-    return <p className="text-sm text-[var(--ink-soft)]">Không có dữ liệu.</p>;
-  }
-  return (
-    <dl className="space-y-1.5">
-      {entries.map(([k, v]) => (
-        <div
-          key={k}
-          className="flex flex-wrap items-start gap-x-3 gap-y-0.5 rounded-[9px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] bg-[var(--paper)] px-3 py-1.5"
-        >
-          <dt className="w-40 shrink-0 font-mono text-[0.66rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-            {k}
-          </dt>
-          <dd className="min-w-0 flex-1 break-words text-[0.8rem] font-medium text-[var(--ink)]">
-            {formatRaw(v)}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -620,7 +582,6 @@ export default function AdminKnowledge({ initialCode }: { initialCode?: string }
   /* Theo dõi run */
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState(0);
-  const [runActionBusy, setRunActionBusy] = useState<string | null>(null);
   const trackQ = useApi(
     () => (trackId ? getKnowledgeRun(trackId) : Promise.resolve(null)),
     [trackId, trackToken],
@@ -650,21 +611,6 @@ export default function AdminKnowledge({ initialCode }: { initialCode?: string }
       toast.error(errorMessage(err));
     } finally {
       setLaunchBusy(false);
-    }
-  };
-
-  const doRunAction = async (kind: "cancel" | "resume") => {
-    if (!trackId) return;
-    setRunActionBusy(kind);
-    try {
-      if (kind === "cancel") await cancelKnowledgeRun(trackId);
-      else await resumeKnowledgeRun(trackId);
-      toast.success(kind === "cancel" ? "Đã gửi yêu cầu hủy run." : "Đã gửi yêu cầu tiếp tục run.");
-      setTrackToken((v) => v + 1);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setRunActionBusy(null);
     }
   };
 
@@ -1888,35 +1834,7 @@ export default function AdminKnowledge({ initialCode }: { initialCode?: string }
           ) : trackQ.error ? (
             <SectionError message={trackQ.error} onRetry={() => setTrackToken((v) => v + 1)} />
           ) : trackQ.data ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <MetaBadge map={RUN_STATUS_META} value={trackQ.data.status} />
-                <InkButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setTrackToken((v) => v + 1)}
-                >
-                  <VRefresh size={13} /> Tải lại
-                </InkButton>
-                <InkButton
-                  variant="outline"
-                  size="sm"
-                  disabled={runActionBusy === "cancel"}
-                  onClick={() => doRunAction("cancel")}
-                >
-                  <VStop size={13} /> {runActionBusy === "cancel" ? "Đang hủy…" : "Hủy run"}
-                </InkButton>
-                <InkButton
-                  variant="royal"
-                  size="sm"
-                  disabled={runActionBusy === "resume"}
-                  onClick={() => doRunAction("resume")}
-                >
-                  <VPlay size={13} /> {runActionBusy === "resume" ? "Đang tiếp tục…" : "Tiếp tục"}
-                </InkButton>
-              </div>
-              <RawKvList data={trackQ.data.raw} />
-            </>
+            <KnowledgeRunMonitor key={trackId} initialRun={trackQ.data} allowCreate={false} />
           ) : null}
           <DialogFooter>
             <InkButton variant="ghost" size="sm" onClick={() => setTrackId(null)}>

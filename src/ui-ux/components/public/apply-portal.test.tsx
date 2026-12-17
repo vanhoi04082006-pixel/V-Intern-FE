@@ -42,3 +42,13 @@ it('retains the original email field for legacy applicant recovery', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Gửi lại' }));
   await waitFor(() => expect(api.requestApplicationAccess).toHaveBeenCalledWith('round', 'legacy@gmail.com'));
 });
+
+it('shows that a waitlisted CV is waiting for a slot when it has no suggested role', async () => {
+  api.getMyApplication.mockResolvedValue({
+    fullName: 'QA Candidate', roundName: 'QA Round', status: 'waitlisted',
+    matchedRole: null, booking: null, timeline: [],
+  });
+  render(<ApplyPortal />);
+  expect(await screen.findByText('Hồ sơ đang chờ khung phỏng vấn phù hợp')).toBeInTheDocument();
+  expect(screen.queryByText('Chưa có vị trí phù hợp')).not.toBeInTheDocument();
+});

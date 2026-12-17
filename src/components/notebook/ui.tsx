@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import { cn } from "@/lib/utils";
 
@@ -133,6 +134,8 @@ export function SketchCard({
 /** Polaroid — khung ảnh nghiêng có băng dính, thẳng khi hover. */
 export function PolaroidFrame({
   src,
+  width,
+  height,
   alt,
   caption,
   rotate = -2.5,
@@ -141,6 +144,8 @@ export function PolaroidFrame({
   imgClassName,
 }: {
   src: string;
+  width: number;
+  height: number;
   alt: string;
   caption?: string;
   rotate?: number;
@@ -154,7 +159,7 @@ export function PolaroidFrame({
       style={{ transform: `rotate(${rotate}deg)`, borderRadius: "3px 4px 3px 4px" }}
     >
       <Tape variant={tapeVariant} rotate={rotate * -2.2} peel className="-top-3 left-1/2 -translate-x-1/2 !w-20" />
-      <img
+      <Image unoptimized width={width} height={height} loading="eager"
         src={src}
         alt={alt}
         className={cn("block h-auto w-full select-none rounded-[2px]", imgClassName)}

@@ -23,11 +23,10 @@
  * =====================================================================
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   VBan,
-  VBadgeCheck,
   VCalendar,
   VCalendarCheck,
   VCheck,
@@ -49,7 +48,6 @@ import {
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import {
   InkBadge,
-  NoteCard,
   SketchCard,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
@@ -86,12 +84,9 @@ import { cvExtension } from "@/ui-ux/lib/api/applications";
 import {
   cancelRoundApplication,
   closeInterviewSlot,
-  createInterviewSlot,
   createRecruitmentRound,
   downloadRoundApplicationCv,
   getRecruitmentRound,
-  getRoundApplication,
-  listCareerRoleOptions,
   listRecruitmentRounds,
   listRoundApplications,
   previewCredentialRecovery,
@@ -106,12 +101,14 @@ import {
   type InterviewSlot,
   type RecruitmentRoundDetail,
   type RecruitmentRoundRow,
-  type RoundApplicationDetail,
   type RoundApplicationRow,
   type RoundStatus,
 } from "@/ui-ux/lib/api/recruitment";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
+import { useApp } from "@/ui-ux/lib/store";
+import { recruitmentLinkClass } from "./recruitment-records";
+import { formatInterviewSlotTime, InterviewSlotDialog } from "./interview-slot-dialog";
 
 /* ------------------------------- meta maps ------------------------------ */
 
@@ -167,12 +164,13 @@ function localToIso(local: string): string | null {
 
 /* ============================== component ============================== */
 
-export default function AdminRecruitment() {
+export default function AdminRecruitment({ initialRoundId }: { initialRoundId?: string } = {}) {
+  const user = useApp(state => state.user);
+  const navigate = useApp(state => state.navigate);
+  const recruitmentHref = `/#/${user?.role}/recruitment`;
   /* ------------------------------ dữ liệu ------------------------------ */
   const rounds = useApi(listRecruitmentRounds);
-  const roles = useApi(listCareerRoleOptions);
-
-  const [selectedRoundId, setSelectedRoundId] = useState<string | null>(null);
+  const selectedRoundId = initialRoundId ?? null;
   const detail = useApi(
     async (): Promise<RecruitmentRoundDetail | null> =>
       selectedRoundId ? await getRecruitmentRound(selectedRoundId) : null,
@@ -217,7 +215,7 @@ export default function AdminRecruitment() {
       setCreateOpen(false);
       setRoundForm({ name: "", opensAt: "", closesAt: "" });
       rounds.reload();
-      setSelectedRoundId(created.id);
+      navigate(`recruitment/round/${encodeURIComponent(created.id)}`);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -244,60 +242,13 @@ export default function AdminRecruitment() {
 
   /* ------------------------------ tạo slot ------------------------------ */
   const [slotOpen, setSlotOpen] = useState(false);
-  const [slotForm, setSlotForm] = useState({
-    roleCode: "",
-    startsAt: "",
-    endsAt: "",
-    timezone: "Asia/Ho_Chi_Minh",
-    capacity: "5",
-  });
-  const [slotBusy, setSlotBusy] = useState(false);
-
-  const submitCreateSlot = async () => {
-    if (!selectedRoundId || !detail.data) return;
-    if (!slotForm.roleCode) {
-      toast.error("Chọn vai trò cho khung giờ phỏng vấn.");
-      return;
-    }
-    const startsAt = localToIso(slotForm.startsAt);
-    const endsAt = localToIso(slotForm.endsAt);
-    if (!startsAt || !endsAt) {
-      toast.error("Chọn đủ thời gian bắt đầu và kết thúc.");
-      return;
-    }
-    if (new Date(startsAt) >= new Date(endsAt)) {
-      toast.error("Thời gian kết thúc phải sau bắt đầu.");
-      return;
-    }
-    const capacity = Number.parseInt(slotForm.capacity, 10);
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) {
-      toast.error("Sức chứa từ 1 đến 100 ứng viên.");
-      return;
-    }
-    if (!slotForm.timezone.trim()) {
-      toast.error("Nhập múi giờ (vd Asia/Ho_Chi_Minh).");
-      return;
-    }
-    setSlotBusy(true);
-    try {
-      await createInterviewSlot(selectedRoundId, {
-        roleCode: slotForm.roleCode,
-        startsAt,
-        endsAt,
-        timezone: slotForm.timezone.trim(),
-        capacity,
-      });
-      toast.success("Đã mở khung giờ phỏng vấn mới.");
-      setSlotOpen(false);
-      setSlotForm((f) => ({ ...f, roleCode: "", startsAt: "", endsAt: "", capacity: "5" }));
-      detail.reload();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setSlotBusy(false);
-    }
-  };
-
+  const [scheduleNow, setScheduleNow] = useState(Date.now);
+  const isDraft = detail.data?.status === "draft";
+  useEffect(() => {
+    if (!isDraft) return;
+    const tick = setInterval(() => setScheduleNow(Date.now()), 30_000);
+    return () => clearInterval(tick);
+  }, [isDraft]);
   const [closeSlotBusy, setCloseSlotBusy] = useState<string | null>(null);
 
   const closeSlot = async (slot: InterviewSlot) => {
@@ -305,7 +256,7 @@ export default function AdminRecruitment() {
     setCloseSlotBusy(slot.id);
     try {
       await closeInterviewSlot(selectedRoundId, slot.id);
-      toast.success(`Đã đóng khung ${formatDateTimeVN(slot.startsAt)}.`);
+      toast.success(`Đã đóng khung ${formatInterviewSlotTime(slot.startsAt, slot.timezone)}.`);
       detail.reload();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -342,27 +293,6 @@ export default function AdminRecruitment() {
       return true;
     });
   }, [applications.data, query, statusFilter]);
-
-  /* Chi tiết hồ sơ (dialog) */
-  const [appDetailId, setAppDetailId] = useState<string | null>(null);
-  const [appDetail, setAppDetail] = useState<RoundApplicationDetail | null>(null);
-  const [appDetailLoading, setAppDetailLoading] = useState(false);
-
-  const openAppDetail = async (row: RoundApplicationRow) => {
-    if (!selectedRoundId) return;
-    setAppDetailId(row.id);
-    setAppDetail(null);
-    setAppDetailLoading(true);
-    try {
-      const loaded = await getRoundApplication(selectedRoundId, row.id);
-      setAppDetail(loaded);
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setAppDetailId(null);
-    } finally {
-      setAppDetailLoading(false);
-    }
-  };
 
   /* Hành động từng hồ sơ */
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -541,6 +471,8 @@ export default function AdminRecruitment() {
   /* ------------------------------- derived ------------------------------ */
   const slots = detail.data?.slots ?? [];
   const openSlots = slots.filter((s) => s.status === "open" && s.booked < s.capacity);
+  const hasUpcomingSlot = slots.some(slot => slot.status === "open" && Date.parse(slot.startsAt) > scheduleNow);
+  const draftRound = isDraft ? detail.data : null;
 
   /* ================================ render =============================== */
 
@@ -548,10 +480,11 @@ export default function AdminRecruitment() {
     <div>
       <StaffPageHeader
         eyebrow="Quản trị · tuyển dụng"
-        title="Vòng tuyển dụng"
+        title={initialRoundId ? "Chi tiết đợt tuyển" : "Vòng tuyển dụng"}
         icon={VSparkles}
         actions={
-          <>
+          initialRoundId ? <a href={recruitmentHref} className={recruitmentLinkClass}>Vòng tuyển dụng</a> : <>
+            {user?.permissions?.includes("recruitment.view") && <a href={`${recruitmentHref}/candidates`} className={recruitmentLinkClass}>Hồ sơ phỏng vấn</a>}
             <InkBadge tone="neutral" className="tabular">
               {rounds.data?.length ?? 0} đợt
             </InkBadge>
@@ -563,7 +496,7 @@ export default function AdminRecruitment() {
       />
 
       {/* ============================ ĐỢT TUYỂN ============================ */}
-      <section aria-label="Danh sách đợt tuyển" className="mb-6">
+      {!initialRoundId && <section aria-label="Danh sách đợt tuyển" className="mb-6">
         <SketchCard hover={false} className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="ink-table min-w-[860px]">
@@ -597,24 +530,22 @@ export default function AdminRecruitment() {
                       <EmptyState
                         icon={VListTodo}
                         title="Chưa có đợt tuyển nào ✎"
-                        note="Tạo đợt đầu tiên, mở cửa rồi thêm khung giờ phỏng vấn cho từng vai trò."
+                        note="Tạo đợt nháp, thêm khung giờ phỏng vấn rồi mở nhận hồ sơ."
                       />
                     </td>
                   </tr>
                 ) : (
                   (rounds.data ?? []).map((round) => {
                     const meta = roundStatusMeta(round.status);
-                    const active = round.id === selectedRoundId;
                     return (
-                      <tr key={round.id} className={cn(active && "bg-[var(--blue-mist)]")}>
+                      <tr key={round.id}>
                         <td>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRoundId(round.id)}
+                          <a
+                            href={`${recruitmentHref}/round/${encodeURIComponent(round.id)}`}
                             className="focus-ink text-left font-bold text-[var(--ink)] underline-offset-4 hover:underline"
                           >
                             {round.name}
-                          </button>
+                          </a>
                           <p className="mt-0.5 font-mono text-[0.65rem] text-[var(--ink-soft)]">
                             {round.id.slice(0, 8)}…
                           </p>
@@ -632,13 +563,10 @@ export default function AdminRecruitment() {
                         </td>
                         <td>
                           <div className="flex items-center justify-end gap-1.5">
-                            <InkButton
-                              variant={active ? "royal" : "outline"}
-                              size="sm"
-                              onClick={() => setSelectedRoundId(round.id)}
-                            >
+                            <a className={recruitmentLinkClass} href={`${recruitmentHref}/round/${encodeURIComponent(round.id)}`}
+                              target="_blank" rel="noopener" aria-label={`Chi tiết đợt ${round.name} (tab mới)`}>
                               <VEye size={14} /> Chi tiết
-                            </InkButton>
+                            </a>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <button
@@ -685,12 +613,15 @@ export default function AdminRecruitment() {
             </table>
           </div>
         </SketchCard>
-      </section>
+      </section>}
 
       {/* ========================= CHI TIẾT ĐỢT ========================= */}
       {selectedRoundId && (
         <section aria-label="Chi tiết đợt tuyển" className="space-y-6">
-          <CvRubric key={selectedRoundId} roundId={selectedRoundId} />
+          <details className="rounded-xl border px-4 py-3">
+            <summary className="cursor-pointer font-semibold">Quy chuẩn CV</summary>
+            <CvRubric key={selectedRoundId} roundId={selectedRoundId} />
+          </details>
           {detail.error ? (
             <SectionError message={detail.error} onRetry={detail.reload} />
           ) : detail.loading && !detail.data ? (
@@ -728,6 +659,18 @@ export default function AdminRecruitment() {
                     </InkBadge>
                   </div>
                 </div>
+                {draftRound && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                  <p className="text-sm text-[var(--ink-soft)]">
+                    {hasUpcomingSlot ? "Mở đợt để ứng viên bắt đầu nộp hồ sơ theo thời gian đã đặt."
+                      : "Thêm ít nhất một khung giờ phỏng vấn trong tương lai để mở đợt tuyển."}
+                  </p>
+                  {hasUpcomingSlot ? <InkButton variant="royal" size="sm" disabled={statusBusy === draftRound.id}
+                    onClick={() => void changeStatus(draftRound, "open")}>
+                    {statusBusy === draftRound.id ? "Đang mở…" : "Mở đợt tuyển"}
+                  </InkButton> : <InkButton variant="royal" size="sm" onClick={() => setSlotOpen(true)}>
+                    <VPlus size={14} /> Thêm khung giờ đầu tiên
+                  </InkButton>}
+                </div>}
               </SketchCard>
 
               {/* ------------------------- Khung giờ ------------------------- */}
@@ -736,9 +679,10 @@ export default function AdminRecruitment() {
                   <h3 className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
                     <VCalendarCheck size={18} className="text-[var(--royal)]" /> Khung giờ phỏng vấn
                   </h3>
-                  <InkButton variant="outline" size="sm" onClick={() => setSlotOpen(true)}>
-                    <VPlus size={14} /> Mở khung giờ
-                  </InkButton>
+                  {detail.data.status !== "closed" && (!draftRound || hasUpcomingSlot) &&
+                    <InkButton variant="outline" size="sm" onClick={() => setSlotOpen(true)}>
+                      <VPlus size={14} /> Thêm khung giờ
+                    </InkButton>}
                 </div>
                 <SketchCard hover={false} className="overflow-hidden">
                   {slots.length === 0 ? (
@@ -772,7 +716,7 @@ export default function AdminRecruitment() {
                                   </InkBadge>
                                 </td>
                                 <td className="whitespace-nowrap text-[0.8rem] tabular">
-                                  {formatDateTimeVN(slot.startsAt)} → {formatDateTimeVN(slot.endsAt)}
+                                  {formatInterviewSlotTime(slot.startsAt, slot.timezone)} → {formatInterviewSlotTime(slot.endsAt, slot.timezone)}
                                 </td>
                                 <td className="whitespace-nowrap font-mono text-[0.7rem] text-[var(--ink-soft)]">
                                   {slot.timezone}
@@ -917,13 +861,11 @@ export default function AdminRecruitment() {
                                 </td>
                                 <td>
                                   <div className="flex items-center justify-end gap-1.5">
-                                    <InkButton
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => openAppDetail(row)}
-                                    >
+                                    <a className={recruitmentLinkClass}
+                                      href={`${recruitmentHref}/application/${encodeURIComponent(selectedRoundId)}/${encodeURIComponent(row.id)}`}
+                                      target="_blank" rel="noopener" aria-label={`Chi tiết hồ sơ ${row.fullName} (tab mới)`}>
                                       <VEye size={13} /> Chi tiết
-                                    </InkButton>
+                                    </a>
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>
                                         <button
@@ -1014,13 +956,6 @@ export default function AdminRecruitment() {
                 </SketchCard>
               </section>
 
-              {/* Ghi chú nghiệp vụ */}
-              <div className="max-w-xl">
-                <NoteCard tone="yellow" title="Trình tự nhỏ nhưng cần đúng">
-                  Đợt ở <b>Nháp</b> không hiện ở cổng ứng tuyển. Mở cửa đợt khi đã đủ khung giờ cho
-                  từng vai trò — ứng viên chỉ đặt được lịch vào slot còn chỗ.
-                </NoteCard>
-              </div>
             </>
           ) : null}
         </section>
@@ -1087,224 +1022,8 @@ export default function AdminRecruitment() {
         </DialogContent>
       </Dialog>
 
-      {/* Tạo khung giờ */}
-      <Dialog open={slotOpen} onOpenChange={setSlotOpen}>
-        <DialogContent className="rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-extrabold">Mở khung giờ phỏng vấn</DialogTitle>
-            <DialogDescription className="text-[var(--ink-soft)]">
-              Khung giờ gắn với một vai trò — ứng viên đặt lịch theo sức chứa còn lại.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="slot-role" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                Vai trò
-              </label>
-              <select
-                id="slot-role"
-                value={slotForm.roleCode}
-                onChange={(e) => setSlotForm((f) => ({ ...f, roleCode: e.target.value }))}
-                className="focus-ink w-full rounded-[9px_11px_10px_12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2 text-sm text-[var(--ink)] outline-none"
-              >
-                <option value="">— Chọn vai trò —</option>
-                {(roles.data ?? []).map((role) => (
-                  <option key={role.code} value={role.code}>
-                    {role.label} ({role.code})
-                  </option>
-                ))}
-                {slotForm.roleCode && !(roles.data ?? []).some((r) => r.code === slotForm.roleCode) && (
-                  <option value={slotForm.roleCode}>{slotForm.roleCode}</option>
-                )}
-              </select>
-              {roles.error && (
-                <p className="mt-1 text-[0.7rem] text-[var(--ink-soft)]">
-                  Không tải được danh sách vai trò — vẫn nhập tay được phía BE.
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="slot-starts" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                  Bắt đầu
-                </label>
-                <SketchInput
-                  id="slot-starts"
-                  type="datetime-local"
-                  value={slotForm.startsAt}
-                  onChange={(e) => setSlotForm((f) => ({ ...f, startsAt: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label htmlFor="slot-ends" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                  Kết thúc
-                </label>
-                <SketchInput
-                  id="slot-ends"
-                  type="datetime-local"
-                  value={slotForm.endsAt}
-                  onChange={(e) => setSlotForm((f) => ({ ...f, endsAt: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="slot-tz" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                  Múi giờ
-                </label>
-                <SketchInput
-                  id="slot-tz"
-                  value={slotForm.timezone}
-                  onChange={(e) => setSlotForm((f) => ({ ...f, timezone: e.target.value }))}
-                  placeholder="Asia/Ho_Chi_Minh"
-                  className="font-mono text-[0.78rem]"
-                />
-              </div>
-              <div>
-                <label htmlFor="slot-capacity" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
-                  Sức chứa (1–100)
-                </label>
-                <SketchInput
-                  id="slot-capacity"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={slotForm.capacity}
-                  onChange={(e) => setSlotForm((f) => ({ ...f, capacity: e.target.value }))}
-                  className="tabular"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <InkButton variant="ghost" size="sm" onClick={() => setSlotOpen(false)} disabled={slotBusy}>
-              Hủy
-            </InkButton>
-            <InkButton variant="royal" size="sm" onClick={submitCreateSlot} disabled={slotBusy}>
-              <VPlus size={14} /> {slotBusy ? "Đang mở…" : "Mở khung giờ"}
-            </InkButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Chi tiết hồ sơ ứng viên */}
-      <Dialog open={!!appDetailId} onOpenChange={(open) => !open && setAppDetailId(null)}>
-        <DialogContent className="rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-extrabold">Hồ sơ ứng viên</DialogTitle>
-            <DialogDescription className="text-[var(--ink-soft)]">
-              Dòng thời gian, lịch hẹn và kết quả phân tích CV mới nhất.
-            </DialogDescription>
-          </DialogHeader>
-          {appDetailLoading || !appDetail ? (
-            <PencilLines rows={4} />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3.5 rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-sm font-extrabold text-[var(--royal)]">
-                  {initialsOf(appDetail.fullName || "?")}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-extrabold">{appDetail.fullName || "—"}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <InkBadge tone={appStatusMeta(appDetail.status).tone} dot className="!text-[0.62rem]">
-                      {appStatusMeta(appDetail.status).label}
-                    </InkBadge>
-                    {appDetail.matchedRole && (
-                      <InkBadge tone="blue" className="!text-[0.62rem]">
-                        {appDetail.matchedRole}
-                      </InkBadge>
-                    )}
-                    {appDetail.hasCv && (
-                      <InkBadge tone="mint" className="!text-[0.62rem]">
-                        Có CV
-                      </InkBadge>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <dl className="grid grid-cols-2 gap-3">
-                <div className="rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-3">
-                  <dt className="text-[0.62rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Phiên bản hồ sơ</dt>
-                  <dd className="mt-1 tabular text-sm font-bold">{appDetail.revision ?? "—"}</dd>
-                </div>
-                <div className="rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] p-3">
-                  <dt className="text-[0.62rem] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Phân tích CV</dt>
-                  <dd className="mt-1 text-sm font-bold">
-                    {appDetail.analysisFactsPresent ? (
-                      <span className="inline-flex items-center gap-1 text-[var(--success)]">
-                        <VBadgeCheck size={14} /> Đã có
-                      </span>
-                    ) : (
-                      <span className="text-[var(--ink-soft)]">Chưa có</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-
-              {appDetail.quality && <section aria-label="Báo cáo chất lượng CV" className="rounded-xl border border-dashed p-3 text-sm">
-                <h3 className="font-bold">Chất lượng CV · Quy chuẩn {appDetail.quality.rubricVersion}</h3>
-                <p>{appDetail.quality.score === null ? "Chưa đủ dữ liệu" : `Điểm ${appDetail.quality.score}/100`}</p>
-                <ul className="list-disc pl-5">{appDetail.quality.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
-                {appDetail.quality.emailStatus && <p>Email thông báo: {appDetail.quality.emailStatus}</p>}
-              </section>}
-              {appDetail.booking && (
-                <div className="rounded-[10px_12px_9px_11px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5">
-                  <p className="eyebrow !text-[0.62rem]">Lịch phỏng vấn hiện tại</p>
-                  <p className="mt-1.5 text-sm font-bold">
-                    {appDetail.booking.startsAt ? formatDateTimeVN(appDetail.booking.startsAt) : "—"}
-                    {appDetail.booking.endsAt ? ` → ${formatDateTimeVN(appDetail.booking.endsAt)}` : ""}
-                  </p>
-                  <p className="mt-0.5 text-[0.72rem] text-[var(--ink-soft)]">
-                    {[appDetail.booking.roleCode, appDetail.booking.timezone].filter(Boolean).join(" · ") || "—"}
-                  </p>
-                </div>
-              )}
-
-              <div>
-                <p className="eyebrow !text-[0.62rem]">Dòng thời gian</p>
-                {appDetail.timeline.length === 0 ? (
-                  <p className="mt-2 text-sm text-[var(--ink-soft)]">Chưa có sự kiện nào.</p>
-                ) : (
-                  <ol className="mt-2 max-h-60 space-y-2 overflow-y-auto pr-1">
-                    {appDetail.timeline
-                      .slice()
-                      .reverse()
-                      .map((entry, i) => (
-                        <li
-                          key={`${entry.createdAt}-${i}`}
-                          className="rounded-[9px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] bg-[var(--paper)] p-2.5"
-                        >
-                          <p className="text-[0.8rem] font-semibold leading-snug">{entry.message}</p>
-                          <p className="mt-0.5 text-[0.66rem] tabular text-[var(--ink-soft)]">
-                            {entry.createdAt ? formatDateTimeVN(entry.createdAt) : ""}
-                            {entry.kind ? ` · ${entry.kind}` : ""}
-                          </p>
-                        </li>
-                      ))}
-                  </ol>
-                )}
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <InkButton
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const row = (applications.data ?? []).find((r) => r.id === appDetailId);
-                if (row) downloadCv(row);
-              }}
-            >
-              <VDownload size={14} /> Tải CV
-            </InkButton>
-            <InkButton variant="ghost" size="sm" onClick={() => setAppDetailId(null)}>
-              Đóng
-            </InkButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {slotOpen && detail.data && <InterviewSlotDialog round={detail.data} onClose={() => setSlotOpen(false)}
+        onCreated={() => { setSlotOpen(false); setScheduleNow(Date.now()); detail.reload(); applications.reload(); }} />}
 
       {/* Hủy hồ sơ */}
       <Dialog open={!!cancelApp} onOpenChange={(open) => !open && setCancelApp(null)}>
@@ -1356,7 +1075,7 @@ export default function AdminRecruitment() {
                 <option value="">— Chọn khung giờ —</option>
                 {openSlots.map((slot) => (
                   <option key={slot.id} value={slot.id}>
-                    {slot.roleCode} · {formatDateTimeVN(slot.startsAt)} ({slot.capacity - slot.booked} chỗ)
+                    {slot.roleCode} · {formatInterviewSlotTime(slot.startsAt, slot.timezone)} ({slot.capacity - slot.booked} chỗ)
                   </option>
                 ))}
               </select>
@@ -1412,7 +1131,7 @@ export default function AdminRecruitment() {
                 <option value="">— Chọn khung giờ —</option>
                 {openSlots.map((slot) => (
                   <option key={slot.id} value={slot.id}>
-                    {slot.roleCode} · {formatDateTimeVN(slot.startsAt)} ({slot.capacity - slot.booked} chỗ)
+                    {slot.roleCode} · {formatInterviewSlotTime(slot.startsAt, slot.timezone)} ({slot.capacity - slot.booked} chỗ)
                   </option>
                 ))}
               </select>
@@ -1456,7 +1175,7 @@ export default function AdminRecruitment() {
                 <option value="">— Chọn khung giờ —</option>
                 {slots.map((slot) => (
                   <option key={slot.id} value={slot.id}>
-                    {slot.roleCode} · {formatDateTimeVN(slot.startsAt)} · {slotStatusMeta(slot.status).label}
+                    {slot.roleCode} · {formatInterviewSlotTime(slot.startsAt, slot.timezone)} · {slotStatusMeta(slot.status).label}
                   </option>
                 ))}
               </select>

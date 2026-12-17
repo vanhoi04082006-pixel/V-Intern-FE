@@ -110,6 +110,7 @@ export const instructorPlanStatus = (status: string) =>
       confirmed: "Đã xác nhận",
       published: "Đã phát hành",
       failed: "Cần thử lại",
+      cancelled: "Đã hủy",
       archived: "Đã lưu trữ",
       rejected: "Đã từ chối",
     }) as Record<string, string>

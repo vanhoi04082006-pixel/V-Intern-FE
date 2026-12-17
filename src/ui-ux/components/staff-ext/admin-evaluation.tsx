@@ -165,7 +165,7 @@ function CycleTypeBadge({ type }: { type: CycleType }) {
 export default function AdminEvaluation() {
   /* ------------------------------ dữ liệu chính --------------------------- */
   const cyclesApi = useApi(() => listEvaluationCycles({ pageSize: 100 }), []);
-  const cycles = cyclesApi.data?.items ?? [];
+  const cycles = useMemo(() => cyclesApi.data?.items ?? [], [cyclesApi.data]);
 
   const [statusFilter, setStatusFilter] = useState<"all" | CycleStatus>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -243,7 +243,7 @@ export default function AdminEvaluation() {
   );
 
   /* ---------------------------- tổng trọng số ----------------------------- */
-  const criteria = criteriaApi.data ?? [];
+  const criteria = useMemo(() => criteriaApi.data ?? [], [criteriaApi.data]);
   const totalWeight = useMemo(
     () => Math.round(criteria.reduce((s, c) => s + c.weight, 0) * 100) / 100,
     [criteria],

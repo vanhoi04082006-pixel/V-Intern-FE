@@ -20,6 +20,7 @@
  * ===================================================================== */
 import { request } from "./client";
 import { array, boolean, nullable, number, record, string } from "./parse";
+import { parseKnowledgeRun as parseDomainKnowledgeRun, type KnowledgeRun as DomainKnowledgeRun } from '@/lib/api/knowledge-runs';
 
 /* ------------------------------- types --------------------------------- */
 
@@ -359,17 +360,14 @@ export async function dryRunKnowledgeImport(
 
 /* --------------------------- agents: knowledge runs --------------------- */
 
-export interface KnowledgeRun {
-  id: string;
-  status: string | null;
+export interface KnowledgeRun extends DomainKnowledgeRun {
   raw: Record<string, unknown>;
 }
 
 function parseKnowledgeRun(value: unknown): KnowledgeRun {
   const v = record(value);
   return {
-    id: nullable(v.id, string) ?? nullable(v.requestId, string) ?? "",
-    status: nullable(v.status, string),
+    ...parseDomainKnowledgeRun(v),
     raw: v,
   };
 }

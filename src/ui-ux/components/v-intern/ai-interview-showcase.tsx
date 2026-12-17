@@ -57,7 +57,7 @@ export function AiInterviewShowcase() {
           <FadeIn className="relative">
             <div className="relative mx-auto max-w-[640px]">
               <Tape className="-top-2.5 left-1/2 z-20 -translate-x-1/2" rotate={-3} variant="warm" />
-              <figure className="sketch-card rotate-[-1.6deg] bg-raised p-3 pb-0 dog-ear transition-transform duration-500 ease-out motion-safe:hover:rotate-0">
+              <figure className="sketch-card rotate-[-1.6deg] bg-raised p-3 pb-0 dog-ear transition-transform duration-500 ease-out ">
                 <Image
                   src="/ui-ux/images/landing/ai-interview.png"
                   alt="Sinh viên trong buổi phỏng vấn AI trên V-Intern, xung quanh là bong bóng hội thoại và biểu tượng tích xanh"

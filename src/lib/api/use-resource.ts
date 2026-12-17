@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 /**
  * Callers provide a stable callback. Abort on navigation/filter change; never
  * retain another resource's data. Reloads of the SAME resource keep the last
@@ -16,6 +16,8 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, refres
     loading: boolean;
   }>({ loading: true });
   const [revision, setRevision] = useState(0);
+  // Polling effects in child components must survive unrelated parent renders.
+  const reload = useCallback(() => setRevision((x) => x + 1), []);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal)
@@ -45,6 +47,6 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, refres
     data: current.data,
     error: current.error,
     loading: current.loading,
-    reload: () => setRevision((x) => x + 1),
+    reload,
   };
 }

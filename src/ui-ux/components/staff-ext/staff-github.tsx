@@ -54,6 +54,8 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
 
   const statusQ = useApi<GithubStatus>(() => getGithubStatus(), []);
   const accountQ = useApi(() => (repositoryAdmin ? getRepositoryAccount() : Promise.resolve(null)), [repositoryAdmin]);
+  const { reload: reloadStatus } = statusQ;
+  const { reload: reloadAccount } = accountQ;
   const [busy, setBusy] = useState<"connect" | "disconnect" | "repo" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -62,13 +64,13 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
     if (!githubCallback) return;
     if (githubCallback === "connected") {
       toast.info("Đang kiểm tra trạng thái liên kết GitHub…");
-      statusQ.reload();
-      accountQ.reload();
+      reloadStatus();
+      reloadAccount();
     } else {
       toast.error("Liên kết GitHub chưa thành công — vui lòng thử lại.");
     }
     clearGithubCallback();
-  }, [githubCallback, clearGithubCallback]);
+  }, [githubCallback, clearGithubCallback, reloadStatus, reloadAccount]);
 
   const connect = async () => {
     setBusy("connect");

@@ -424,8 +424,8 @@ export async function listCodeReviews(submissionId: string): Promise<CodeReview[
 }
 
 /** Kích hoạt review tự động cho một bài nộp (AI, tốn quota). */
-export async function runCodeReview(submissionId: string): Promise<CodeReview> {
-  return request(`/submissions/${encodeURIComponent(submissionId)}/code-reviews`, parseCodeReview, {
+export async function runCodeReview(submissionId: string): Promise<CodeReview[]> {
+  return request(`/submissions/${encodeURIComponent(submissionId)}/code-reviews`, (value) => array(value, parseCodeReview), {
     method: "POST",
     body: {},
   });

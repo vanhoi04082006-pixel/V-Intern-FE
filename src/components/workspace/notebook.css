@@ -265,9 +265,6 @@
   transform: rotate(-0.5deg);
   transition: transform var(--motion-normal) var(--motion-ease);
 }
-[data-workspace-role="intern"] .workspace-waiting-welcome:hover {
-  transform: rotate(0deg);
-}
 /* Băng dính giấy (washi) — phần chung của 6 khối giấy dán: mực xanh pha
    giấy, mép xé clip-path, đổ bóng nhẹ, không chắn chuột. Geometry (vị trí /
    kích thước / góc xoay) từng khối khai báo ở block riêng ngay dưới. */
@@ -322,9 +319,6 @@
   transform: rotate(-0.6deg);
   transition: transform var(--motion-normal) var(--motion-ease);
 }
-[data-workspace-role="intern"] .student-chat-welcome:hover {
-  transform: rotate(0deg);
-}
 /* Hero "Dự án hiện tại" trên dashboard intern: băng dính góc trên + marker tên dự án. */
 [data-workspace-role="intern"] .student-placement-summary {
   position: relative;
@@ -361,9 +355,6 @@
   position: relative;
   transform: rotate(-0.5deg);
   transition: transform var(--motion-normal) var(--motion-ease);
-}
-[data-workspace-role="intern"] .student-mentor-welcome:hover {
-  transform: rotate(0deg);
 }
 [data-workspace-role="intern"] .student-mentor-welcome::before {
   top: -11px;
@@ -687,7 +678,6 @@
   transform: rotate(0.8deg);
 }
 .workspace-onboarding .student-role-option:hover {
-  transform: rotate(0deg) translate(-1px, -1px);
   box-shadow: var(--nb-shadow-hover);
 }
 .workspace-onboarding .student-role-option:focus-within {
@@ -970,7 +960,6 @@
     border-color var(--motion-normal) var(--motion-ease);
 }
 [data-workspace-role="intern"] .product-panel:hover {
-  transform: translateY(-2px) rotate(-0.15deg);
   box-shadow: var(--nb-shadow-hover), var(--elevation-sm);
 }
 [data-workspace-role="instructor"] .product-panel:hover {

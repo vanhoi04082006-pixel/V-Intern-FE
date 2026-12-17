@@ -25,10 +25,16 @@ export function AdminIntegrations({ integrations, refreshKey, onManageGithub }: 
   const linkState = personal.data ? githubConnectionStatus(personal.data) : null;
   const sharedState = shared.data ? repositoryAccountStatus(shared.data) : null;
   const runner = integrations.runner;
+  const connectivity = {
+    reachable: { label: 'Kết nối và xác thực thành công', tone: 'green' },
+    unreachable: { label: 'Không kết nối được runner', tone: 'red' },
+    authentication_failed: { label: 'Lỗi xác thực runner', tone: 'red' },
+    invalid_configuration: { label: 'Địa chỉ runner không hợp lệ', tone: 'red' },
+  }[runner.connectivity ?? ''];
   const runnerState = !runner.configured ? { label: 'Chưa cấu hình runner', tone: 'amber' }
     : !runner.suiteConfigValid ? { label: 'Lỗi cấu hình chấm', tone: 'red' }
     : runner.sealedSuites === 0 ? { label: 'Chưa có hợp đồng chấm', tone: 'amber' }
-    : { label: 'Chưa kiểm tra kết nối', tone: 'amber' };
+    : connectivity ?? { label: 'Chưa kiểm tra kết nối', tone: 'amber' };
 
   return <SketchCard as="section" hover={false} className="p-5">
     <h2 className="text-sm font-extrabold text-[var(--ink)]">Tích hợp bên ngoài</h2>
@@ -62,12 +68,13 @@ export function AdminIntegrations({ integrations, refreshKey, onManageGithub }: 
         <InkBadge tone={integrations.webhook.configured ? 'neutral' : 'amber'}>{integrations.webhook.configured ? 'Đã khai báo cấu hình' : 'Chưa thiết lập'}</InkBadge>
         <p className="text-xs leading-relaxed text-[var(--ink-soft)]">{integrations.webhook.configured
           ? 'Địa chỉ nhận và khóa xác thực đã được khai báo. Xem trạng thái thiết lập và sự kiện nhận được theo từng kho mã.'
-          : 'Cần thiết lập địa chỉ nhận và khóa xác thực webhook trên máy chủ.'}</p>
+          : 'Chưa bật nhận sự kiện GitHub tự động. Cần địa chỉ HTTPS công khai và khóa xác thực trên máy chủ. Vẫn có thể nộp URL GitHub và yêu cầu đánh giá trực tiếp.'}</p>
       </IntegrationCard>
       <IntegrationCard title="Runner chấm bài">
         <InkBadge tone={runnerState.tone} dot className="max-w-full whitespace-normal">{runnerState.label}</InkBadge>
         <p className="text-xs text-[var(--ink-soft)]">{runner.sealedSuites === null ? 'Chưa đọc được số hợp đồng chấm.' : `${runner.sealedSuites} hợp đồng chấm đã niêm phong.`}</p>
-        <p className="text-xs leading-relaxed text-[var(--ink-soft)]">Trang này đọc cấu hình, chưa chạy bài chấm thử trong WSL/Docker. Kết quả thực thi được ghi theo từng bài nộp.</p>
+        <p className="text-xs leading-relaxed text-[var(--ink-soft)]">Trang này kiểm tra kết nối và xác thực với runner, không chạy code sinh viên. Kết quả chấm được xác minh riêng theo hợp đồng và commit của từng bài nộp.</p>
+        {runner.checkedAt && <p className="text-xs text-[var(--ink-soft)]">Kiểm tra lúc {new Date(runner.checkedAt).toLocaleString('vi-VN')}</p>}
         {runner.missing.length > 0 && <p className="break-words text-xs text-[var(--danger)]">Thiếu: {runner.missing.join(', ')}</p>}
       </IntegrationCard>
     </div>

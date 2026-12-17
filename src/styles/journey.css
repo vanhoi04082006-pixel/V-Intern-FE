@@ -159,9 +159,6 @@
     transform: rotate(var(--note-rotate, -1.5deg));
     transition: transform 200ms var(--motion-ease);
   }
-  .nb-sticky-note:hover {
-    transform: rotate(0deg) scale(1.015);
-  }
   /* Sandbox modifiers — the real repo's analogues are named
    * .sticky-note-pink / .sticky-note-mint, so these names are free. */
   .sticky-pink {
@@ -212,7 +209,6 @@
     transition: transform 180ms var(--motion-ease), box-shadow 180ms var(--motion-ease);
   }
   .nb-sketch-card-hover:hover {
-    transform: translate(-2px, -2px) rotate(-0.35deg);
     box-shadow: calc(var(--nb3-offset) + 3px) calc(var(--nb3-offset) + 3px) 0 0 var(--hard-shadow);
   }
 
@@ -254,7 +250,6 @@
 }
 .group:hover .nb-tape-peel,
 .nb-tape-peel:hover {
-  transform: rotate(calc(var(--tape-rotate, -6deg) - 2deg)) translateY(-1.5px) scale(1.03);
   opacity: 1;
 }
 
@@ -426,16 +421,10 @@
   transform: perspective(800px) rotateX(0deg) rotateY(0deg);
   transition: transform 280ms var(--motion-ease), box-shadow 180ms var(--motion-ease);
 }
-.card-tilt:hover {
-  transform: perspective(800px) rotateX(2.5deg) rotateY(-2.5deg);
-}
 
 /* Sticker bật lên dán nhẹ khi hover. */
 .sticker-pop {
   transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.sticker-pop:hover {
-  transform: scale(1.06) rotate(-2deg);
 }
 
 /* Halo mềm sau badge — đổi tông màu qua --glow-tone (mặc định royal). */
@@ -1163,7 +1152,6 @@
     box-shadow 240ms var(--motion-ease);
 }
 .nb3-kpi:hover {
-  transform: translate(-2px, -2px) rotate(-0.35deg);
   box-shadow: 5px 5px 0 0 var(--hard-shadow);
 }
 .nb3-kpi-icon {
@@ -1177,9 +1165,6 @@
   background: var(--blue-mist);
   color: var(--royal);
   transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.nb3-kpi:hover .nb3-kpi-icon {
-  transform: scale(1.06) rotate(-4deg);
 }
 .nb3-kpi-label {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -1511,7 +1496,6 @@
     box-shadow 200ms var(--motion-ease);
 }
 .nb3-kanban-card:hover {
-  transform: translate(-1.5px, -1.5px) rotate(-0.3deg);
   box-shadow: 3.5px 3.5px 0 0 var(--hard-shadow);
 }
 

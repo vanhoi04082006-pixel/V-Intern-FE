@@ -1,4 +1,5 @@
 "use client";
+import { SubmissionFeedback } from './code-review-result';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IconExternalLink,
@@ -18,6 +19,7 @@ import {
   type TaskSubmission,
 } from "@/lib/api/submissions";
 import { useResource } from "@/lib/api/use-resource";
+import { isCodeReviewActive } from '@/lib/api/code-review-state';
 import { ApiError, errorMessage, isRecord } from "@/lib/auth/api-client";
 import { getSessionUser } from "@/lib/auth/session";
 import type { Task } from "@/lib/api/work";
@@ -33,6 +35,9 @@ const statuses = {
   withdrawn: "Đã rút bài",
 };
 const aiStatuses = {
+  queued: "Đang chờ worker đánh giá code",
+  waiting_ai: "Đang chờ AI khả dụng",
+  cancelled: "Đã hủy lượt đánh giá",
   running: "AI đang kiểm tra code",
   awaiting_instructor: "AI đề xuất đạt · Chờ giảng viên xác nhận",
   needs_changes: "AI phát hiện điểm cần sửa",
@@ -354,12 +359,7 @@ function SubmissionReview({
             : `${submission.sourceKind === "branch" ? "Nhánh" : submission.sourceKind === "commit" ? "Commit/ref" : "Ref nguồn"}: ${submission.sourceRef}`}
         </p>
       )}
-      {submission.score !== null && (
-        <p className="mt-3 text-body font-semibold">
-          Điểm giảng viên: {submission.score}/100; {submission.feedback}
-          {!!submission.latePenalty && submission.baseScore != null && <span className="mt-1 block text-caption text-warning">Rubric gốc {submission.baseScore} − trễ hạn {submission.latePenalty} = {submission.score}/100. Bằng chứng và cách xử lý được lưu tại mục Thời hạn & trách nhiệm.</span>}
-        </p>
-      )}
+      <SubmissionFeedback entry={submission} />
       {submission.status === 'ai_rework' && submission.feedback && <p className="mt-3 whitespace-pre-wrap break-words text-body">{submission.feedback}</p>}
       <div className="mt-3 flex flex-wrap gap-4">
         <button
@@ -430,7 +430,7 @@ function AiCodeReview({
     [error, setError] = useState("");
   const review = data.data?.[0];
   useEffect(() => {
-    if (review?.status !== "running") return;
+    if (!isCodeReviewActive(review?.status)) return;
     const timer = setTimeout(data.reload, 3000);
     return () => clearTimeout(timer);
   }, [review, data.reload]);
@@ -460,7 +460,7 @@ function AiCodeReview({
             role="status"
             className={`inline-flex items-center gap-2 font-semibold text-foreground${review.status === "needs_changes" ? " marker-red" : ""}`}
           >
-            {review.status === "running" && (
+            {isCodeReviewActive(review.status) && (
               <Sparkles
                 size={14}
                 animation="blink"
@@ -476,6 +476,8 @@ function AiCodeReview({
           </p>
           {review.result && (
             <>
+              {review.status === 'needs_changes' && <p role="alert" className="rounded-lg border-l-4 border-destructive bg-destructive/10 p-3 font-bold text-destructive">Bài nộp chưa đạt — sửa các vấn đề bên dưới, kiểm thử và nộp lại.</p>}
+              <h4 className="font-bold">Nhận xét tổng quan</h4>
               <p className="whitespace-pre-wrap text-body">
                 {review.result.summary}
               </p>
@@ -483,6 +485,7 @@ function AiCodeReview({
                 Điểm AI đề xuất: <strong>{review.result.score}/100</strong> ·{" "}
                 {review.model}
               </p>
+              {review.result.findings.length > 0 && <h4 className="font-bold">Vấn đề cần sửa</h4>}
               <ul className="space-y-3">
                 {review.result.findings.map((f, i) => (
                   <li key={i} className="rounded-control bg-background p-3 text-body">
@@ -509,6 +512,7 @@ function AiCodeReview({
           )}
           {review.evidence && (
             <div className="rounded-control bg-accent/70 p-3 text-body">
+              <h4 className="font-bold">Kết quả kiểm thử và bằng chứng</h4>
               <p>
                 Source:{" "}
                 {review.evidence.complete
@@ -574,7 +578,7 @@ function AiCodeReview({
       )}
       {submission.status === "submitted" && (
         <button
-          disabled={busy || review?.status === "running"}
+          disabled={busy || isCodeReviewActive(review?.status)}
           onClick={() => void run()}
           className={buttonClass}
         >
@@ -594,7 +598,7 @@ function AiCodeReview({
         submission.status === "submitted" &&
         !data.loading &&
         !data.error &&
-        review?.status !== "running" && (
+        review?.status === 'awaiting_instructor' && review.headSha === submission.headSha && (
           <InstructorCodeDecision
             key={review?.id ?? "manual"}
             submission={submission}
@@ -629,7 +633,6 @@ function InstructorCodeDecision({
     },
   );
   const [feedback, setFeedback] = useState(""),
-    [override, setOverride] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [penalty, setPenalty] = useState<{ baseScore: number; latePenalty: number; score: number } | null>(null);
@@ -648,7 +651,6 @@ function InstructorCodeDecision({
             rubric,
             feedback,
             taskVersion: task.version,
-            ...(override.trim() ? { overrideReason: override.trim() } : {}),
             ...(penalty && acceptedPenalty ? { confirmedLatePenalty: penalty.latePenalty } : {}),
           });
           onUpdated();
@@ -699,17 +701,6 @@ function InstructorCodeDecision({
           className={inputClass}
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-        />
-      </label>
-      <label className="block text-body">
-        Lý do chấm thủ công nếu kết quả AI chưa đủ cơ sở (tối thiểu 30 ký tự)
-        <textarea
-          minLength={30}
-          maxLength={2000}
-          rows={2}
-          className={inputClass}
-          value={override}
-          onChange={(e) => setOverride(e.target.value)}
         />
       </label>
       {penalty && <div ref={penaltyRef} tabIndex={-1} aria-label="Xác nhận điểm trừ do nộp trễ" className="border-l border-warning bg-warning-subtle/70 px-4 py-3 text-body outline-none focus-visible:ring-2 focus-visible:ring-ring/40">

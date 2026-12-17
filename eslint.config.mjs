@@ -16,6 +16,7 @@ const eslintConfig = [
       ".hallmark/**",
       ".impeccable/**",
       ".next/**",
+      ".next-qualification/**",
       ".runtime/**",
       "out/**",
       "build/**",

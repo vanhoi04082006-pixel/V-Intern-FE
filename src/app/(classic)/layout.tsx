@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { THEME_BOOTSTRAP } from "@/lib/theme";
 import { ToastProvider } from "@/components/shared/toast";
 import { PreviewGate } from "@/components/shared/preview-gate";
+import { AiSimulationNotice } from '@/components/shared/ai-simulation-notice';
 import "./globals.css";
 
 const geistMono = localFont({
@@ -105,6 +106,7 @@ export default function RootLayout({
             client component lấy API qua useToast() — không Provider thì
             no-op an toàn. */}
         <ToastProvider>
+          <AiSimulationNotice />
           {children}
           {/* Preview switcher (Section 10): chỉ hiện ở dev/preview deploy —
               production build loại khỏi bundle qua PreviewGate. */}

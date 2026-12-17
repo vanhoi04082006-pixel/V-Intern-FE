@@ -146,6 +146,7 @@ export interface CandidateBooking {
 }
 
 export interface CandidateApplication {
+  processingState?: string | null;
   id: string | null;
   fullName: string | null;
   email: string | null;
@@ -188,6 +189,7 @@ export async function getMyApplication(): Promise<CandidateApplication> {
     fullName: nullable(v.fullName, string),
     email: nullable(v.email, string),
     status: nullable(v.status, string) ?? "unknown",
+    processingState: nullable(v.processingState, string),
     matchedRole: nullable(v.matchedRole, string) ?? nullable(v.role, string),
     revision: nullable(v.revision, number),
     hasCv: v.hasCv === undefined ? false : boolean(v.hasCv),

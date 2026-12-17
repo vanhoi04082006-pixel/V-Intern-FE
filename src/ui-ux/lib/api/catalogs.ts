@@ -17,7 +17,7 @@
  *  · GET   /career-roles/reference   (public — dự phòng)
  * ===================================================================== */
 import { request } from "./client";
-import { array, boolean, nullable, number, parsePage, record, string } from "./parse";
+import { array, nullable, number, parsePage, record, string } from "./parse";
 
 /* ------------------------------ catalog types --------------------------- */
 

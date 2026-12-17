@@ -284,7 +284,6 @@
     transition: transform 180ms var(--motion-ease), box-shadow 180ms var(--motion-ease);
   }
   .sketch-card-hover:hover {
-    transform: translate(-2px, -2px) rotate(-0.35deg);
     box-shadow: calc(var(--nb-offset) + 3px) calc(var(--nb-offset) + 3px) 0 0 var(--hard-shadow);
   }
   .sketch-border {
@@ -378,7 +377,6 @@
     );
   }
   .tape-peel:hover {
-    transform: rotate(var(--tape-rotate, -4deg)) translateY(-2px) scale(1.04);
     opacity: 1;
   }
 
@@ -390,9 +388,6 @@
     box-shadow: 0 4px 14px rgba(23, 23, 28, 0.14);
     transform: rotate(var(--note-rotate, -1.5deg));
     transition: transform 200ms var(--motion-ease);
-  }
-  .sticky-note:hover {
-    transform: rotate(0deg) scale(1.015);
   }
   .sticky-pink {
     background: var(--note-pink);
@@ -1165,21 +1160,15 @@
   opacity: 0.08;
 }
 
-/* Tilt 3D nhẹ khi hover (perspective 800px) */
+/* Stable card geometry; hover feedback uses colors and shadows. */
 .card-tilt {
   transform: perspective(800px) rotateX(0deg) rotateY(0deg);
   transition: transform 280ms var(--motion-ease), box-shadow 180ms var(--motion-ease);
 }
-.card-tilt:hover {
-  transform: perspective(800px) rotateX(2.5deg) rotateY(-2.5deg);
-}
 
-/* Sticker bật lên dán nhẹ khi hover */
+/* Sticker geometry stays fixed to avoid overlapping adjacent content. */
 .sticker-pop {
   transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.sticker-pop:hover {
-  transform: scale(1.06) rotate(-2deg);
 }
 
 /* Ring glow royal cho card đang chọn/active */
@@ -1476,7 +1465,6 @@
 }
 .group:hover .tape-peel,
 .tape-peel:hover {
-  transform: rotate(calc(var(--tape-rotate, -6deg) - 2deg)) translateY(-1.5px) scale(1.03);
   opacity: 1;
 }
 
@@ -1569,10 +1557,6 @@
     border-radius: 9999px;
     box-shadow: 2px 3px 0 0 var(--hard-shadow);
     transition: transform var(--motion-normal, 200ms) var(--motion-ease, ease);
-  }
-  .group:hover .sticker-wiggle,
-  .sticker-wiggle:hover {
-    animation: v-wiggle 560ms ease-in-out;
   }
 }
 

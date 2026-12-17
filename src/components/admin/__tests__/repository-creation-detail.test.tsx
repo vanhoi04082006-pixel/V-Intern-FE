@@ -1,0 +1,15 @@
+import { fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { beforeEach,expect,it,vi } from 'vitest';
+import { RepositoryCreationDetail } from '../repository-creation-detail';
+const api=vi.hoisted(()=>({getRepositoryCreation:vi.fn(),authorizeRepositoryCreation:vi.fn()}));vi.mock('@/lib/api/repository-creation',()=>api);
+const fixture=()=>({repository:{sessionId:'session',ownerLogin:'fixture-owner',repoName:'synthetic-repo',repoId:null,status:'failed',creationState:'uncertain',creationRetryCount:1,nextCreationAttemptAt:null,updatedAt:'2026-12-04T00:00:00Z',version:'0x0000000000000001',errorCode:'GITHUB_CREATION_OUTCOME_UNKNOWN',canAuthorize:true,busy:false},attempts:{total:56,page:1,pageSize:25,items:[]},historyScope:'Observed only',resolutionScope:'No dispatch'});
+beforeEach(()=>{vi.resetAllMocks();api.getRepositoryCreation.mockResolvedValue(fixture());});
+it('requires explicit reason, acknowledgment and confirmation, then preserves request identity after interruption',async()=>{
+ api.authorizeRepositoryCreation.mockRejectedValueOnce(Error('Unknown HTTP response')).mockResolvedValueOnce({automaticDispatchPerformed:false});render(<RepositoryCreationDetail id="session" onClose={()=>{}}/>);
+ const prepare=await screen.findByRole('button',{name:'Yêu cầu cấp phép lượt tạo repository mới'});expect(prepare).toBeDisabled();fireEvent.change(screen.getByLabelText('Lý do cho phép lượt tạo repository mới'),{target:{value:'Đã đối soát và xác nhận quyết định Admin.'}});expect(prepare).toBeDisabled();fireEvent.click(screen.getByRole('checkbox'));fireEvent.click(prepare);expect(api.authorizeRepositoryCreation).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Xác nhận cấp phép tạo repository'}));await screen.findByRole('button',{name:'Gửi lại cùng lệnh cấp phép'});const first=api.authorizeRepositoryCreation.mock.calls[0];expect(first).toEqual(['session',{requestId:expect.any(String),version:'0x0000000000000001',action:'authorize_new_attempt',reason:'Đã đối soát và xác nhận quyết định Admin.',acknowledgeUnknownOutcome:true}]);
+ fireEvent.click(screen.getByRole('button',{name:'Gửi lại cùng lệnh cấp phép'}));await waitFor(()=>expect(api.authorizeRepositoryCreation).toHaveBeenCalledTimes(2));expect(api.authorizeRepositoryCreation.mock.calls[1]).toEqual(first);expect(await screen.findByText(/thao tác này chưa gửi POST tạo repository/)).toBeInTheDocument();
+});
+it('does not offer resolution during an active lease and pages real receipt history',async()=>{
+ const data=fixture();data.repository.canAuthorize=false;data.repository.busy=true;api.getRepositoryCreation.mockResolvedValue(data);render(<RepositoryCreationDetail id="session" onClose={()=>{}}/>);await screen.findByText(/Lượt tạo đang có lease hoạt động/);expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Receipt tạo tiếp'}));await waitFor(()=>expect(api.getRepositoryCreation).toHaveBeenLastCalledWith('session',2,expect.any(AbortSignal)));
+});

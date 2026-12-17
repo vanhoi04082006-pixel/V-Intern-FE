@@ -1,13 +1,19 @@
 import type { NextConfig } from "next";
+const qualification = process.env.VINTERN_QUALIFICATION === "1";
+const qualificationWebpack: NonNullable<NextConfig['webpack']> = config => ({ ...config, cache: false });
 const primaryPaths = [
   "/", "/login", "/forgot-password", "/change-password", "/apply", "/verify",
   "/github/invitation", "/admin/:path*", "/instructor/:path*", "/intern/:path*",
 ];
 
 const nextConfig: NextConfig = {
+  // Isolate qualification compilation from a running production build.
+  distDir: qualification ? '.next-qualification' : '.next',
   reactStrictMode: true,
   // Bound static generation workers in CI and the project-local qualification sandbox.
-  experimental: { cpus: 2 },
+  experimental: { cpus: qualification ? 1 : 2, ...(qualification ? { webpackMemoryOptimizations: true, webpackBuildWorker: true } : {}) },
+  // Qualification keeps compiler caches from consuming the bounded development disk budget.
+  ...(qualification ? { webpack: qualificationWebpack } : {}),
   devIndicators: false,
   output: process.env.VINTERN_STANDALONE === "1" ? "standalone" : undefined,
   // Sandbox preview reaches the dev server through the gateway/proxy chain

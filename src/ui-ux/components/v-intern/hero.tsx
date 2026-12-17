@@ -272,7 +272,7 @@ export function Hero() {
                 speed={0.07}
                 className="absolute -top-7 right-0 z-0 hidden w-[44%] md:block"
               >
-                <figure className="sketch-card-sm rotate-[3deg] bg-raised p-2 shadow-warm dog-ear transition-transform duration-500 ease-out motion-safe:hover:rotate-[1.5deg]">
+                <figure className="sketch-card-sm rotate-[3deg] bg-raised p-2 shadow-warm dog-ear transition-transform duration-500 ease-out ">
                   <Image
                     src="/ui-ux/images/landing/hero-desk.png"
                     alt="Minh hoạ góc bàn học với sổ tay, laptop và cà phê"

@@ -30,7 +30,7 @@ export interface ApiFetchOptions {
   formData?: FormData;
   token?: string | null;
   signal?: AbortSignal;
-  responseType?: "json" | "blob" | "xlsx" | "cv";
+  responseType?: "json" | "blob" | "xlsx" | "cv" | "speech";
 }
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,6 +84,7 @@ export async function apiFetch(
     throw new ApiError(0, "NETWORK_ERROR", "Không thể kết nối đến hệ thống.");
   }
   if (response.status === 204 && response.ok) return null;
+  if (response.ok && responseType === 'speech') return readSpeechAudio(response, signal);
   if (response.ok && (responseType === "blob" || responseType === "xlsx" || responseType === 'cv')) {
     const expected = responseType === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : responseType === 'cv' ? 'application/octet-stream' : "application/pdf";
     if (response.headers.get("content-type")?.split(';')[0].trim().toLowerCase() !== expected)
@@ -113,6 +114,49 @@ export async function apiFetch(
   }
   return data;
 }
+export interface SpeechAudioResponse {
+  audio: Blob;
+  jobId: string;
+  promptHash: string;
+  generation: number;
+  roomVersion: number;
+}
+/** The Backend validates PCM; this transport checks the returned container and actual decoded byte budget. */
+async function readSpeechAudio(response: Response, signal?: AbortSignal): Promise<SpeechAudioResponse> {
+  const invalid = (): never => { throw new ApiError(0, 'INVALID_RESPONSE', 'Phản hồi âm thanh chưa hợp lệ.'); };
+  const cancelled = () => { if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); };
+  const maxBytes = 18 * 1024 * 1024, parts: ArrayBuffer[] = [], prefix = new Uint8Array(12);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined, completed = false, bytes = 0, prefixBytes = 0;
+  const abort = () => { void reader?.cancel().catch(() => undefined); };
+  try {
+    cancelled();
+    const jobId = response.headers.get('x-speech-job-id'), promptHash = response.headers.get('x-speech-prompt-hash');
+    const generation = response.headers.get('x-speech-generation'), roomVersion = response.headers.get('x-speech-room-version');
+    if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'audio/wav' ||
+      !jobId || !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(jobId) || !promptHash || !/^[a-f\d]{64}$/.test(promptHash) ||
+      generation === null || !/^(?:0|[1-9]\d{0,9})$/.test(generation) || Number(generation) > 2147483647 ||
+      !roomVersion || !/^[1-9]\d{0,9}$/.test(roomVersion) || Number(roomVersion) > 2147483647) invalid();
+    const rawLength = response.headers.get('content-length'), encoding = response.headers.get('content-encoding');
+    if (rawLength !== null && (!/^\d+$/.test(rawLength) || !Number.isSafeInteger(Number(rawLength)) || Number(rawLength) > maxBytes)) invalid();
+    reader = response.body?.getReader(); if (!reader) invalid();
+    signal?.addEventListener('abort', abort, { once: true }); if (signal?.aborted) abort();
+    for (;;) {
+      cancelled(); const chunk = await reader!.read(); cancelled(); if (chunk.done) break;
+      bytes += chunk.value.byteLength; if (bytes > maxBytes) invalid();
+      if (prefixBytes < 12) { const take = Math.min(12 - prefixBytes, chunk.value.byteLength); prefix.set(chunk.value.subarray(0, take), prefixBytes); prefixBytes += take; }
+      const owned = new Uint8Array(chunk.value.byteLength); owned.set(chunk.value); parts.push(owned.buffer);
+    }
+    if (bytes < 44 || rawLength !== null && (!encoding || encoding === 'identity') && Number(rawLength) !== bytes ||
+      String.fromCharCode(...prefix.subarray(0, 4)) !== 'RIFF' || String.fromCharCode(...prefix.subarray(8, 12)) !== 'WAVE' ||
+      new DataView(prefix.buffer).getUint32(4, true) !== bytes - 8) invalid();
+    const audio = new Blob(parts, { type: 'audio/wav' }); completed = true;
+    return { audio, jobId: jobId!.toLowerCase(), promptHash: promptHash!, generation: Number(generation), roomVersion: Number(roomVersion) };
+  } finally {
+    signal?.removeEventListener('abort', abort);
+    if (!completed) { if (reader) void reader.cancel().catch(() => undefined); else void response.body?.cancel().catch(() => undefined); }
+    reader?.releaseLock(); parts.length = 0;
+  }
+}
 export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError))
     return "Không thể xử lý dữ liệu. Vui lòng thử lại.";
@@ -132,7 +176,7 @@ export function errorMessage(error: unknown): string {
     KPI_PERIOD_INVALID_DATES: 'Ngày kết thúc kỳ KPI phải sau ngày bắt đầu. Khoảng tính theo UTC và không bao gồm ngày kết thúc.',
     VIRTUAL_SALARY_CONFIG_MISSING: 'Chưa có mức lương cơ sở ảo hợp lệ. Mở Cài đặt hệ thống, cấu hình mức này rồi thử sinh lương lại.',
     VIRTUAL_SALARY_ALREADY_REVERSED: 'Dòng giao dịch này đã được hoàn đảo. Hãy tải lại sổ để đối chiếu dòng bù trừ đã ghi.',
-    AI_REVIEW_REQUIRED: 'Chưa có đề xuất đạt với đủ bằng chứng AI và kiểm thử độc lập. Xem phần đánh giá; nếu quyết định chấm thủ công, hãy ghi rõ lý do chấm thủ công và phần đã tự kiểm tra trước khi lưu.',
+    AI_REVIEW_REQUIRED: 'Chưa có đề xuất AI đạt với bằng chứng đúng commit và kiểm thử đạt. Hãy sửa lỗi hoặc bổ sung bằng chứng, rồi yêu cầu AI chấm lại trước khi giảng viên duyệt.',
     AI_REVIEWER_UNAVAILABLE: 'Chưa có giảng viên phụ trách đủ quyền để chạy Agent chấm bài. Nhờ người phụ trách kiểm tra phân công và quyền quản lý phiên, rồi thử chấm lại.',
     GITHUB_ACCESS_CHANGED: 'Trạng thái đối chiếu đã thay đổi. Đóng và tải lại trước khi gửi yêu cầu mới.',
     PARTICIPATION_PENALTY_CONFIRM_REQUIRED: 'Xem điểm rubric gốc, điểm trừ do nộp trễ và điểm cuối. Xác nhận mức trừ trước khi lưu kết quả.',

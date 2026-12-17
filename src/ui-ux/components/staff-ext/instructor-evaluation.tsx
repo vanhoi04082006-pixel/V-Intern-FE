@@ -14,7 +14,8 @@
  *   · POST /submissions/{id}/code-reviews (chạy review AI)
  *   · GET  /imported-reviews · PATCH /imported-reviews/{id}
  * ===================================================================== */
-import { useMemo, useState } from "react";
+import { useEffect,useMemo, useState } from "react";
+import {isCodeReviewActive} from '@/lib/api/code-review-state';
 import {
   Dialog,
   DialogContent,
@@ -882,6 +883,10 @@ function CodeReviewDialog({
     }
   }
 
+  const activeReview=reviews.data?.some(r=>isCodeReviewActive(r.status))??false;
+  const reloadReviews=reviews.reload;
+  useEffect(()=>{if(!submissionId||!activeReview)return;const timer=setInterval(()=>{if(document.visibilityState==='visible')reloadReviews();},5000);return()=>clearInterval(timer);},[submissionId,activeReview,reloadReviews]);
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -951,7 +956,7 @@ function CodeReviewDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="eyebrow">Review của bài nộp ({reviews.data?.length ?? 0})</p>
                 <span className="ml-auto">
-                  <InkButton variant="royal" size="sm" disabled={busy} onClick={runReview}>
+                  <InkButton variant="royal" size="sm" disabled={busy||activeReview} onClick={runReview}>
                     <VBot size={14} /> {busy ? "Đang chạy…" : "Chạy review AI"}
                   </InkButton>
                 </span>
@@ -973,7 +978,7 @@ function CodeReviewDialog({
                         </InkBadge>
                         {r.score !== null && <InkBadge tone="blue">{r.score.toLocaleString("vi-VN")} điểm AI</InkBadge>}
                         <span className="ml-auto text-[0.68rem] text-[var(--ink-soft)]">
-                          {r.completedAt ? formatDateTimeVN(r.completedAt) : "đang chạy"}
+                          {r.completedAt ? formatDateTimeVN(r.completedAt) : "Chưa ghi nhận hoàn tất"}
                         </span>
                       </div>
                       {r.summary && <p className="mt-1 text-[0.76rem]">{r.summary}</p>}

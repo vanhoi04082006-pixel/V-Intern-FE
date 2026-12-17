@@ -10,7 +10,7 @@ export function NotificationText({ body, className }: { body: string | null; cla
   if (!body) return null;
   const expandable = body.length > 180;
   return <div>
-    <p id={id} className={cn(className, 'notebook-notification-copy')} data-collapsed={expandable && !expanded ? 'true' : undefined}>{body}</p>
+    <p id={id} className={cn(className, 'notebook-notification-copy whitespace-pre-wrap break-words')} data-collapsed={expandable && !expanded ? 'true' : undefined}>{body}</p>
     {expandable && <button
       type="button"
       aria-expanded={expanded}

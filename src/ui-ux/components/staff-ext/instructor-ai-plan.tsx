@@ -42,6 +42,7 @@ import {
 } from "@/ui-ux/components/staff/staff-kit";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
+import { PlanProcessingStatus } from '@/components/sessions/plan-processing-status';
 import {
   confirmSprintPlan,
   draftSprintPlan,
@@ -49,12 +50,10 @@ import {
   getAiPlan,
   listAiPlans,
   newRequestId,
-  type AiPlanDetail,
   type SprintPlanDraft,
 } from "@/ui-ux/lib/api/ai-plan";
 import { listOpSessions } from "@/ui-ux/lib/api/operations";
 import { listProjects } from "@/ui-ux/lib/api/projects";
-import { cn } from "@/ui-ux/lib/utils";
 
 /* ------------------------------ hiển thị ------------------------------- */
 
@@ -108,7 +107,6 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
     sprint.tasks.flatMap(task => task.key ? [[task.key, task.title] as const] : []),
   ));
 
-  const hasScope = (projects.data?.items.length ?? 0) > 0 && (sessions.data?.items.length ?? 0) > 0;
   const scopeMissing =
     (projects.data?.items.length ?? 0) === 0 || (sessions.data?.items.length ?? 0)  === 0;
 
@@ -552,6 +550,7 @@ function PlanLibrary() {
 
 function PlanDetailDialog({ planId, onClose }: { planId: string; onClose: () => void }) {
   const { data, loading, error, reload } = useApi(() => getAiPlan(planId), [planId]);
+  useEffect(()=>{if(data?.status!=='generating')return;const timer=setInterval(()=>{if(document.visibilityState==='visible')reload();},3000);return()=>clearInterval(timer);},[data?.status,reload]);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -581,6 +580,7 @@ function PlanDetailDialog({ planId, onClose }: { planId: string; onClose: () => 
               </DialogDescription>
             </DialogHeader>
 
+            <PlanProcessingStatus processing={data.processing}/>
             {data.error && (
               <p className="rounded-[10px] border-2 border-dashed border-[var(--danger)] p-3 text-[0.78rem] text-[var(--danger)]">
                 {data.error}
