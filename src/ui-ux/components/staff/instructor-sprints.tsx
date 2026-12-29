@@ -213,9 +213,9 @@ export default function InstructorSprints({ initialSessionId = "", initialSprint
   const sessionOpen = selectedSession?.status === "upcoming" || selectedSession?.status === "active";
 
   const counts = useMemo(() => {
-    const by = (key: string) => board?.columns.find((c) => c.key === key)?.tasks.length ?? 0;
+    const by = (key: string) => board?.columns.find((c) => c.key === key)?.count ?? 0;
     return {
-      total: board?.columns.reduce((s, c) => s + c.tasks.length, 0) ?? 0,
+      total: board?.columns.reduce((s, c) => s + c.count, 0) ?? 0,
       todo: by("todo"),
       doing: by("doing"),
       review: by("review"),
@@ -437,8 +437,9 @@ export default function InstructorSprints({ initialSessionId = "", initialSprint
     <div className="space-y-5">
       <PageHeading eyebrow="Tổ chức thực tập" title={role === "admin" ? "Sprint và công việc" : "Sprint & Task"}>
         <InkButton variant="outline" size="sm" onClick={reloadAll}><VRefresh size={15} /> Làm mới</InkButton>
+        {role === "instructor" && sessionId && sprintId && <InkLink href={`/#/instructor/overview/sprint/${sessionId}/${sprintId}`}>Xem tiến độ trên Tổng quan</InkLink>}
       </PageHeading>
-      <SketchCard hover={false} className="space-y-4 p-4 sm:p-5">
+      <SketchCard hover={false} data-slot="collection-toolbar" className="space-y-4 p-4 sm:p-5">
         <div className="grid max-w-xl gap-3">
           <label className="grid gap-1.5 text-sm font-bold">Chọn phiên
             <select className="focus-ink min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper)] p-2.5" value={sessionId ?? ""}
@@ -486,18 +487,19 @@ export default function InstructorSprints({ initialSessionId = "", initialSprint
               </div>)}
             </dl>
             <p className="text-sm font-bold">{counts.total ? `${counts.done}/${counts.total} nhiệm vụ hoàn thành · ${completion}%` : "Chưa có nhiệm vụ"}</p>
+            {counts.total > 0 && <progress className="instructor-completion" aria-label="Phần trăm nhiệm vụ hoàn thành" max={100} value={completion} />}
           </SketchCard>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {board.columns.map((col) => (
               <section key={col.key} aria-label={`Cột ${col.label}`} className="flex flex-col">
                 <SketchCard hover={false} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <header className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3">
+                  <header data-status={col.key} className="instructor-kanban-header flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3">
                     <h2 className="flex items-center gap-1.5 text-[0.92rem] font-bold">
                       <VColumns size={15} className="text-[var(--ink-soft)]" aria-hidden="true" />
                       {col.label}
                     </h2>
                     <span className="rounded-full border-[1.5px] border-[var(--ink)] bg-[var(--paper)] px-2 py-px font-geist-mono text-[0.66rem] font-bold tabular">
-                      {col.tasks.length}
+                      {col.count}
                     </span>
                   </header>
                   <div className="paper-lined flex-1 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_18%,transparent)] p-2.5">
@@ -551,6 +553,9 @@ export default function InstructorSprints({ initialSessionId = "", initialSprint
                           Chưa có nhiệm vụ
                         </li>
                       )}
+                      {col.count > col.tasks.length && <li className="p-2 text-xs text-[var(--ink-soft)]">
+                        Đang hiện {col.tasks.length}/{col.count} nhiệm vụ. <a className="font-bold underline" href={`/${role}/sprints/${selectedSprint.id}`}>Xem tất cả</a>
+                      </li>}
                     </ul>
                   </div>
                 </SketchCard>

@@ -219,15 +219,17 @@ function parseBoard(value: unknown): SprintBoard {
       return {
         key,
         label: BOARD_COLUMN_LABEL[key] ?? key,
+        count: number(c.count),
         tasks: array(c.tasks ?? [], (t) => {
           const task = record(t);
+          const priority = nullable(task.priority, string);
           return {
             id: nullable(task.id, string) ?? "",
             code: nullable(task.code, string) ?? "",
             title: nullable(task.title, string) ?? "",
             status: (nullable(task.status, string) ?? "todo") as TaskStatus,
             assignee: nullable(task.assigneeName, string) ?? "",
-            priority: (nullable(task.priority, string) ?? "medium") as "low" | "medium" | "high" | "urgent",
+            priority: priority === "critical" || priority === "urgent" ? "urgent" : priority === "low" || priority === "high" ? priority : "medium",
             points: nullable(task.storyPoints, number) ?? 0,
           };
         }),

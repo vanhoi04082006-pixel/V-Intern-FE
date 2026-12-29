@@ -250,7 +250,7 @@ export default function StaffNotifications() {
       />
 
       {/* Thanh công cụ */}
-      <SketchCard hover={false} className="mb-5 p-4">
+      <div data-slot="collection-toolbar" className="sketch-card mb-5 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <label
@@ -281,7 +281,7 @@ export default function StaffNotifications() {
             onChange={setCategory}
           />
         </div>
-      </SketchCard>
+      </div>
 
       {/* Danh sách theo ngày */}
       {items.length === 0 ? (

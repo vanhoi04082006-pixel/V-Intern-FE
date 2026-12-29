@@ -24,13 +24,18 @@ export function SprintDetail({ id, role, permissions }: { id: string; role: "adm
   const data = sprint.data;
   const terminal = data.status === "completed" || data.status === "cancelled";
   return <div className="space-y-5">
-    <StaffPageHeader eyebrow={data.code} title={data.name} sub={states[data.status]} actions={<InkLink href={`/${role}/sprints`}>Danh sách sprint</InkLink>} />
+    <StaffPageHeader eyebrow={data.code} title={data.name} sub={states[data.status]} actions={role === "instructor" && data.sessionId
+      ? <InkLink href={`/#/instructor/sprints/board/${data.sessionId}/${id}`}>Mở bảng sprint</InkLink>
+      : <InkLink href={`/${role}/sprints`}>Danh sách sprint</InkLink>} />
     <SketchCard hover={false} className="space-y-3 p-5">
       <p>{formatDateVN(data.startDate)} → {formatDateVN(data.endDate)}</p>
       {data.goal && <p className="whitespace-pre-wrap font-semibold">{data.goal}</p>}
       {data.description && <p className="whitespace-pre-wrap">{data.description}</p>}
       {completion.error ? <SectionError message={completion.error} onRetry={completion.reload} />
-        : completion.data ? <InkBadge tone="blue">{completion.data.done}/{completion.data.total} nhiệm vụ hoàn thành</InkBadge> : <p role="status">Đang tải tiến độ…</p>}
+        : completion.data ? <div className="space-y-2">
+          <InkBadge tone="blue">{completion.data.done}/{completion.data.total} nhiệm vụ hoàn thành</InkBadge>
+          {role === "instructor" && completion.data.total > 0 && <progress className="instructor-completion" aria-label="Số nhiệm vụ hoàn thành" value={completion.data.done} max={completion.data.total} />}
+        </div> : <p role="status">Đang tải tiến độ…</p>}
       {data.sessionId && <div><InkLink href={`/${role}/sessions/${data.sessionId}`}>Xem phiên thực tập</InkLink></div>}
     </SketchCard>
     {!terminal && permissions.includes("sprints.manage") && <SprintControls key={`${id}:${data.status}:${data.name}:${data.startDate}:${data.endDate}:${data.goal}:${data.description}`} sprint={data} reload={sprint.reload} />}

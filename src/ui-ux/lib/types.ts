@@ -163,7 +163,7 @@ export interface SprintBoard {
   daysLeft: number;
   /** Trạng thái sprint hiện của bảng (đồng bộ từ vòng đời sprint). */
   status?: SprintStatus;
-  columns: { key: TaskStatus; label: string; tasks: SprintBoardTask[] }[];
+  columns: { key: TaskStatus; label: string; count: number; tasks: SprintBoardTask[] }[];
   burndown: number[];
 }
 

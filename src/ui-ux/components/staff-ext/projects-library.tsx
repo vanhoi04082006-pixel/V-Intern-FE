@@ -186,9 +186,10 @@ export default function ProjectsLibrary({ initialTab }: { initialTab?: LibraryTa
       <StaffPageHeader
         eyebrow={eyebrow}
         title={role === "admin" ? tab === "projects" ? "Dự án đang chạy" : "Mẫu dự án" : "Dự án & Thư viện mẫu"}
+        sub={role === "instructor" ? tab === "projects" ? "Mở dự án để kiểm tra thành viên, tiến độ và yêu cầu bàn giao." : "Chọn mẫu có sẵn hoặc soạn đề bài và tiêu chí nghiệm thu cho dự án mới." : undefined}
         icon={VShapes}
       />
-      {role !== "admin" && <nav aria-label="Chọn danh sách dự án" className="flex flex-wrap gap-2">
+      {role !== "admin" && <nav aria-label="Chọn danh sách dự án" data-slot="collection-toolbar" className="flex flex-wrap gap-2">
         {([["projects", "Dự án đang chạy"], ["templates", "Thư viện mẫu"]] as const).map(([section, label]) => (
           <LibraryLink key={section} role={role} tab={section} current={tab === section}>{label}</LibraryLink>
         ))}
@@ -650,9 +651,10 @@ export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole })
           </header>
 
           {project.description && (
-            <p className="rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--ink)_18%,transparent)] bg-[var(--paper)] p-3 text-sm leading-relaxed">
-              {project.description}
-            </p>
+            <section className="sketch-card space-y-2 p-4" aria-label="Mục tiêu dự án">
+              <h2 className="font-extrabold">Mục tiêu dự án</h2>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{project.description}</p>
+            </section>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
@@ -670,8 +672,8 @@ export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole })
           </div>
 
           {/* Thành viên */}
-          <section aria-label="Thành viên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-            <p className="eyebrow">Thành viên ({members.data?.length ?? 0})</p>
+          <section aria-label="Thành viên dự án" className="sketch-card space-y-3 p-4">
+            <h2 className="font-extrabold">Thành viên{members.data ? ` (${members.data.length})` : ""}</h2>
             {members.loading ? (
               <PencilLines rows={2} />
             ) : members.error ? (
@@ -695,8 +697,8 @@ export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole })
           </section>
 
           {/* Các phiên của dự án */}
-          <section aria-label="Các phiên chạy trên dự án" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-            <p className="eyebrow">Các phiên ({sessions.data?.length ?? 0})</p>
+          <section aria-label="Các phiên chạy trên dự án" className="sketch-card space-y-3 p-4">
+            <h2 className="font-extrabold">Các phiên thực tập{sessions.data ? ` (${sessions.data.length})` : ""}</h2>
             {sessions.loading ? (
               <PencilLines rows={2} />
             ) : sessions.error ? (
@@ -1322,7 +1324,7 @@ export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }
             <div className="flex flex-wrap items-center gap-2">
               <MetaBadge map={DIFFICULTY_META} value={template.difficulty} />
               <InkBadge tone="neutral">v{template.version}</InkBadge>
-              {template.status && <InkBadge tone={template.status === "active" ? "green" : "neutral"} dot>{template.status}</InkBadge>}
+              {template.status && <InkBadge tone={template.status === "active" ? "green" : "neutral"} dot>{{ active: "Đang sử dụng", draft: "Bản nháp", archived: "Đã lưu trữ" }[template.status] ?? "Chưa rõ trạng thái"}</InkBadge>}
             </div>
           </header>
 
@@ -1357,7 +1359,7 @@ export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }
           {template.definition && <TemplateGuide definition={template.definition} code={template.code} />}
           {/* Assessment */}
           <section aria-label="Bộ nghiệm thu" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
-            <p className="eyebrow">Bộ nghiệm thu (staff-only) · phiên bản {assessment.data?.version ?? "?"}</p>
+            <h2 className="font-extrabold">Bộ nghiệm thu nội bộ{assessment.data?.version ? ` · Phiên bản ${assessment.data.version}` : ""}</h2>
             {assessment.loading ? (
               <PencilLines rows={2} />
             ) : assessment.error ? (

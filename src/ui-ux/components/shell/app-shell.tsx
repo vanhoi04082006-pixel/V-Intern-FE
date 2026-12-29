@@ -1154,6 +1154,9 @@ function WorkspacePage({ user, route, orientationChecked = false }: { user: Sess
   const denied = <EmptyState title="Bạn chưa có quyền mở trang này" note="Kiểm tra vai trò đang đăng nhập hoặc liên hệ quản trị viên." />;
   const missing = <EmptyState title="Không tìm thấy trang" note="Hãy mở mục tương ứng từ menu." />;
   if (section === "forbidden") return denied;
+  if (section === "overview" && id === "sprint" && role === "instructor" && rest.length === 2) {
+    return canNavigate(role, section) ? <InstructorOverview initialSessionId={rest[0]} initialSprintId={rest[1]} /> : missing;
+  }
   if (section === "sprints" && id === "board" && role !== "intern" && (rest.length === 1 || rest.length === 2)) {
     return canNavigate(role, section) ? <InstructorSprints initialSessionId={rest[0]} initialSprintId={rest[1]} /> : missing;
   }

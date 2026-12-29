@@ -53,6 +53,11 @@ describe("Nest work boundary", () => {
     expect(parseTask({ ...task, sprintId: 's', sprint }).sprint).toEqual(sprint);
     expect(() => parseTask({ ...task, sprint: { ...sprint, name: 123 } })).toThrow();
   });
+  it('preserves the review stage for the submitted version and allows tasks without grading metadata', () => {
+    const review = { sessionName: 'Phiên 1', studentName: 'Sinh viên', submissionStatus: 'submitted', evaluationStatus: 'inconclusive', submittedAt: '2026-12-28T00:00:00Z' };
+    expect(parseTask({ ...task, review }).review).toEqual(review);
+    expect(parseTask(task).review).toBeUndefined();
+  });
   it("rejects legacy/invalid task status", () =>
     expect(() => parseTask({ ...task, status: "in_progress" })).toThrow());
   it('preserves repository state on task cards and rejects unknown provider states', () => {

@@ -72,15 +72,16 @@ type PlanScope = { initialProjectId?: string; initialSessionId?: string; onConfi
 
 export default function InstructorAiPlan(scope: PlanScope = {}) {
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="w-full space-y-6">
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Lập kế hoạch tự động"
+        sub="Tạo bản nháp từ đề bài của phiên, kiểm tra phân công rồi xác nhận giao việc."
         icon={VBot}
       />
       <SprintAssistant {...scope} />
       <details className="sketch-card p-4"><summary className="cursor-pointer font-bold">Lịch sử kế hoạch</summary><div className="mt-4"><PlanLibrary /></div></details>
-    </main>
+    </div>
   );
 }
 
@@ -90,10 +91,9 @@ export default function InstructorAiPlan(scope: PlanScope = {}) {
 
 function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: PlanScope) {
   const projects = useApi(() => listProjects({ page: 1, pageSize: 50 }), []);
-  const sessions = useApi(() => listOpSessions({ page: 1, pageSize: 50 }), []);
-
   const [projectId, setProjectId] = useState(initialProjectId ?? "");
   const [sessionId, setSessionId] = useState(initialSessionId ?? "");
+  const sessions = useApi(() => projectId ? listOpSessions({ projectId, page: 1, pageSize: 50 }) : Promise.resolve(null), [projectId]);
   const [sprintCount, setSprintCount] = useState("");
   const [startDate, setStartDate] = useState("");
   const [busy, setBusy] = useState<"draft" | "confirm" | "generate" | null>(null);
@@ -109,8 +109,8 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
     sprint.tasks.flatMap(task => task.key ? [[task.key, task.title] as const] : []),
   ));
 
-  const scopeMissing =
-    (projects.data?.items.length ?? 0) === 0 || (sessions.data?.items.length ?? 0)  === 0;
+  const scopeMissing = !initialProjectId && projects.data?.items.length === 0
+    || Boolean(projectId && !initialSessionId && sessions.data?.items.length === 0);
 
   useEffect(() => {
     if (!pendingPlanId) return;
@@ -260,14 +260,14 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
         ) : sessions.error ? (
           <SectionError message={sessions.error} onRetry={sessions.reload} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]" data-slot="collection-toolbar">
+            <div className="min-w-0 space-y-1">
               <label className="text-xs font-bold" htmlFor="ai-project">Dự án *</label>
               <select
                 id="ai-project"
                 value={projectId}
                 disabled={Boolean(initialProjectId) || Boolean(busy)}
-                onChange={(e) => { setProjectId(e.target.value); setDraft(null); }}
+                onChange={(e) => { setProjectId(e.target.value); setSessionId(""); setDraft(null); setPlanId(undefined); }}
                 className="focus-ink w-full rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-2 text-sm font-semibold"
               >
                 <option value="">— Chọn dự án —</option>
@@ -277,16 +277,16 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <label className="text-xs font-bold" htmlFor="ai-session">Phiên *</label>
               <select
                 id="ai-session"
                 value={sessionId}
-                disabled={Boolean(initialSessionId) || Boolean(busy)}
-                onChange={(e) => { setSessionId(e.target.value); setDraft(null); }}
+                disabled={!projectId || sessions.loading || Boolean(initialSessionId) || Boolean(busy)}
+                onChange={(e) => { setSessionId(e.target.value); setDraft(null); setPlanId(undefined); }}
                 className="focus-ink w-full rounded-[9px] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-2 text-sm font-semibold"
               >
-                <option value="">— Chọn phiên —</option>
+                <option value="">{!projectId ? "Chọn dự án trước" : sessions.loading ? "Đang tải các phiên…" : scopeMissing ? "Dự án chưa có phiên" : "Chọn phiên"}</option>
                 {initialSessionId && !sessions.data?.items.some(item => item.id === initialSessionId) && <option value={initialSessionId}>Phiên đang thiết lập</option>}
                 {(sessions.data?.items ?? []).map((s) => (
                   <option key={s.id} value={s.id}>{s.code} — {s.name}</option>

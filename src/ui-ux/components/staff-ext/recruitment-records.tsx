@@ -32,7 +32,7 @@ export function RecruitmentCandidateList() {
   return <div className="space-y-4">
     {canManageRounds && <a className="text-sm underline" href={`/#/${role}/recruitment`}>Vòng tuyển dụng</a>}
     <StaffPageHeader eyebrow="Tuyển dụng" title="Hồ sơ phỏng vấn" sub="Tìm ứng viên để xem hồ sơ, hội thoại, bản ghi và kết quả phỏng vấn." />
-    <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(input.trim()); }}>
+    <form data-slot="collection-toolbar" className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(input.trim()); }}>
       <label className="grid gap-1 text-sm">Tên hoặc email ứng viên
         <input value={input} maxLength={100} onChange={event => setInput(event.target.value)} type="search"
           className="rounded-lg border bg-[var(--paper-raised)] px-3 py-2" />

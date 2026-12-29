@@ -123,6 +123,7 @@ export interface SessionWorkTask {
 }
 
 export interface SessionDetail extends SessionListItem {
+  leadInstructorName: string | null;
   overview: SessionOverviewRow | null;
   members: SessionMemberRow[];
   milestones: SessionMilestone[];
@@ -439,6 +440,7 @@ export async function getSessionDetail(id: string): Promise<SessionDetail> {
     const r = record(v);
     return {
       ...base,
+      leadInstructorName: nullable(r.leadInstructorName, string),
       overview: r.overview === null || r.overview === undefined ? null : parseOverviewRow(r.overview),
       members: array(r.members ?? [], parseMemberRow),
       milestones: array(r.milestones ?? [], parseMilestone),

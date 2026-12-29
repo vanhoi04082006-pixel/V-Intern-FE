@@ -55,7 +55,8 @@ export function AccountProfile({ user }: { user: SessionUser }) {
   const connection = useLiveAction();
 
   return <div className="space-y-5">
-    <StaffPageHeader eyebrow="Cá nhân" title="Hồ sơ & cài đặt" />
+    <StaffPageHeader eyebrow="Cá nhân" title="Hồ sơ & cài đặt" sub={user.role === "instructor" ? "Quản lý tài khoản, liên kết GitHub và chọn các thông báo muốn nhận." : undefined} />
+    <div className={user.role === "instructor" ? "grid items-start gap-5 lg:grid-cols-2" : "space-y-5"}>
     <SketchCard hover={false} className="space-y-3 p-5">
       <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-lg font-bold">{user.initials}</span><h2 className="text-xl font-bold">{principal.data?.displayName ?? user.name}</h2></div>
       <p className="break-all text-sm">{principal.data?.email ?? user.email}</p><InkBadge tone="blue">{user.title}</InkBadge>
@@ -68,6 +69,7 @@ export function AccountProfile({ user }: { user: SessionUser }) {
       {github.data?.configured && <InkButton variant="outline" disabled={connection.busy} onClick={() => void connection.run(async () => { window.location.assign(await connectGithub()); }, "Đang mở GitHub.")}>{github.data.connected ? "Kết nối lại GitHub" : "Kết nối GitHub"}</InkButton>}
       <ActionError message={connection.error} />
     </SketchCard>
+    </div>
     <SketchCard hover={false} className="space-y-3 p-5">
       <h2 className="text-lg font-bold">Tùy chọn thông báo</h2>
       {preferences.loading ? <PencilLines rows={2} /> : preferences.error ? <SectionError message={preferences.error} onRetry={preferences.reload} /> : notificationCategories.map(category => {

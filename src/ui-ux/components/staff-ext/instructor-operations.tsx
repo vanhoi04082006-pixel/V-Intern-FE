@@ -148,11 +148,11 @@ export default function InstructorOperations({ initialId, initialTab = "overview
   /* ------------------------------ render gốc ----------------------------- */
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+    <div className={role === "instructor" ? "w-full space-y-5" : "mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6"}>
       <StaffPageHeader
         eyebrow={initialId ? "Phiên thực tập · Điều phối" : "Tổ chức thực tập"}
         title={selected?.name ?? (initialId ? "Điều phối phiên" : status === "active" ? "Phiên đang chạy" : "Phiên thực tập")}
-        sub={selected ? `${selected.code} · ${statusMeta(selected.status).label} · ${selected.startDate ? formatDateTimeVN(selected.startDate) : "—"} – ${selected.endDate ? formatDateTimeVN(selected.endDate) : "—"}` : undefined}
+        sub={selected ? `${selected.code} · ${statusMeta(selected.status).label} · ${selected.startDate ? formatDateTimeVN(selected.startDate) : "—"} – ${selected.endDate ? formatDateTimeVN(selected.endDate) : "—"}` : role === "instructor" && !initialId ? "Mở một phiên để xem đội hình, công việc và tình trạng bàn giao." : undefined}
         icon={VTarget}
         actions={
           initialId ? <InkLink href={`/#/${role}/${role === "instructor" ? "sessions" : "operations"}`}>Về danh sách phiên</InkLink> : canManage && <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
@@ -209,7 +209,7 @@ export default function InstructorOperations({ initialId, initialTab = "overview
                         size="sm"
                         onClick={() => pickSession(s.id)}
                       >
-                        Điều phối
+                        {role === "instructor" && ["completed", "cancelled"].includes(s.status) ? "Xem chi tiết" : "Điều phối"}
                       </InkButton>
                     </td>
                   </tr>
@@ -229,6 +229,24 @@ export default function InstructorOperations({ initialId, initialTab = "overview
       {/* Nội dung phiên được chọn */}
       {selected && role === "instructor" ? (
         <div className="space-y-4">
+          <section aria-label="Thông tin phiên" className="instructor-panel">
+            <div className="instructor-panel-heading">
+              <div><h2 className="break-words">{selected.overview?.projectName ?? "Dự án của phiên"}</h2>
+                <p>Giảng viên phụ trách · {selected.leadInstructorName ?? (selected.leadInstructorId ? "Chưa tải được tên" : "Chưa phân công")}</p></div>
+              <InkBadge tone={statusMeta(selected.status).tone}>{statusMeta(selected.status).label}</InkBadge>
+            </div>
+            {selected.overview && <dl className="instructor-task-counts">
+              <div><dt>Sinh viên</dt><dd>{selected.overview.memberCount}</dd></div>
+              <div><dt>Sprint</dt><dd>{selected.overview.sprintCount}</dd></div>
+              <div><dt>Nhiệm vụ hoàn thành</dt><dd>{selected.overview.taskDone}/{selected.overview.taskTotal}</dd></div>
+              <div><dt>Nhiệm vụ quá hạn</dt><dd>{selected.overview.overdueTasks}</dd></div>
+            </dl>}
+            {tab === "overview" && (["completed", "cancelled"].includes(selected.status)
+              ? <div><InkButton variant="outline" onClick={() => setTab("github")}>Xem tình trạng bàn giao</InkButton></div>
+              : <div><InkButton variant="royal" onClick={() => setTab(selected.overview?.memberCount ? "sprints" : "members")}>
+                {selected.overview?.memberCount ? "Mở sprint và công việc" : "Xem đội hình và phân công"}
+              </InkButton></div>)}
+          </section>
           <SketchCard hover={false} className="p-3">
             <ChipGroup ariaLabel="Chọn khu vực điều phối" value={tab} onChange={setTab}
               options={[
@@ -238,12 +256,6 @@ export default function InstructorOperations({ initialId, initialTab = "overview
           </SketchCard>
           {tab === "overview" && <>
             <SessionSetup id={selected.id} role={role} permissions={permissions ?? []} section="overview" />
-            <div className="flex flex-wrap gap-2">
-              <InkButton variant="outline" onClick={() => setTab(selected.overview?.memberCount ? "sprints" : "members")}>
-                {selected.overview?.memberCount ? "Mở sprint và công việc" : "Xem đội hình và phân công"}
-              </InkButton>
-              <InkLink href={`/#/instructor/sprints/board/${selected.id}`}>Mở bảng sprint</InkLink>
-            </div>
             <details className="sketch-card space-y-4 p-4"><summary className="cursor-pointer font-bold">Lịch sử, mốc và tình trạng công việc</summary>
               <OverviewTab session={selected} /><MilestonesTab sessionId={selected.id} />
             </details>
@@ -297,7 +309,7 @@ export default function InstructorOperations({ initialId, initialTab = "overview
           pickSession(id);
         }}
       />
-    </main>
+    </div>
   );
 }
 

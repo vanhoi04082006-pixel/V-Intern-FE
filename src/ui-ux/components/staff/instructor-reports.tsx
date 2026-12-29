@@ -224,11 +224,11 @@ export default function InstructorReports() {
       <PageHeading
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Báo cáo"
-      />
-      <div className="flex flex-wrap gap-2">
+        sub="Tổng hợp theo dự án và phiên thực tập, rồi tải báo cáo để chia sẻ."
+      >
         <InkButton variant="royal" onClick={() => setCreateId(crypto.randomUUID())}>Tạo báo cáo</InkButton>
         <ReportSuggestionButton />
-      </div>
+      </PageHeading>
       {createId && <CreateReportDialog requestId={createId} onClose={() => setCreateId("")} onCreated={id => {
         setCreateId("");
         setDetailId(id);

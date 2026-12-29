@@ -104,26 +104,27 @@ export default function InstructorEvaluation() {
   const [tab, setTab] = useState<MainTab>("evaluations");
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="w-full space-y-5">
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Chu kỳ đánh giá"
+        sub="Lập phiếu theo tiêu chí của từng kỳ và theo dõi kết quả đã chốt."
         icon={VClipboardCheck}
       />
-      <ChipGroup
+      <div data-slot="collection-toolbar"><ChipGroup
         ariaLabel="Chọn khu vực xem"
         value={tab}
         onChange={setTab}
         options={[
           { value: "evaluations", label: "Phiếu đánh giá" },
           { value: "cycles", label: "Kỳ đánh giá" },
-          { value: "imported", label: "Review nhập ngoài" },
+          { value: "imported", label: "Đánh giá từ nguồn khác" },
         ]}
-      />
+      /></div>
       {tab === "evaluations" && <EvaluationsTab />}
       {tab === "cycles" && <CyclesTab />}
       {tab === "imported" && <ImportedTab />}
-    </main>
+    </div>
   );
 }
 

@@ -42,11 +42,38 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
   const [ref, setRef] = useState("");
   const [comment, setComment] = useState("");
   const [withdrawId, setWithdrawId] = useState<string | null>(null);
+  const instructor = role === "instructor";
+  const SpecContainer = instructor ? "details" : "section";
+
+  const submissionSection = (
+    <SketchCard hover={false} className="space-y-3 p-5">
+      <h2 className="text-lg font-bold">Bài nộp</h2>
+      {submissions.loading ? <PencilLines rows={2} /> : submissions.error ? <SectionError message={submissions.error} onRetry={submissions.reload} /> : submissions.data?.length ? submissions.data.map(entry => <article key={entry.id} className="space-y-2 rounded-lg border border-[var(--ink-faint)] p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <InkBadge tone={entry.status === 'approved' ? 'green' : ['ai_rework', 'rework'].includes(entry.status) ? 'red' : 'blue'}>{instructor && entry.status === "submitted" ? "Đã nộp" : submissionLabels[entry.status]}</InkBadge>
+          {entry.submittedAt && <time className="text-xs text-[var(--ink-soft)]" dateTime={entry.submittedAt}>{formatDateTimeVN(entry.submittedAt)}</time>}
+        </div>
+        <p className="whitespace-pre-wrap break-words">{entry.summary}</p>
+        {entry.prUrl && /^https:\/\/github\.com\//.test(entry.prUrl) && <a className="inline-flex font-semibold underline" href={entry.prUrl} target="_blank" rel="noreferrer">Mở bài nộp trên GitHub</a>}
+        {entry.headSha && <details className="text-xs"><summary className="cursor-pointer">Phiên bản bài nộp</summary><p className="break-all font-mono">{entry.headSha}</p></details>}
+        <SubmissionFeedback entry={entry} />
+        {entry.status === 'ai_rework' && entry.feedback && <p className="whitespace-pre-wrap break-words">{entry.feedback}</p>}
+        {role === "intern" && entry.headSha && entry.status !== 'withdrawn' && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
+        {role === "intern" && entry.status === "submitted" && (withdrawId === entry.id ? <div className="flex flex-wrap gap-2">
+          <InkButton variant="outline" disabled={action.busy} onClick={() => setWithdrawId(null)}>Giữ bài nộp</InkButton>
+          <InkButton variant="royal" disabled={action.busy} onClick={() => void action.run(async () => { await withdrawCode(entry.id); setWithdrawId(null); }, "Đã rút bài nộp.")}>Xác nhận rút bài</InkButton>
+        </div> : <InkButton variant="outline" onClick={() => setWithdrawId(entry.id)}>Rút bài nộp</InkButton>)}
+        {canReview && entry.status === "submitted" && <ReviewSubmission entry={entry} version={task.version} reload={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
+      </article>) : <p className="text-sm">Chưa có bài nộp.</p>}
+    </SketchCard>
+  );
 
   return <div className="space-y-5">
-    <InkLink href={role === "intern" ? "/intern/work" : role === "admin" ? "/admin/tasks" : "/instructor/tasks"}>{role === "instructor" ? "Về danh sách chấm bài" : "Quay lại công việc"}</InkLink>
-    <StaffPageHeader eyebrow={task.code} title={task.title} sub={statusLabels[task.status]} />
+    <InkLink href={role === "intern" ? "/intern/work" : role === "admin" ? "/admin/tasks" : "/#/instructor/grading"}>{role === "instructor" ? "Về danh sách chấm bài" : "Quay lại công việc"}</InkLink>
+    <StaffPageHeader eyebrow={task.code} title={task.title} sub={[task.sprint?.name, statusLabels[task.status]].filter(Boolean).join(" · ")} />
+    {instructor && submissionSection}
     <SketchCard hover={false} className="space-y-3 p-5">
+      {instructor && <h2 className="text-lg font-extrabold">Công việc được giao</h2>}
       <p className="whitespace-pre-wrap">{task.description ?? "Chưa có mô tả."}</p>
       <p className="text-sm">Tiến độ {task.progress}%{task.dueDate && ` · Hạn ${formatDateTimeVN(task.dueDate)}`}</p>
       {role === "intern" && task.status === "todo" && <InkButton variant="royal" disabled={action.busy} onClick={() => void action.run(() => updateOwnTask(id, { status: "doing", expectedVersion: task.version }), "Đã bắt đầu công việc.")}>Bắt đầu công việc</InkButton>}
@@ -55,9 +82,10 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
         <InkButton type="submit" variant="royal" disabled={action.busy}>Lưu tiến độ</InkButton>
       </form>}
     </SketchCard>
-    {spec.error ? <SectionError message={spec.error} onRetry={spec.reload} /> : spec.data && <SketchCard hover={false} className="space-y-4 p-5">
+    {spec.error ? <SectionError message={spec.error} onRetry={spec.reload} /> : spec.data && <SpecContainer className="sketch-card space-y-4 p-5">
+      {instructor && <summary className="cursor-pointer text-lg font-extrabold">Tài liệu nhiệm vụ</summary>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">Tài liệu nhiệm vụ</h2>
+        {!instructor && <h2 className="text-lg font-bold">Tài liệu nhiệm vụ</h2>}
         {spec.data.blocked && <InkBadge tone="amber">Đang chờ nhiệm vụ phụ thuộc</InkBadge>}
       </div>
       <p className="text-xs font-semibold">
@@ -87,7 +115,7 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
         {spec.data.dependencies.map(item => <div key={item.taskId}><InkLink href={`/${role}/${role === "intern" ? "work" : "tasks"}/${item.taskId}`}>{item.code} · {item.title}</InkLink></div>)}
       </div>}
       {role === "intern" && <InkLink href="/intern/project">Đọc đề bài và quy chuẩn dự án</InkLink>}
-    </SketchCard>}
+    </SpecContainer>}
     {canManage && <ManageTask task={task} returnPath={role === "admin" ? "/admin/tasks" : "/instructor/sprints"} reload={() => { reloadTask(); history.reload(); }} />}
     <ActionError message={action.error} />
     {role === "intern" && task.status === "doing" && <SketchCard hover={false} className="p-5">
@@ -103,23 +131,7 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
         <InkButton type="submit" variant="royal" className="w-fit" disabled={action.busy || !summary.trim()}>Nộp bài</InkButton>
       </form>
     </SketchCard>}
-    <SketchCard hover={false} className="space-y-3 p-5">
-      <h2 className="text-lg font-bold">Bài nộp</h2>
-      {submissions.loading ? <PencilLines rows={2} /> : submissions.error ? <SectionError message={submissions.error} onRetry={submissions.reload} /> : submissions.data?.length ? submissions.data.map(entry => <article key={entry.id} className="space-y-2 rounded-lg border border-[var(--ink-faint)] p-4">
-        <InkBadge tone={entry.status === 'approved' ? 'green' : ['ai_rework', 'rework'].includes(entry.status) ? 'red' : 'blue'}>{submissionLabels[entry.status]}</InkBadge>
-        <p className="whitespace-pre-wrap break-words">{entry.summary}</p>
-        {entry.prUrl && /^https:\/\/github\.com\//.test(entry.prUrl) && <a className="inline-flex font-semibold underline" href={entry.prUrl} target="_blank" rel="noreferrer">Mở bài nộp trên GitHub</a>}
-        {entry.headSha && <details className="text-xs"><summary className="cursor-pointer">Phiên bản bài nộp</summary><p className="break-all font-mono">{entry.headSha}</p></details>}
-        <SubmissionFeedback entry={entry} />
-        {entry.status === 'ai_rework' && entry.feedback && <p className="whitespace-pre-wrap break-words">{entry.feedback}</p>}
-        {role === "intern" && entry.headSha && entry.status !== 'withdrawn' && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
-        {role === "intern" && entry.status === "submitted" && (withdrawId === entry.id ? <div className="flex flex-wrap gap-2">
-          <InkButton variant="outline" disabled={action.busy} onClick={() => setWithdrawId(null)}>Giữ bài nộp</InkButton>
-          <InkButton variant="royal" disabled={action.busy} onClick={() => void action.run(async () => { await withdrawCode(entry.id); setWithdrawId(null); }, "Đã rút bài nộp.")}>Xác nhận rút bài</InkButton>
-        </div> : <InkButton variant="outline" onClick={() => setWithdrawId(entry.id)}>Rút bài nộp</InkButton>)}
-        {canReview && entry.status === "submitted" && <ReviewSubmission entry={entry} version={task.version} reload={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
-      </article>) : <p className="text-sm">Chưa có bài nộp.</p>}
-    </SketchCard>
+    {!instructor && submissionSection}
     <div className="grid gap-4 lg:grid-cols-2">
       <SketchCard hover={false} className="space-y-3 p-5">
         <h2 className="text-lg font-bold">Trao đổi</h2>

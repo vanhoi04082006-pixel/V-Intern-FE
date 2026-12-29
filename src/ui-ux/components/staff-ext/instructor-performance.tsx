@@ -76,10 +76,11 @@ export default function InstructorPerformance() {
   const selected = selectedId ?? data?.items[0]?.userId ?? null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+    <div className="w-full space-y-5">
       <StaffPageHeader
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Hiệu suất sinh viên"
+        sub="Chọn sinh viên để đối chiếu tiến độ, điểm đã ghi nhận và công việc quá hạn."
         icon={VTrend}
       />
 
@@ -99,10 +100,10 @@ export default function InstructorPerformance() {
           <SketchCard hover={false} className="overflow-hidden p-0">
             <div className="flex items-center gap-2 border-b-2 border-dashed border-[color-mix(in_srgb,var(--ink)_16%,transparent)] px-3 py-2.5">
               <VTrophy size={15} className="text-[var(--royal)]" />
-              <p className="text-[0.8rem] font-bold">Xếp hạng ({data.total.toLocaleString("vi-VN")} SV)</p>
+              <h2 className="text-sm font-extrabold">Xếp hạng · {data.total.toLocaleString("vi-VN")} sinh viên</h2>
             </div>
-            <div className="max-h-96 overflow-y-auto">
-              <table className="w-full text-left text-sm">
+            <div className="max-h-96 overflow-auto" role="region" aria-label="Bảng xếp hạng sinh viên" tabIndex={0}>
+              <table className="w-full min-w-[24rem] text-left text-sm">
                 <thead className="sticky top-0 z-10 bg-[var(--paper-raised)]">
                   <tr className="font-geist-mono text-[0.6rem] uppercase tracking-[0.14em] text-[var(--ink-soft)]">
                     <th className="px-2.5 py-2">#</th>
@@ -118,7 +119,6 @@ export default function InstructorPerformance() {
                     return (
                       <tr
                         key={row.userId}
-                        onClick={() => setSelectedId(row.userId)}
                         className={cn(
                           "cursor-pointer border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_14%,transparent)] transition-colors hover:bg-[var(--blue-mist)]",
                           active && "bg-[var(--blue-mist)]",
@@ -128,7 +128,7 @@ export default function InstructorPerformance() {
                           {row.rank !== null ? row.rank.toLocaleString("vi-VN") : "—"}
                         </td>
                         <td className="px-2.5 py-2.5">
-                          <p className="font-bold leading-tight">{row.displayName}</p>
+                          <button type="button" className="focus-ink cursor-pointer text-start font-bold leading-tight underline decoration-[var(--royal)] underline-offset-4" onClick={() => setSelectedId(row.userId)} aria-pressed={active}>{row.displayName}</button>
                           {row.primaryProjectName && (
                             <p className="text-[0.64rem] text-[var(--ink-soft)]">{row.primaryProjectName}</p>
                           )}
@@ -159,7 +159,7 @@ export default function InstructorPerformance() {
           {selected && <InternDetailPanel userId={selected} />}
         </div>
       )}
-    </main>
+    </div>
   );
 }
 

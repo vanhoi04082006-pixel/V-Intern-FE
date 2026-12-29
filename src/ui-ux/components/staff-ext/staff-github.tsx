@@ -122,6 +122,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
       <StaffPageHeader
         eyebrow="CÁ NHÂN · TÍCH HỢP GIT"
         title="Liên kết GitHub"
+        sub="Dùng tài khoản GitHub để nhận quyền vào kho mã và xem hoạt động của phiên thực tập."
       />
 
       {statusQ.loading && (
@@ -166,15 +167,11 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                       @{status.login ?? "—"}
                     </dd>
                   </div>
-                  <div className="grid gap-1 sm:flex sm:gap-2">
-                    <dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">GitHub ID</dt>
-                    <dd className="text-[var(--ink-soft)]">{status.githubUserId ?? "—"}</dd>
-                  </div>
+                  <div className="grid gap-1 sm:flex sm:gap-2"><dt className="font-semibold text-[var(--ink-soft)] sm:w-28 sm:shrink-0">Trang cá nhân</dt><dd>{status.login ? <a className="font-semibold underline" href={`https://github.com/${encodeURIComponent(status.login)}`} target="_blank" rel="noreferrer">Mở trên GitHub</a> : "—"}</dd></div>
                 </dl>
               ) : (
                 <p className="mt-2 max-w-lg text-[0.82rem] leading-relaxed text-[var(--ink-soft)]">
-                  {repositoryAdmin ? 'Liên kết GitHub và chọn làm tài khoản chung để tạo kho mã, gửi lời mời cho phiên thực tập. Cần quyền ' : 'Liên kết danh tính GitHub để nhận lời mời và đối chiếu hoạt động trong phiên thực tập. Cần quyền '}
-                  <b>{repositoryAdmin ? 'public_repo và read:user' : 'read:user'}</b>.
+                  {repositoryAdmin ? 'Liên kết GitHub rồi chọn tài khoản chung để tạo kho mã và gửi lời mời vào phiên thực tập.' : 'Đăng nhập đúng tài khoản bạn dùng trong các kho mã của phiên, rồi xác nhận kết nối trên GitHub.'}
                 </p>
               )}
               {!status.configured && <p role="status" className="mt-3 text-sm text-[var(--warning)]">Quản trị viên cần hoàn tất cấu hình GitHub OAuth trên máy chủ trước khi kết nối.</p>}
@@ -184,7 +181,7 @@ export default function StaffGithub({ repositoryAdmin = false }: { repositoryAdm
                   role="alert"
                   className="mt-3 rounded-[10px] border-2 border-dashed border-[color-mix(in_srgb,var(--warning)_55%,transparent)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-3 text-[0.78rem] font-semibold leading-relaxed"
                 >
-                  Token đã hết hiệu lực. Chọn Kết nối lại để cấp lại quyền GitHub.
+                  Quyền truy cập đã hết hạn. Chọn Kết nối lại để cấp lại quyền trên GitHub.
                 </p>
               )}
             </div>

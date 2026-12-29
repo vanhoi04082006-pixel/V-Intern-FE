@@ -195,7 +195,7 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   const workspace = useWorkspaceRoute();
-  if (workspace?.role === "admin") return <StaffPageHeader eyebrow={eyebrow} title={title} sub={sub} actions={children} />;
+  if (workspace?.role === "admin" || workspace?.role === "instructor") return <StaffPageHeader eyebrow={eyebrow} title={title} sub={sub} actions={children} />;
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="flex min-w-0 items-start gap-3.5">
