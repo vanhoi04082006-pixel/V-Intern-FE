@@ -5,7 +5,7 @@ import { InternWorkspace } from "../intern-workspace";
 import { active, principal, waiting } from "@/test/nest-fixtures";
 import { clearSession, setSession } from "@/lib/auth/session";
 let path = "/intern/notifications";
-let workspace: typeof waiting & { hasAssignmentHistory?: boolean } = waiting;
+let workspace: typeof waiting & { hasAssignmentHistory?: boolean; orientationPending?: boolean } = waiting;
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({
   usePathname: () => path,
@@ -35,6 +35,15 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe("one lifecycle-aware intern shell", () => {
+  it("shows the rules quiz link when a student visits a protected route before passing it", async () => {
+    path = "/intern/project";
+    workspace = { ...waiting, orientationPending: true };
+    const project = vi.fn(() => <h1>Dữ liệu dự án</h1>);
+    render(<InternEntry>{project}</InternEntry>);
+    expect(await screen.findByRole("heading", { name: "Bạn cần hoàn thành trắc nghiệm nội quy" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Làm bài trắc nghiệm" })).toHaveAttribute("href", "/intern");
+    expect(project).not.toHaveBeenCalled();
+  });
   it('shows results and history after an assignment ends instead of telling the student they are awaiting their first project', async () => {
     path = '/intern'; workspace = { ...waiting, hasAssignmentHistory: true };
     render(<InternWorkspace />);

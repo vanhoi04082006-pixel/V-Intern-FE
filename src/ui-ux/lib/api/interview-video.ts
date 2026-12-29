@@ -1,26 +1,11 @@
 import { request } from '@/lib/api/client';
 import { array, boolean, invalid, nullable, number, oneOf, record, string } from '@/lib/api/parse';
 
-const parseObservationPolicy = (value: Record<string, unknown>) => ({
-  requireVisibleHands: value.requireVisibleHands === undefined ? false : boolean(value.requireVisibleHands),
-});
-
 export function getInterviewVideoPolicy(signal?: AbortSignal) {
   return request('/recruitment/me/interview-video-policy', raw => {
     const value = record(raw);
-    return { enabled: boolean(value.enabled), retentionDays: number(value.retentionDays), ...parseObservationPolicy(value) };
+    return { enabled: boolean(value.enabled), retentionDays: number(value.retentionDays) };
   }, { signal });
-}
-
-export function getMeetingObservationPolicy(signal?: AbortSignal) {
-  return request('/recruitment/meeting-observation-policy', raw => parseObservationPolicy(record(raw)), { signal });
-}
-
-export function updateMeetingObservationPolicy(requireVisibleHands: boolean) {
-  return request('/recruitment/meeting-observation-policy', raw => parseObservationPolicy(record(raw)), {
-    method: 'PATCH',
-    body: { requireVisibleHands },
-  });
 }
 
 export function uploadInterviewVideo(sessionId: string, segmentId: string, bytes: Blob, signal: AbortSignal) {

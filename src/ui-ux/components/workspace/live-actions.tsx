@@ -40,7 +40,7 @@ export function ActionError({ message }: { message: string | null }) {
 }
 
 export function InkLink({ className, ...props }: React.ComponentPropsWithoutRef<"a"> & { href: string }) {
-  return <a {...props} className={cn("focus-ink inline-flex min-h-11 w-fit items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-4 text-sm font-bold hover:bg-[var(--blue-mist)]", className)} />;
+  return <a data-slot="ink-link" {...props} className={cn("focus-ink inline-flex min-h-11 w-fit items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-4 text-sm font-bold hover:bg-[var(--blue-mist)]", className)} />;
 }
 
 export const selectStyle = "focus-ink min-h-11 rounded-lg border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-3 py-2 text-sm";

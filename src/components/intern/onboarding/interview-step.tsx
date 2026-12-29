@@ -48,7 +48,7 @@ export function InterviewStep() {
   if (!interview && profile.interviewSchedule) return <ScheduledInterview/>;
   if (evaluating) return (
     <section className="sketch-card mx-auto max-w-xl p-10 text-center" aria-busy="true">
-      <div role="status" aria-label="AI đang chấm bài" aria-live="polite">
+      <div role="status" aria-label="Đang chấm bài phỏng vấn" aria-live="polite">
         <Sparkles
           size={48}
           animation="blink"
@@ -99,7 +99,7 @@ export function InterviewStep() {
           {/* v3: tem chương mono của bước 3 — nhãn mục lục phía trên tiêu đề. */}
           <p className="eyebrow mb-1.5">PHỎNG VẤN</p>
           <h1 className="text-page font-bold text-foreground">
-            Phỏng vấn cùng AI Recruiter
+            Phỏng vấn cùng người phỏng vấn ảo
           </h1>
           <p className="mt-2 text-body text-muted-foreground">
             {(profile.selectedRole === session.roleCode ? profile.selectedRoleLabel : null) ?? roleLabel(session.roleCode)} · Lần {session.attemptNumber} ·{" "}

@@ -22,6 +22,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { SystemIcon } from "@/ui-ux/components/icons/system-icons";
 import {
   VBot,
   VCheck,
@@ -48,12 +49,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui-ux/components/ui/dialog";
-import { AdminOrientation } from "@/ui-ux/components/workspace/orientation";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { useApp } from "@/ui-ux/lib/store";
 import { AdminIntegrations } from './admin-integrations';
-import { AiOperationsPanel } from '@/components/admin/ai-operations';
-import { MeetingObservationSettings } from './meeting-observation-settings';
+import { AiOperationsPanel, OperationsTools } from '@/components/admin/ai-operations';
+import { AiSourcePanel } from '@/components/admin/ai-source-panel';
 import { aiConfigurationLabel, repositoryStatus, webhookStatus } from './admin-status';
 import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import {
@@ -86,15 +86,6 @@ import {
 
 const OK_TONE = "green";
 const BAD_TONE = "red";
-
-const AI_STAT_TONE: Record<string, string> = {
-  succeeded: "green",
-  success: "green",
-  failed: "red",
-  timeout: "red",
-  running: "blue",
-  queued: "neutral",
-};
 
 const MAIL_STATUS_META: Record<string, { label: string; tone: string }> = {
   accepted: { label: "Máy chủ đã tiếp nhận", tone: "green" },
@@ -164,9 +155,8 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" } = {}) {
+export default function AdminSystem({ initialTab = "status" }: { initialTab?: "status" | "infra" | "config" | "mail" | "maintenance" } = {}) {
   const navigate = useApp((s) => s.navigate);
-  const settingsPermissions = useApp((s) => s.user?.permissions);
   const [sysTab, setSysTab] = useState(initialTab);
   const githubCallback = useApp((s) => s.githubCallback);
   const clearGithubCallback = useApp((s) => s.clearGithubCallback);
@@ -174,9 +164,10 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
   /* ============================ TAB: TRẠNG THÁI =========================== */
 
   const [statusVersion, setStatusVersion] = useState(0);
+  const showStatus = sysTab === "status" || sysTab === "infra";
   const statusQ = useApi(
-    () => (sysTab === "status" ? getSystemStatus() : Promise.resolve(null)),
-    [sysTab, statusVersion],
+    () => (showStatus ? getSystemStatus() : Promise.resolve(null)),
+    [showStatus, statusVersion],
   );
   const status = statusQ.data ?? null;
 
@@ -191,7 +182,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
     }
     const timer = window.setTimeout(() => {
       setStatusVersion((v) => v + 1);
-      setSysTab("status");
+      setSysTab("infra");
       clearGithubCallback();
     }, 0);
     return () => window.clearTimeout(timer);
@@ -364,10 +355,10 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
     <div>
       <StaffPageHeader
         eyebrow="Quản trị · vận hành"
-        title="Vận hành & Cấu hình"
+        title="Vận hành & Cấu hình AI"
         icon={VSettings}
         actions={
-          sysTab === "status" ? (
+          showStatus ? (
             <InkButton
               variant="outline"
               size="sm"
@@ -380,14 +371,16 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
       />
 
       {/* Tab switch */}
-      <SketchCard hover={false} className="mb-4 p-4">
+      <SketchCard hover={false} className="mb-4 p-3">
         <ChipGroup
+          className="admin-system-tabs"
           ariaLabel="Chọn phân mục vận hành"
           options={[
-            { value: "status", label: "Trạng thái" },
-            { value: "infra", label: "Kho mã & Hợp đồng" },
-            { value: "config", label: "Cấu hình" },
-            { value: "mail", label: "Thư điện" },
+            { value: "status", label: "Trạng thái", icon: <SystemIcon name="status" size={17} /> },
+            { value: "infra", label: "Kho mã và máy chấm", icon: <SystemIcon name="github" size={17} /> },
+            { value: "config", label: "Cấu hình AI", icon: <SystemIcon name="ai" size={17} /> },
+            { value: "mail", label: "Email", icon: <SystemIcon name="mail" size={17} /> },
+            { value: "maintenance", label: "Bảo trì", icon: <SystemIcon name="maintenance" size={17} /> },
           ]}
           value={sysTab}
           onChange={setSysTab}
@@ -521,89 +514,32 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                 </SketchCard>
               </div>
 
-              {/* Số liệu hệ thống */}
-              <SketchCard hover={false} className="p-5">
-                <p className="text-sm font-extrabold text-[var(--ink)]">Số liệu hiện tại</p>
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-                  <MiniStat label="Người dùng" value={status.counts.users} />
-                  <MiniStat label="Phiên đang chạy" value={status.counts.activeSessions} />
-                  <MiniStat label="Câu hỏi hoạt động" value={status.counts.activeQuestions} />
-                  <MiniStat label="Mẫu dự án" value={status.counts.activeTemplates} />
-                  <MiniStat label="Migration" value={status.counts.migrations} />
-                  <MiniStat label="Review đang chạy" value={status.counts.runningReviews} />
+              <details className="rounded-xl border border-[var(--ink)]/20 p-4">
+                <summary className="focus-ink cursor-pointer font-semibold">Thông tin kỹ thuật</summary>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <MiniStat label="Cập nhật cơ sở dữ liệu đã áp dụng" value={status.counts.migrations} />
+                  <MiniStat label="Bài nộp đang được chấm" value={status.counts.runningReviews} />
                 </div>
-              </SketchCard>
+              </details>
 
-              <AdminIntegrations integrations={status.integrations} refreshKey={statusVersion} onManageGithub={() => navigate("github")} />
-
-              {/* AI 24 giờ qua */}
-              <SketchCard hover={false} className="overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] px-4 py-3">
-                  <p className="text-sm font-extrabold text-[var(--ink)]">AI 24 giờ qua</p>
-                  <InkBadge tone="neutral" className="tabular !text-[0.65rem]">
-                    {status.aiLast24Hours.length} nhóm tính năng
-                  </InkBadge>
-                </div>
-                {status.aiLast24Hours.length === 0 ? (
-                  <EmptyState
-                    icon={VBot}
-                    title="Chưa có lượt gọi AI nào trong 24 giờ ✎"
-                    note="Thống kê cập nhật liên tục theo từng tính năng."
-                  />
-                ) : (
-                  <div className="max-h-96 overflow-y-auto">
-                    <table className="ink-table min-w-[560px]">
-                      <thead>
-                        <tr>
-                          <th>Tính năng</th>
-                          <th>Trạng thái</th>
-                          <th>Số lượt</th>
-                          <th>Trễ trung bình</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {status.aiLast24Hours.map((row, idx) => (
-                          <tr key={`${row.feature}-${row.status}-${idx}`} className="sticker-pop">
-                            <td className="font-mono text-[0.72rem] font-bold text-[var(--ink)]">
-                              {row.feature}
-                            </td>
-                            <td>
-                              <InkBadge
-                                tone={AI_STAT_TONE[row.status] ?? "neutral"}
-                                dot
-                                className="!text-[0.62rem]"
-                              >
-                                {row.status}
-                              </InkBadge>
-                            </td>
-                            <td className="tabular text-sm font-bold">
-                              {row.count.toLocaleString("vi-VN")}
-                            </td>
-                            <td className="tabular text-sm text-[var(--ink-soft)]">
-                              {row.averageLatencyMs != null
-                                ? `${row.averageLatencyMs.toLocaleString("vi-VN")} ms`
-                                : "—"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </SketchCard>
             </>
           ) : null}
         </div>
       )}
+      {sysTab === "maintenance" && <OperationsTools />}
 
       {/* ======================= TAB: KHO MÃ & HỢP ĐỒNG ===================== */}
       {sysTab === "infra" && (
         <div className="space-y-4">
+          {status ? <AdminIntegrations integrations={status.integrations} refreshKey={statusVersion} onManageGithub={() => navigate("github")}
+            onRecheck={() => setStatusVersion(current => current + 1)} />
+            : statusQ.error ? <SectionError message="Chưa tải được trạng thái kết nối." onRetry={statusQ.reload} />
+              : <p role="status">Đang kiểm tra kết nối…</p>}
           {/* Repositories */}
           <SketchCard hover={false} className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] px-4 py-3">
               <p className="text-sm font-extrabold text-[var(--ink)]">
-                Kho mã phiên thực tập (repositories)
+                Kho mã của các phiên
               </p>
               <InkBadge tone="neutral" className="tabular !text-[0.65rem]">
                 {reposQ.data?.total ?? repos.length} repo
@@ -686,7 +622,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
           <SketchCard hover={false} className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-extrabold text-[var(--ink)]">Hợp đồng chấm điểm</p>
+                <p className="text-sm font-extrabold text-[var(--ink)]">Bộ kiểm thử chấm bài</p>
                 {contracts && (
                   <InkBadge tone={contracts.valid ? OK_TONE : BAD_TONE} dot className="!text-[0.65rem]">
                     {contracts.valid ? "Hợp lệ" : "Không hợp lệ"}
@@ -709,25 +645,27 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               </div>
             ) : contracts ? (
               <>
-                <p className="px-4 pt-3 text-[0.74rem] leading-snug text-[var(--ink-soft)]">
-                  Nguồn: {contracts.source}
-                  {contracts.checkedAt ? ` · kiểm tra ${formatDateTimeVN(contracts.checkedAt)}` : ""}
+                <p className="px-4 py-3 text-sm text-[var(--ink-soft)]">
+                  {contracts.contracts.length} bộ kiểm thử đã được máy chủ ghi nhận.
+                  {contracts.checkedAt ? ` Kiểm tra lúc ${formatDateTimeVN(contracts.checkedAt)}.` : ""}
                 </p>
+                <details className="border-t border-[var(--ink)]/20 px-4 py-3">
+                  <summary className="focus-ink cursor-pointer text-sm font-semibold">Xem danh sách và mã đối chiếu</summary>
                 {contracts.error && (
                   <p className="px-4 pt-1.5 font-mono text-[0.72rem] font-bold text-[var(--danger)]">
                     {contracts.error}
                   </p>
                 )}
-                <div className="max-h-96 overflow-y-auto">
+                <div className="mt-3 max-h-96 overflow-auto">
                   <table className="ink-table min-w-[920px]">
                     <thead>
                       <tr>
-                        <th>Key</th>
-                        <th>Suite</th>
-                        <th>Digest</th>
+                        <th>Mã công việc</th>
+                        <th>Bộ kiểm thử</th>
+                        <th>Mã đối chiếu</th>
                         <th>Trạng thái</th>
                         <th>Vấn đề</th>
-                        <th>Operator niêm phong</th>
+                        <th>Phiên bản đã xác nhận</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -789,18 +727,30 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                     </tbody>
                   </table>
                 </div>
+                </details>
               </>
             ) : null}
           </SketchCard>
 
           {/* Kiểm tra hợp đồng đơn lẻ */}
-          <SketchCard hover={false} className="p-5">
-            <p className="text-sm font-extrabold text-[var(--ink)]">Kiểm tra hợp lệ hợp đồng</p>
+          <SketchCard hover={false} className="p-4">
+            <details>
+            <summary className="focus-ink cursor-pointer text-sm font-extrabold">Đối chiếu tệp bộ kiểm thử</summary>
             <p className="mt-1 text-[0.78rem] text-[var(--ink-soft)]">
-              Dán nội dung hợp đồng (chuỗi JSON, tối đa 400.000 ký tự) để đối chiếu với suite đã niêm
-              phong — không ghi gì cả.
+              Chọn tệp JSON do người vận hành cung cấp để kiểm tra tệp có khớp bộ đang dùng.
             </p>
             <div className="mt-3 space-y-3">
+              <label className="block text-sm font-semibold">Chọn tệp JSON
+                <input type="file" accept=".json,application/json" className="mt-1 block max-w-full text-sm" onChange={async event => {
+                  const file = event.currentTarget.files?.[0];
+                  setValidateResult(null);
+                  setValidateText("");
+                  if (!file) return;
+                  if (file.size > 400_000) { toast.error("Tệp vượt giới hạn 400 KB."); return; }
+                  try { setValidateText(await file.text()); } catch { toast.error("Không đọc được tệp."); }
+                }} />
+              </label>
+              <details><summary className="cursor-pointer text-sm">Nhập nội dung thủ công</summary>
               <SketchTextarea
                 aria-label="Nội dung hợp đồng cần kiểm tra"
                 rows={5}
@@ -809,6 +759,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                 placeholder='{"key":"LEARN-NOTES-V1:...","digest":"a558..."}'
                 className="font-mono text-[0.75rem]"
               />
+              </details>
               <InkButton variant="royal" size="sm" disabled={validateBusy} onClick={submitValidate}>
                 <VShield size={14} /> {validateBusy ? "Đang kiểm tra…" : "Kiểm tra hợp lệ"}
               </InkButton>
@@ -861,6 +812,7 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
                 </div>
               )}
             </div>
+            </details>
           </SketchCard>
         </div>
       )}
@@ -868,10 +820,11 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
       {/* ============================= TAB: CẤU HÌNH ========================= */}
       {sysTab === "config" && (
         <div className="space-y-4">
-          <AdminOrientation />
-          {settingsPermissions?.includes("settings.read") && <MeetingObservationSettings canUpdate={settingsPermissions.includes("settings.update")} />}
-          {/* Cấu hình AI */}
+          <AiSourcePanel />
           <AiOperationsPanel />
+          <details className="rounded-xl border border-[var(--ink)]/25 bg-[var(--paper-raised)] p-4">
+            <summary className="focus-ink cursor-pointer rounded font-bold">Cài đặt kỹ thuật và cấu hình máy chủ</summary>
+            <div className="mt-3 space-y-4">
           <SketchCard hover={false} className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-extrabold text-[var(--ink)]">Cấu hình AI runtime</p>
@@ -902,8 +855,8 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               <div className="mt-4">
                 <SectionError message={aiQ.error} onRetry={aiQ.reload} />
               </div>
-            ) : ai && ['shopaikey','ollama','mock'].includes(ai.provider ?? '') ? (
-              <p className="mt-4 text-sm text-[var(--ink-soft)]">Provider {ai.provider} dùng cấu hình triển khai riêng. Kiểm tra AI local và model map theo agent trong cấu hình môi trường; biểu mẫu Gemini không áp dụng cho provider này.</p>
+            ) : ai && (ai.source === "administrator_choice" || ['shopaikey','ollama','mock','openai','compatible'].includes(ai.provider ?? '')) ? (
+              <p className="mt-4 text-sm text-[var(--ink-soft)]">Xem và chỉnh dịch vụ đang dùng ở phần Dịch vụ AI bên trên.</p>
             ) : ai ? (
               <>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -1052,6 +1005,8 @@ export default function AdminSystem({ initialTab = "status" }: { initialTab?: "s
               </div>
             )}
           </SketchCard>
+            </div>
+          </details>
         </div>
       )}
 

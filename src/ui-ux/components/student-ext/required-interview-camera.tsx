@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InkButton } from '@/ui-ux/components/notebook/reveal';
 
-export function useRequiredInterviewCamera(enabled: boolean) {
+export function useRequiredInterviewCamera(enabled: boolean, onDevicePermission?: () => () => void) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +27,7 @@ export function useRequiredInterviewCamera(enabled: boolean) {
     const own = ++generation.current;
     setError(null);
     setPending(true);
+    const finishPermission = onDevicePermission?.();
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
         width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 24 },
@@ -48,13 +49,13 @@ export function useRequiredInterviewCamera(enabled: boolean) {
     } catch {
       if (own === generation.current) setError('Chưa truy cập được camera. Hãy cấp quyền camera rồi thử lại.');
     } finally {
+      finishPermission?.();
       if (own === generation.current) { busy.current = false; setPending(false); }
     }
   }
 
   return { stream: enabled && stream?.getVideoTracks().some(track => track.readyState === 'live') ? stream : null, pending, error, start };
 }
-
 export function RequiredCameraGate({ pending, error, start, videoPolicy, videoError, reloadPolicy, onExit }: ReturnType<typeof useRequiredInterviewCamera> & {
   videoPolicy: { enabled: boolean; retentionDays: number } | null;
   videoError: string | null;
@@ -82,16 +83,4 @@ export function InterviewCameraPreview({ stream, compact = false }: { stream: Me
   }, [stream]);
   return <video ref={attach} autoPlay muted playsInline aria-label="Camera phỏng vấn"
     className={compact ? 'aspect-video w-40 rounded-lg bg-black object-contain' : 'aspect-video min-h-56 w-full rounded-lg bg-black object-contain'} />;
-}
-
-export function MeetingFramingGate({ stream, onConfirm, onBack }: { stream: MediaStream; onConfirm(): void; onBack(): void }) {
-  return <section aria-labelledby="meeting-framing-heading" className="mx-auto max-w-3xl space-y-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper)] p-4">
-    <h2 id="meeting-framing-heading" className="text-lg font-extrabold">Căn khung hình trước khi vào meeting</h2>
-    <p className="text-sm">Đặt điện thoại sang một bên. Lùi hoặc chỉnh camera để thấy rõ mặt và cả hai tay khi bạn đặt tay trên bàn.</p>
-    <InterviewCameraPreview stream={stream} />
-    <div className="flex flex-wrap gap-2">
-      <InkButton size="sm" onClick={onConfirm}>Tôi đã đặt cả hai tay trong khung hình</InkButton>
-      <InkButton size="sm" variant="outline" onClick={onBack}>Về chế độ chat</InkButton>
-    </div>
-  </section>;
 }

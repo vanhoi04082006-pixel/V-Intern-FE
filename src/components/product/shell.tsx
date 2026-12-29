@@ -102,7 +102,7 @@ const menus: Record<ProductRole, NavGroup[]> = {
       heading: "Dự án & đánh giá",
       items: [
         ["projects", "Thư viện dự án"],
-        ["evaluations", "Đánh giá AI"],
+        ["evaluations", "Đánh giá sinh viên"],
         ["performance", "Hiệu suất thành viên"],
       ],
     },
@@ -127,8 +127,6 @@ const menus: Record<ProductRole, NavGroup[]> = {
       heading: "Con người",
       items: [
         ["users", "Người dùng"],
-        ["roles", "Vai trò & quyền"],
-        ["groups", "Nhóm người dùng"],
       ],
     },
     {
@@ -142,7 +140,6 @@ const menus: Record<ProductRole, NavGroup[]> = {
         ["career-roles", "Thư viện nghề nghiệp"],
         ["recruitment-rounds", "Hồ sơ CV & lịch tuyển"],
         ["knowledge", "Kho tri thức Agent"],
-        ["catalogs", "Danh mục dùng chung"],
       ],
     },
     {

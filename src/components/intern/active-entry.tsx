@@ -374,7 +374,7 @@ export function ActiveEntry({ workspace }: { workspace: InternWorkspace }) {
             <IconBot size={20} aria-hidden="true" />
             <div>
               <strong>Đang gặp một nút thắt?</strong>
-              <p>Cùng AI Mentor tìm hướng giải quyết cho nhiệm vụ hiện tại.</p>
+              <p>Trao đổi với trợ lý học tập để tìm cách làm bài.</p>
             </div>
           </Link>
         </div>

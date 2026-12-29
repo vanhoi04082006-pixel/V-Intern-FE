@@ -4,9 +4,11 @@ import { commandCvProcessing,getCvProcessingDetail,prioritizeCvProcessing } from
 import { useResource } from '@/lib/api/use-resource';
 import { ErrorState,LoadingState } from '@/components/shared/data-state';
 import { InkButton } from '@/ui-ux/components/notebook/reveal';
+import { StaffPageHeader } from '@/ui-ux/components/staff/staff-kit';
+import { InkBadge, SketchCard } from '@/ui-ux/components/notebook/ui';
 
 export const cvDate=(date:string|null)=>date?new Date(date).toLocaleString('vi-VN'):'Chưa có dữ liệu';
-const cvStates:Record<string,string>={unverified:'Chưa xác minh',queued:'Đang chờ',waiting_for_ai:'Chờ AI khả dụng',analyzing:'Đang xử lý',retry_wait:'Chờ thử lại',needs_information:'Cần bổ sung',waitlisted:'Danh sách chờ',booked:'Đã xếp lịch',cv_rejected:'CV dưới ngưỡng',failed:'Thất bại',cancelled:'Đã hủy',deferred:'Tạm hoãn'};
+const cvStates:Record<string,string>={unverified:'Chờ xác minh email',queued:'Chờ phân tích CV',waiting_for_ai:'Chờ kết nối dịch vụ phân tích',analyzing:'Đang phân tích CV',retry_wait:'Chờ xử lý lại',needs_information:'Cần bổ sung',waitlisted:'Danh sách chờ',booked:'Đã xếp lịch',cv_rejected:'CV dưới ngưỡng',failed:'Lỗi xử lý',cancelled:'Đã hủy',deferred:'Tạm hoãn'};
 export const cvState=(state:string)=>cvStates[state]??state;
 const cvErrors: Record<string, string> = {
  AI_PROVIDER_TIMEOUT: 'AI không phản hồi trong thời hạn',
@@ -14,12 +16,17 @@ const cvErrors: Record<string, string> = {
  AI_PROVIDER_RATE_LIMITED: 'Dịch vụ AI đang giới hạn số yêu cầu',
  AI_INVALID_RESPONSE: 'Kết quả AI không đúng định dạng',
  WAITING_FOR_AI: 'Đang chờ dịch vụ AI sẵn sàng',
- APPLICATION_LEASE_EXPIRED: 'Worker đã mất quyền xử lý trước khi hoàn tất',
+ APPLICATION_LEASE_EXPIRED: 'Lượt xử lý bị gián đoạn trước khi hoàn tất',
  ROUND_CLOSED: 'Đợt tuyển đã đóng',
  CV_ADMIN_CANCELLED: 'Quản trị viên đã dừng xử lý',
 };
 export const cvErrorLabel = (code: string) => cvErrors[code] ?? 'Xem mã lỗi để tra cứu';
-const reviewReasons={missing_assessment:'Chưa đủ bằng chứng để tính điểm',near_threshold:'Điểm CV sát ngưỡng công bố (trong khoảng 10 điểm)',low_facts_confidence:'Confidence phân tích CV thấp',low_match_confidence:'Confidence ghép vị trí thấp',stale_rubric:'Báo cáo dùng rubric cũ; cần đối chiếu phiên bản đang công bố'};
+const reviewReasons={missing_assessment:'Chưa đủ bằng chứng để tính điểm',near_threshold:'Điểm CV sát ngưỡng công bố (trong khoảng 10 điểm)',low_facts_confidence:'Kết quả phân tích CV còn thiếu chắc chắn',low_match_confidence:'Kết quả ghép vị trí còn thiếu chắc chắn',stale_rubric:'Cần đối chiếu lại bộ tiêu chí đang công bố'};
+const eventLabels: Record<string, string> = {
+ submitted:'Đã nhận hồ sơ', verified:'Đã xác minh email', email_reverified:'Đã xác minh lại email', needs_information:'Đã yêu cầu bổ sung CV',
+ queued:'Đã xếp hàng phân tích', retry_scheduled:'Đã lên lịch xử lý lại', analyzing:'Bắt đầu phân tích CV', completed:'Đã xử lý xong',
+ failed:'Xử lý gặp lỗi', booked:'Đã xếp lịch phỏng vấn', waitlisted:'Đã đưa vào danh sách chờ', cancelled:'Đã hủy xử lý',
+};
 export function CvProcessingDetail({id,onClose,onChanged}:{id:string;onClose?:()=>void;onChanged?:()=>void}){
  type Intent={requestId:string;version:string}&({action:'retry'|'cancel'}|{action:'priority';revision:number;priority:number});
  const [page,setPage]=useState(1),[intent,setIntent]=useState<Intent|null>(null),[pending,setPending]=useState(false),[error,setError]=useState<unknown>(),[priority,setPriority]=useState('0');
@@ -34,22 +41,28 @@ export function CvProcessingDetail({id,onClose,onChanged}:{id:string;onClose?:()
   catch(e){setError(e);}finally{inFlight.current=false;setPending(false);}
  }
  const data=state.data,cv=data?.application;
- return <section className="space-y-4 rounded border p-4" aria-label={'Chi tiết xử lý CV '+id}>
+ return <section className="space-y-5" aria-label={'Chi tiết xử lý CV '+id}>
   <div className="flex flex-wrap items-center justify-between gap-2">{onClose
    ? <><h3 className="font-extrabold">Chi tiết xử lý CV</h3><InkButton variant="outline" disabled={pending} onClick={onClose}>Đóng chi tiết CV</InkButton></>
-   : <><h1 className="text-2xl font-extrabold">Chi tiết xử lý CV</h1><a href="/#/admin/ai-config" className="focus-ink text-sm font-semibold underline">Về CV Processing Monitor</a></>}
+   : <StaffPageHeader eyebrow="Tuyển dụng" title="Chi tiết xử lý CV" actions={<a href="/admin/cv-monitor" className="focus-ink rounded-lg border border-current/20 px-3 py-2 text-sm font-semibold">Về danh sách CV</a>} />}
   </div>
   {state.error?<ErrorState title="Không tải được chi tiết CV" error={state.error} onRetry={reload}/>:!data||!cv?<LoadingState/>:<>
-   <p className="break-all font-mono text-xs">Business Job: {data.businessJob.source} / {data.businessJob.id}</p>
-   <p>{cv.fullName} · {cvState(cv.processingState)} · {cv.processingStage??'Chưa có dữ liệu bước xử lý'}</p>
-   <p className="text-sm">Agent: {cv.aiAgent??'Chưa có dữ liệu'} · Model: {cv.aiModel??'Chưa có dữ liệu'} · {cv.errorCode??'Chưa ghi nhận lỗi'}</p>
-   {cv.errorCode && <p className="text-sm font-semibold">{cvErrorLabel(cv.errorCode)}{cv.canRetry ? '. Có thể yêu cầu xử lý lại.' : '.'}</p>}
-   {cv.errorCode && data.links.timeline.total === 0 && <p className="text-sm text-[var(--ink-soft)]">SQL còn lưu mã lỗi cuối cùng của CV này. Chưa có bản ghi từng bước để hiển thị.</p>}
-   <p className="text-sm">Lượt worker hiện tại: {cv.workerAttempts}; tổng lượt xử lý: {cv.processingAttempt}; retry đã ghi nhận từ khi bật monitor: {cv.retryCount}. Lịch sử cũ không được suy diễn thành timestamp mới.</p>
-   <p className="text-sm">Revision CV: {cv.revision??'Chưa có dữ liệu'} · Độ ưu tiên: {cv.processingPriority??'Chưa có dữ liệu'}. Mỗi 5 phút chờ được cộng một điểm aging trong cùng nhóm khả dụng AI; thứ tự hòa dùng FIFO. Đây là chính sách xếp hàng, không phải điểm CV hay cam kết thời gian xử lý.</p>
+   <SketchCard hover={false} className="space-y-4 p-5">
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">{cv.fullName}</h2><InkBadge tone={cv.processingState==='failed'?'red':'blue'}>{cvState(cv.processingState)}</InkBadge></div>
+    <dl className="grid gap-3 text-sm sm:grid-cols-3">{[['Đã nộp',cvDate(cv.submittedAt)],['Xử lý xong',cvDate(cv.processingCompletedAt)],['Số lần thử lại',cv.retryCount]] .map(([label,value])=><div key={label} className="rounded-lg bg-[var(--paper)] p-3"><dt className="text-xs text-[var(--ink-soft)]">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}</dl>
+    {cv.errorCode && <p role="status" className="rounded-lg border border-[var(--warning)]/30 bg-[var(--gold-soft)] p-3 text-sm">{cvErrorLabel(cv.errorCode)}{cv.canRetry ? '. Có thể yêu cầu xử lý lại.' : '.'}</p>}
+   </SketchCard>
+   <details className="p-4"><summary className="font-semibold">Thông tin kỹ thuật của hồ sơ</summary><div className="mt-3 space-y-2 text-sm">
+    <p className="break-all font-mono text-xs">Business Job: {data.businessJob.source} / {data.businessJob.id}</p>
+    <p>Bước xử lý · {cv.processingStage??'Chưa có dữ liệu'}</p>
+    <p>Dịch vụ phân tích · {cv.aiAgent??'Chưa có dữ liệu'} · Mô hình · {cv.aiModel??'Chưa có dữ liệu'}</p>
+    <p>Lượt hiện tại · {cv.workerAttempts} · Tổng lượt xử lý · {cv.processingAttempt} · Bản CV · {cv.revision??'Chưa có dữ liệu'}</p>
+    <p>Độ ưu tiên · {cv.processingPriority??'Chưa có dữ liệu'}. Thời gian chờ được cộng vào ưu tiên trong cùng nhóm dịch vụ khả dụng. Thứ tự hòa dùng thời điểm vào hàng đợi.</p>
+    {cv.errorCode && <p className="break-all font-mono text-xs">{cv.errorCode}</p>}
+   </div></details>
    {cv.canAdjustPriority&&cv.revision!==null&&<div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">Độ ưu tiên xử lý CV mới<input className="min-h-11 w-28 rounded border bg-transparent p-2" type="number" min={-10} max={10} value={priority} onChange={e=>setPriority(e.target.value)}/></label><InkButton variant="outline" disabled={pending||loading||!!intent||priority===''||!Number.isInteger(Number(priority))||Number(priority)<-10||Number(priority)>10} onClick={()=>setIntent({action:'priority',requestId:crypto.randomUUID(),version:cv.version,revision:cv.revision!,priority:Number(priority)})}>Yêu cầu đổi ưu tiên CV</InkButton></div>}
    {cv.reviewSignals?.recommended&&<section aria-label="CV cần người có chuyên môn xem xét" className="space-y-2 rounded border-2 border-[var(--warning)] p-3">
-    <h4 className="font-bold">Đề nghị người có chuyên môn xem xét</h4>
+    <h2 className="font-bold">Đề nghị người có chuyên môn xem xét</h2>
     <ul className="list-disc pl-5">{cv.reviewSignals.reasons.map(reason=><li key={reason}>{reviewReasons[reason]}</li>)}</ul>
     <p>Điểm CV: {cv.reviewSignals.score??'Chưa xác định'} · Ngưỡng đã công bố: {cv.reviewSignals.threshold??'Chưa có dữ liệu'} · Rubric báo cáo: {cv.reviewSignals.rubricVersion??'Chưa có dữ liệu'} · Rubric hiện tại: {cv.reviewSignals.currentRubricVersion??'Chưa có dữ liệu'}</p>
     <p className="text-sm">Confidence phân tích: {cv.reviewSignals.factsConfidence??'Chưa có dữ liệu'} · Ghép vị trí: {cv.reviewSignals.matchConfidence??'Chưa có dữ liệu'}. Đây là giá trị do AI trả về, chưa phải xác suất chính xác đã được kiểm chứng.</p>
@@ -62,17 +75,20 @@ export function CvProcessingDetail({id,onClose,onChanged}:{id:string;onClose?:()
     <InkButton variant="outline" disabled={pending} onClick={()=>{setIntent(null);setError(undefined);reload();onChanged?.();}}>Bỏ chọn và cập nhật trạng thái</InkButton>
    </div>}
    {error?<ErrorState title="Chưa xác nhận được kết quả lệnh CV; có thể gửi lại cùng lệnh hoặc cập nhật trạng thái" error={error}/>:null}
-   <p className="text-caption">Mỗi luồng lịch sử có tổng số riêng và 25 bản ghi/trang; không cắt tại 50 kết quả. Chỉ hiển thị metadata; không tải nội dung CV, prompt hoặc câu trả lời AI.</p>
-   {(Object.entries(data.links) as Array<[keyof typeof data.links,(typeof data.links)['timeline']]>).map(([key,stream])=><section key={key} className="space-y-2" aria-label={key}>
-    <h4 className="font-bold">{{timeline:'Timeline xử lý',domainEvents:'Sự kiện nghiệp vụ',agents:'AI Agent Runs',aiRuns:'AI Runs',inferenceReceipts:'Inference Receipts'}[key]} ({stream.total})</h4>
+   <p className="text-sm text-[var(--ink-soft)]">Lịch sử hiển thị tối đa 25 bản ghi mỗi nhóm trong một trang.</p>
+   {(Object.entries(data.links) as Array<[keyof typeof data.links,(typeof data.links)['timeline']]>).map(([key,stream])=><details key={key} open={key==='timeline'||key==='domainEvents'} className="space-y-3 p-4" aria-label={key}>
+    <summary className="font-semibold">{{timeline:'Lịch sử xử lý',domainEvents:'Hành trình hồ sơ',agents:'Các lượt phân tích tự động',aiRuns:'Các lượt sử dụng dịch vụ AI',inferenceReceipts:'Biên nhận từ dịch vụ AI'}[key]} ({stream.total})</summary>
     {!stream.items.length?<p className="text-sm">Không có bản ghi trong trang này.</p>:<ol className="space-y-2">{stream.items.map((entry,index)=><li className="break-words rounded border p-2 text-sm" key={entry.id??entry.sequence??index}>
-     <p>{cvDate(entry.occurredAt)} · <strong>{entry.kind??entry.agentId??entry.feature??'Receipt'}</strong> · {cvState(entry.status??'')} · {entry.stage}</p>
-     <p>{entry.errorCode} {entry.model}</p>{entry.message&&<p>{entry.message}</p>}
-     {entry.processingPriority!==null&&entry.processingPriority!==undefined&&<p>Độ ưu tiên lúc ghi nhận: {entry.processingPriority}</p>}
-     {entry.workerAttempts!==null&&<p>Worker attempt {entry.workerAttempts} · Processing attempt {entry.processingAttempt}</p>}
-     {entry.id&&<p className="break-all font-mono text-xs">ID: {entry.id}</p>}{entry.aiRunId&&<p className="break-all font-mono text-xs">AI Run: {entry.aiRunId}</p>}{entry.requestId&&<p className="break-all font-mono text-xs">Request: {entry.requestId}</p>}
+     <p className="text-xs text-[var(--ink-soft)]">{cvDate(entry.occurredAt)}</p><p className="mt-1 font-semibold">{eventLabels[entry.kind??''] || cvState(entry.status??'') || 'Cập nhật hồ sơ'}</p>
+     {entry.message&&<p className="mt-1">{entry.message}</p>}
+     <details className="mt-2 p-2 text-xs"><summary>Thông tin kỹ thuật</summary><div className="mt-2 space-y-1 break-all">
+      <p>{entry.kind??entry.agentId??entry.feature??'Receipt'} · {entry.stage}</p><p>{entry.errorCode} {entry.model}</p>
+      {entry.processingPriority!==null&&entry.processingPriority!==undefined&&<p>Độ ưu tiên lúc ghi nhận · {entry.processingPriority}</p>}
+      {entry.workerAttempts!==null&&<p>Lượt dịch vụ · {entry.workerAttempts} · Lượt xử lý · {entry.processingAttempt}</p>}
+      {entry.id&&<p>ID · {entry.id}</p>}{entry.aiRunId&&<p>AI Run · {entry.aiRunId}</p>}{entry.requestId&&<p>Request · {entry.requestId}</p>}
+     </div></details>
     </li>)}</ol>}
-   </section>)}
+   </details>)}
    <div className="flex flex-wrap gap-2"><InkButton variant="outline" disabled={loading||pending||page===1} onClick={()=>setPage(page-1)}>Lịch sử trước</InkButton><span>Trang lịch sử {page}</span><InkButton variant="outline" disabled={loading||pending||Object.values(data.links).every(s=>page*s.pageSize>=s.total)} onClick={()=>setPage(page+1)}>Lịch sử tiếp</InkButton><InkButton variant="outline" disabled={loading||pending} onClick={reload}>Cập nhật chi tiết CV</InkButton></div>
   </>}
  </section>;

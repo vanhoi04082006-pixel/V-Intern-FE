@@ -15,6 +15,7 @@ import { useApi } from "@/ui-ux/lib/use-api";
 import { ActionError, InkLink, useLiveAction } from "./live-actions";
 import { LearningFiles, TemplateGuide } from "./template-guide";
 import { parseTemplateDefinition } from "@/ui-ux/lib/api/projects";
+import { kpiMetricLabel, readKpiMeasurement } from "@/ui-ux/lib/kpi-presentation";
 
 export function StudentProject() {
   const workspace = useApi(getWorkspace, []);
@@ -137,13 +138,28 @@ export function StudentEvaluationDetail({ id }: { id: string }) {
 export function StudentKpiDetail({ id }: { id: string }) {
   const result = useApi(() => getKpi(id), [id]);
   const value = result.data;
+  const policy = readKpiMeasurement(value?.metrics[0]?.sourceJson ?? null);
   return <RecordPage {...result} title="Chi tiết KPI" collection="kpi">
     {value && <SketchCard hover={false} className="space-y-3 p-5">
-      <p>Kết quả <strong>{value.finalScore ?? "Chưa đủ dữ liệu"}</strong> · {formatDateVN(value.calculatedAt)} · Quy tắc {value.ruleVersion}</p>
-      {value.metrics.map(metric => <dl key={metric.metricCode} className="border-t border-dashed pt-2">
-        <dt className="font-bold">{metric.metricCode}</dt>
-        <dd>Nguồn {metric.sourceValue ?? "—"} · Trọng số áp dụng {metric.effectiveWeight ?? "—"} · Đóng góp {metric.weightedContribution ?? "—"}</dd>
-      </dl>)}
+      <p>Kết quả <strong>{value.finalScore ?? "Chưa đủ dữ liệu"}</strong> · {formatDateVN(value.calculatedAt)}</p>
+      <div className="overflow-x-auto"><table className="ink-table min-w-[38rem] text-sm">
+        <thead><tr><th>Hạng mục</th><th>Đã làm / Được giao</th><th>Mục tiêu</th><th>Tỷ lệ hoàn thành</th><th>Trọng số</th><th>Điểm đóng góp</th></tr></thead>
+        <tbody>{value.metrics.map(metric => {
+          const measurement = readKpiMeasurement(metric.sourceJson);
+          return <tr key={metric.metricCode}>
+            <th scope="row">{kpiMetricLabel(metric.metricCode)}</th>
+            <td>{measurement ? `${measurement.actual}/${measurement.assigned} ${measurement.unit}` : "—"}</td>
+            <td>{measurement ? `${measurement.target}%` : "—"}</td>
+            <td>{metric.sourceValue === null ? "—" : `${metric.sourceValue}%`}</td>
+            <td>{metric.configuredWeight}%</td><td>{metric.weightedContribution ?? "—"}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      {policy && policy.bonusRate !== null && policy.penaltyRate !== null && <p className="text-sm">
+        Điểm mỗi hạng mục được tính tối đa đến mức đã đặt. Hạng mục chưa có dữ liệu được bỏ qua và trọng số còn lại được chia lại.
+        Tỷ lệ thưởng {policy.bonusRate}% áp dụng cho phần vượt mục tiêu theo trọng số.
+        Tỷ lệ phạt {policy.penaltyRate}% áp dụng cho phần thiếu mục tiêu theo trọng số.
+      </p>}
     </SketchCard>}
   </RecordPage>;
 }

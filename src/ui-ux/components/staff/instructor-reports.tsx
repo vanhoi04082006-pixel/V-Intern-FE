@@ -44,6 +44,7 @@ import {
 } from "@/ui-ux/lib/api/instructor";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import type { ReportDetail, ReportMember, ReportRow } from "@/ui-ux/lib/types";
+import { ReportSuggestionButton } from "./report-suggestions";
 
 /* =====================================================================
  * BÁO CÁO — danh sách report thật (GET /reports), chi tiết snapshot
@@ -224,7 +225,10 @@ export default function InstructorReports() {
         eyebrow="Sổ tay hành trình · Giảng viên"
         title="Báo cáo"
       />
-      <InkButton variant="royal" onClick={() => setCreateId(crypto.randomUUID())}>Tạo báo cáo</InkButton>
+      <div className="flex flex-wrap gap-2">
+        <InkButton variant="royal" onClick={() => setCreateId(crypto.randomUUID())}>Tạo báo cáo</InkButton>
+        <ReportSuggestionButton />
+      </div>
       {createId && <CreateReportDialog requestId={createId} onClose={() => setCreateId("")} onCreated={id => {
         setCreateId("");
         setDetailId(id);
@@ -311,7 +315,7 @@ export default function InstructorReports() {
         </FadeIn>
       )}
 
-      <MarginNote>snapshot chốt tại thời điểm tổng hợp — không đổi theo dữ liệu mới</MarginNote>
+      <MarginNote>Số liệu được ghi nhận tại thời điểm lập báo cáo</MarginNote>
 
       {/* ===== Dialog chi tiết báo cáo ===== */}
       <Dialog open={!!detailId} onOpenChange={(open) => !open && setDetailId(null)}>
@@ -347,7 +351,7 @@ export default function InstructorReports() {
                     icon={VUsers}
                     label="Thành viên"
                     value={summary.members}
-                    sub="trong snapshot"
+                    sub="trong báo cáo"
                     tone="neutral"
                   />
                   <MetricTile
@@ -375,7 +379,7 @@ export default function InstructorReports() {
               ) : null}
 
               {detail.data.members.length === 0 ? (
-                <NoteCard title="Snapshot trống" tone="mint" rotate={-1}>
+                <NoteCard title="Báo cáo chưa có dữ liệu" tone="mint" rotate={-1}>
                   Báo cáo này chưa có dữ liệu thành viên.
                 </NoteCard>
               ) : (
@@ -447,7 +451,7 @@ export default function InstructorReports() {
               )}
 
               <NoteCard title="Ghi chú" tone="mint" rotate={-1}>
-                Đúng hạn TB: {summary ? `${summary.onTime}%` : "—"} · snapshot chốt khi báo cáo
+                Đúng hạn TB: {summary ? `${summary.onTime}%` : "—"} · số liệu tại thời điểm lập báo cáo
                 được tạo{reduced ? "" : ""}.
               </NoteCard>
             </>

@@ -170,7 +170,7 @@ export function EvaluationManagement() {
       <PageTitle
         eyebrow="ĐÁNH GIÁ"
         stamp="CHẤM BÀI"
-        title="Đánh giá AI"
+        title="Đánh giá sinh viên"
         subtitle="Giảng viên chốt điểm chính thức · AI cung cấp gợi ý tham khảo"
         action={
           <button className={buttonClass} onClick={() => setShowCreate(true)}>

@@ -40,6 +40,9 @@ export interface AdminStats {
   certificatesIssued: number | null;
   questions: number | null;
   templates: number | null;
+  activeProjects?: number | null;
+  openRounds?: number | null;
+  cvApplications?: number | null;
   aiCallsToday: number;
   uptime: number | null;
 }
@@ -63,6 +66,7 @@ export interface AdminDashboardView {
   roles: AdminRoleSlice[];
   statuses: AdminStatusCount[];
   recentLogins: AdminUserRow[];
+  activityByDay?: { day: string; total: number }[];
   generatedAt: string;
 }
 
@@ -180,6 +184,9 @@ function parseDashboard(value: unknown) {
       instructorCount:
         nullable(m.instructorCount, number) ?? nullable(m.instructors, number) ?? 0,
       activeSessions: nullable(m.activeSessions, number) ?? 0,
+      activeProjects: nullable(m.activeProjects, number),
+      openRounds: nullable(m.openRounds, number),
+      cvApplications: nullable(m.cvApplications, number),
       aiRunsToday: nullable(m.aiRunsToday, number) ?? nullable(m.aiCallsToday, number) ?? 0,
     },
     recentLogins: array(v.users ?? [], parseUser),
@@ -193,13 +200,17 @@ function parseDashboard(value: unknown) {
       };
     }),
     activity: array(v.activity ?? [], parseActivity),
+    activityByDay: array(v.activityByDay ?? [], raw => {
+      const item = record(raw);
+      return { day: string(item.day), total: number(item.total) };
+    }),
     statuses,
     generatedAt: nullable(v.generatedAt, string) ?? "",
   };
 }
 
-async function fetchTotal(path: string): Promise<number> {
-  return request(`${path}?page=1&pageSize=1`, (value) => {
+async function fetchTotal(path: string, filters: Record<string,string> = {}): Promise<number> {
+  return request(`${path}?${new URLSearchParams({ ...filters, page: "1", pageSize: "1" })}`, (value) => {
     const v = record(value);
     const meta = v.meta == null ? null : record(v.meta);
     const total = nullable(v.total, number) ?? (meta ? nullable(meta.total, number) : null);
@@ -229,7 +240,7 @@ export async function getAdminDashboardView(): Promise<AdminDashboardView> {
     }).catch(() => [] as AdminRoleSlice[]),
     fetchTotal("/admin/question-bank").catch(() => null),
     fetchTotal("/project-templates").catch(() => null),
-    fetchTotal("/certificates").catch(() => null),
+    fetchTotal("/certificates", { status: "issued" }).catch(() => null),
   ]);
   const roles = access.length > 0 ? access : dash.roles;
   const stats: AdminStats = {
@@ -243,6 +254,9 @@ export async function getAdminDashboardView(): Promise<AdminDashboardView> {
     certificatesIssued: certificates,
     questions,
     templates,
+    activeProjects: dash.metrics.activeProjects,
+    openRounds: dash.metrics.openRounds,
+    cvApplications: dash.metrics.cvApplications,
     aiCallsToday: dash.metrics.aiRunsToday,
     uptime: null,
   };
@@ -251,6 +265,7 @@ export async function getAdminDashboardView(): Promise<AdminDashboardView> {
     roles,
     statuses: dash.statuses,
     recentLogins: dash.recentLogins,
+    activityByDay: dash.activityByDay,
     generatedAt: dash.generatedAt,
   };
 }

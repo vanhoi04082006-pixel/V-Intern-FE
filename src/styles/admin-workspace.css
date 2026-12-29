@@ -1,0 +1,160 @@
+/* Admin layout refinements using the shared Journey Notebook theme. */
+.workspace-ui[data-role="admin"] #workspace-content {
+  padding-top: 28px;
+  padding-bottom: 36px;
+}
+.workspace-ui[data-role="admin"] [data-workspace-route] {
+  min-width: 0;
+}
+.workspace-ui[data-role="admin"] [data-workspace-route] > main {
+  max-width: none;
+  padding: 0;
+}
+.workspace-ui[data-role="admin"] [data-slot="staff-page-header"] {
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.workspace-ui[data-role="admin"] [data-slot="staff-page-header"] h1 {
+  overflow-wrap: anywhere;
+}
+.workspace-ui[data-role="admin"] [data-slot="staff-page-header"] > div:first-child {
+  max-width: 100%;
+}
+.workspace-ui[data-role="admin"] [data-slot="staff-page-actions"] {
+  max-width: 100%;
+}
+.workspace-ui[data-role="admin"] [data-slot="staff-page-actions"] > :is(a, button) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workspace-ui[data-role="admin"] [data-guide="menu"] button {
+  cursor: pointer;
+}
+.workspace-ui[data-role="admin"] [data-slot="admin-section-nav"] {
+  border: 1.5px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: 10px 13px 11px 12px;
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.workspace-ui[data-role="admin"] [data-slot="admin-section-nav"] a {
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 8px 10px 8px 9px;
+}
+.workspace-ui[data-role="admin"] [data-slot="admin-section-nav"] a[aria-current="page"] {
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--hard-shadow);
+}
+.workspace-ui[data-role="admin"] .admin-system-tabs > button {
+  min-height: 42px;
+  max-width: 100%;
+}
+.workspace-ui[data-role="admin"] .admin-system-tabs svg {
+  flex-shrink: 0;
+}
+.workspace-ui[data-role="admin"] [data-slot="collection-toolbar"] {
+  padding: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 10px 13px 11px 12px;
+  background: var(--paper-raised);
+}
+.workspace-ui[data-role="admin"] :is(.sketch-card, .sketch-border, .sketch-border-thin) {
+  min-width: 0;
+}
+.workspace-ui[data-role="admin"] :is(input, select, textarea) {
+  max-width: 100%;
+}
+.workspace-ui[data-role="admin"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  min-width: 0;
+}
+.workspace-ui[data-role="admin"] :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--royal);
+}
+.workspace-ui[data-role="admin"] :is([data-slot="ink-button"], [data-slot="ink-link"]) {
+  cursor: pointer;
+}
+.workspace-ui[data-role="admin"] [data-slot="ink-link"] {
+  border-radius: 9px 12px 10px 11px;
+  white-space: normal;
+  line-height: 1.5;
+  padding-block: 8px;
+}
+.workspace-ui[data-role="admin"] [data-slot="ink-button"]:disabled {
+  cursor: not-allowed;
+}
+.workspace-ui[data-role="admin"] [data-slot="filter-chips"] > button {
+  cursor: pointer;
+  min-height: 38px;
+}
+.workspace-ui[data-role="admin"] .ink-table th {
+  padding-block: 13px;
+  background: color-mix(in srgb, var(--paper) 75%, var(--paper-raised));
+  letter-spacing: .035em;
+}
+.workspace-ui[data-role="admin"] .ink-table td {
+  padding-block: 14px;
+  line-height: 1.6;
+}
+.workspace-ui[data-role="admin"] .admin-orientation-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.workspace-ui[data-role="admin"] .admin-orientation-form > :not(fieldset) {
+  grid-column: 1 / -1;
+}
+.workspace-ui[data-role="admin"] .admin-orientation-form > fieldset {
+  min-width: 0;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 10px 13px 11px 12px;
+  padding: 16px;
+  background: var(--paper);
+}
+.workspace-ui[data-role="admin"] .admin-orientation-form legend {
+  color: var(--royal);
+}
+.workspace-ui[data-role="admin"] .admin-orientation-form label {
+  font-size: 13px;
+}
+.workspace-ui[data-role="admin"] details > summary {
+  cursor: pointer;
+}
+body:has(.workspace-ui[data-role="admin"]) :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px 16px 13px 15px;
+  box-shadow: 6px 6px 0 var(--hard-shadow);
+}
+body:has(.workspace-ui[data-role="admin"]) :is([data-slot="dialog-title"], [data-slot="alert-dialog-title"]) {
+  padding-right: 24px;
+  line-height: 1.45;
+}
+body:has(.workspace-ui[data-role="admin"]) :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .workspace-ui[data-role="admin"] #workspace-content {
+    padding: 20px 16px 28px;
+  }
+  .workspace-ui[data-role="admin"] [data-slot="staff-page-header"] {
+    gap: 12px;
+  }
+  .workspace-ui[data-role="admin"] [data-slot="staff-page-header"] > div:first-child {
+    gap: 12px;
+  }
+  .workspace-ui[data-role="admin"] [data-slot="admin-section-nav"] {
+    padding: 8px;
+  }
+  .workspace-ui[data-role="admin"] [data-slot="admin-section-nav"] a {
+    padding: 8px 10px;
+  }
+  .workspace-ui[data-role="admin"] .admin-orientation-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

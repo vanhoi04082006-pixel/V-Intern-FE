@@ -158,7 +158,7 @@ export function ConversationInterview() {
               tiêu đề (chế độ hội thoại 10 câu). */}
           <p className="eyebrow mb-1.5">PHỎNG VẤN</p>
           <h1 className="text-section font-bold text-foreground">
-            Trò chuyện cùng AI Recruiter
+            Trò chuyện cùng người phỏng vấn ảo
           </h1>
           <p className="mt-1 text-body text-muted-foreground">
             {chat?.answeredCount ?? 0}/{interview!.session.questionCount} câu ·{" "}
@@ -203,7 +203,7 @@ export function ConversationInterview() {
           >
             <span
               role="img"
-              aria-label={m.role === "assistant" ? "AI Recruiter" : "Bạn"}
+              aria-label={m.role === "assistant" ? "người phỏng vấn ảo" : "Bạn"}
               className={`grid size-8 shrink-0 place-items-center rounded-full ${m.role === "assistant" ? "bg-accent text-primary" : "bg-muted text-muted-foreground"}`}
             >
               {m.role === "assistant" ? <IconBot size={16} /> : <IconUserRound size={16} />}
@@ -237,12 +237,12 @@ export function ConversationInterview() {
               aria-hidden="true"
               className="text-primary"
             />
-            AI đang chuẩn bị câu hỏi tiếp theo…
+            Đang chuẩn bị câu hỏi tiếp theo…
           </p>
         )}
         {current?.status === "failed" && (
           <p role="status" className="rounded-panel bg-warning-subtle p-4 text-body text-warning">
-            AI chưa gửi được câu hỏi. Câu trả lời đã gửi vẫn được giữ nguyên;
+            Chưa mở được câu hỏi tiếp theo. Câu trả lời đã gửi vẫn được giữ nguyên;
             bạn có thể thử lại.
           </p>
         )}

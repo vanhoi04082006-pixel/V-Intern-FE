@@ -66,7 +66,7 @@ export function OnboardingShell({
             className="ruling-red-top hidden w-[248px] shrink-0 flex-col border-r border-border bg-card px-4 py-5 lg:flex lg:min-h-0 lg:overflow-y-auto"
           >
             <VerticalStepper activeStep={activeStep} />
-            {/* Chú mascot AI Recruiter — mẩu note vàng dán băng dính cuối rail */}
+            {/* Chú mascot người phỏng vấn ảo — mẩu note vàng dán băng dính cuối rail */}
             <div className="mt-auto pt-6">
               <NoteCard tape rotate={-1.2}>
                 <span className="flex items-start gap-2.5">
@@ -79,7 +79,7 @@ export function OnboardingShell({
                     className="size-11 shrink-0 object-contain"
                   />
                   <span className="text-small font-medium leading-relaxed">
-                    AI Recruiter luôn đồng hành cùng bạn
+                    Đọc kỹ câu hỏi và trả lời bằng ví dụ của bạn
                   </span>
                 </span>
                 <span className="font-hand mt-2 block text-[15px] leading-snug opacity-80">

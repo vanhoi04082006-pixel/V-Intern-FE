@@ -51,6 +51,7 @@ import { useRouter } from "next/navigation";
 import { TaskDeadline } from "@/components/workspace/task-deadline";
 import { Tape } from "@/components/v-intern/doodles";
 import { NoteCard, StampMoc } from "@/components/workspace/notebook";
+import { StudentOrientation } from "@/ui-ux/components/workspace/orientation";
 
 const INTERN_ROLES = ["intern"] as const;
 
@@ -131,7 +132,15 @@ function InternGate({
         active={data.status === "active"}
         outcomesAvailable={outcomesAvailable}
       >
-        {isHome ? (
+        {data.orientationPending && isHome ? (
+          <StudentOrientation>{renderContent()}</StudentOrientation>
+        ) : data.orientationPending && assignmentRequired ? (
+          <div className="student-panel student-chat-welcome">
+            <h2>Bạn cần hoàn thành trắc nghiệm nội quy</h2>
+            <p>Đạt ít nhất 4/5 câu để nhận dự án và mở các mục thực tập.</p>
+            <StudentLink href="/intern">Làm bài trắc nghiệm</StudentLink>
+          </div>
+        ) : isHome ? (
           renderContent()
         ) : target !== "/intern" ? (
           <>
@@ -168,9 +177,9 @@ function InternGate({
                   </li>
                   <li>
                     <div>
-                      <strong>Phỏng vấn cùng AI Recruiter</strong>
+                      <strong>Phỏng vấn trực tuyến</strong>
                       <p>
-                        Trả lời từng câu hỏi, có thể lưu nháp và quay lại sau.
+                        Trả lời và gửi từng câu hỏi trước khi nộp bài.
                       </p>
                     </div>
                   </li>

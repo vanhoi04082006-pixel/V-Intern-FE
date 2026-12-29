@@ -62,7 +62,6 @@ import {
   applyProjectChange,
   claimProject,
   createProject,
-  createTemplate,
   getProject,
   getProjectFilterOptions,
   getProjectSlots,
@@ -90,6 +89,7 @@ import { startTemplateSession, setTemplateStatus } from "@/lib/api/templates";
 import { TemplateGuide } from "@/ui-ux/components/workspace/template-guide";
 import { InkLink } from "@/ui-ux/components/workspace/live-actions";
 import { cn } from "@/ui-ux/lib/utils";
+import { CreateTemplateWizard } from "./template-wizard";
 
 /* ------------------------------ hiển thị ------------------------------- */
 
@@ -185,14 +185,14 @@ export default function ProjectsLibrary({ initialTab }: { initialTab?: LibraryTa
     <section className="mx-auto w-full max-w-6xl space-y-5">
       <StaffPageHeader
         eyebrow={eyebrow}
-        title="Dự án & Thư viện mẫu"
+        title={role === "admin" ? tab === "projects" ? "Dự án đang chạy" : "Mẫu dự án" : "Dự án & Thư viện mẫu"}
         icon={VShapes}
       />
-      <nav aria-label="Chọn danh sách dự án" className="flex flex-wrap gap-2">
+      {role !== "admin" && <nav aria-label="Chọn danh sách dự án" className="flex flex-wrap gap-2">
         {([["projects", "Dự án đang chạy"], ["templates", "Thư viện mẫu"]] as const).map(([section, label]) => (
           <LibraryLink key={section} role={role} tab={section} current={tab === section}>{label}</LibraryLink>
         ))}
-      </nav>
+      </nav>}
       {tab === "projects" ? <ProjectsTab role={role} /> : <TemplatesTab role={role} />}
     </section>
   );
@@ -567,13 +567,13 @@ function CreateProjectDialog({
 
 /* --------------------------- chi tiết dự án ---------------------------- */
 
-export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
+export function ProjectDetailPage({ id, role }: { id: string; role: StaffRole }) {
   const { data: project, loading, error, reload } = useApi(() => getProject(id), [id]);
   const members = useApi(() => listProjectMembers(id), [id]);
   const sessions = useApi(() => listProjectSessions(id), [id]);
   const slots = useApi(() => getProjectSlots(id), [id]);
   const context = useApi(() => getProjectTemplateContext(id), [id]);
-  const changes = useApi(() => listProjectChanges(id), [id]);
+  const changes = useApi(() => role === "admin" ? Promise.resolve([]) : listProjectChanges(id), [id, role]);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -640,17 +640,13 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
         </>
       ) : (
         <>
-          <header className="space-y-2">
+          <header className="space-y-3">
+            <StaffPageHeader eyebrow={project.code} title={project.name}
+              sub={`${project.startDate ? formatDateVN(project.startDate) : "Chưa đặt ngày bắt đầu"} → ${project.endDate ? formatDateVN(project.endDate) : "Chưa đặt ngày kết thúc"}${project.capacity ? ` · ${project.capacity} thành viên` : ""} · ${project.mentorId ? "Đã có giảng viên hướng dẫn" : "Chưa có giảng viên hướng dẫn"}`} />
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-geist-mono text-[0.72rem] font-bold text-[var(--royal)]">{project.code}</span>
               <MetaBadge map={PROJECT_STATUS_META} value={project.status} />
               <MetaBadge map={DIFFICULTY_META} value={project.difficulty} />
             </div>
-            <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{project.name}</h1>
-            <p className="text-sm text-[var(--ink-soft)]">
-              {project.startDate ? formatDateVN(project.startDate) : "?"} → {project.endDate ? formatDateVN(project.endDate) : "?"}
-              {project.capacity ? ` · sức chứa ${project.capacity}` : ""} · {project.mentorId ? "đã có mentor" : "chưa có mentor"}
-            </p>
           </header>
 
           {project.description && (
@@ -712,8 +708,10 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
                 {sessions.data.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
                     <span className="font-geist-mono text-[0.68rem] font-bold text-[var(--royal)]">{s.code}</span>
-                    <span className="font-bold">{s.name}</span>
-                    <InkBadge tone={s.status === "active" ? "green" : s.status === "cancelled" ? "red" : "neutral"} dot>{s.status}</InkBadge>
+                    <a className="focus-ink rounded font-bold underline" href={`/#/${role}/manage-session/${s.id}`}>{s.name}</a>
+                    <InkBadge tone={s.status === "active" ? "green" : s.status === "cancelled" ? "red" : "neutral"} dot>
+                      {({ active: "Đang chạy", upcoming: "Sắp diễn ra", completed: "Hoàn thành", ending: "Đang tổng kết", cancelled: "Đã hủy" } as Record<string, string>)[s.status] ?? "Chưa rõ"}
+                    </InkBadge>
                     <span className="text-[var(--ink-soft)]">
                       {s.startDate ? formatDateVN(s.startDate) : "?"} → {s.endDate ? formatDateVN(s.endDate) : "?"}
                     </span>
@@ -724,14 +722,14 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
           </section>
 
           {/* Slot vai trò */}
-          <section aria-label="Slot vai trò" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+          <section aria-label="Vị trí cần phân công" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="eyebrow">Slot vai trò</p>
+              <p className="eyebrow">Vị trí cần phân công</p>
               {slotsDraft ? (
                 <span className="flex gap-2">
                   <InkButton variant="ghost" size="sm" onClick={() => setSlotsDraft(null)}>Bỏ</InkButton>
                   <InkButton variant="royal" size="sm" disabled={busy !== null} onClick={runSaveSlots}>
-                    <VCheck size={14} /> {busy === "slots" ? "Đang lưu…" : "Lưu slot"}
+                    <VCheck size={14} /> {busy === "slots" ? "Đang lưu…" : "Lưu vị trí"}
                   </InkButton>
                 </span>
               ) : (
@@ -744,7 +742,7 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
                     )
                   }
                 >
-                  <VEdit size={13} /> Sửa slot
+                  <VEdit size={13} /> Điều chỉnh vị trí
                 </InkButton>
               )}
             </div>
@@ -796,14 +794,19 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
                 </InkButton>
               </div>
             ) : !slots.data || slots.data.length === 0 ? (
-              <p className="text-xs text-[var(--ink-soft)]">Chưa có slot vai trò nào.</p>
+              <p className="text-sm text-[var(--ink-soft)]">Chưa đặt số người cho từng vị trí.</p>
             ) : (
-              <ul className="space-y-1.5">
+              <ul className="grid gap-2 sm:grid-cols-2">
                 {slots.data.map((s) => (
-                  <li key={s.roleCode} className="flex flex-wrap items-center gap-2 text-[0.78rem]">
+                  <li key={s.roleCode} className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ink)]/20 p-3 text-sm">
                     <InkBadge tone="blue">{s.roleCode}</InkBadge>
                     <span className="tabular font-bold">{s.filledCount}/{s.requiredCount}</span>
-                    <span className="text-[var(--ink-soft)]">đã phân công / yêu cầu</span>
+                    <span className="text-[var(--ink-soft)]">đang phân công</span>
+                    {(Boolean(s.completedCount) || Boolean(s.cancelledCount)) && <p className="w-full text-xs text-[var(--ink-soft)]">
+                      {s.completedCount ? `${s.completedCount} đã hoàn thành` : ""}
+                      {s.completedCount && s.cancelledCount ? " · " : ""}
+                      {s.cancelledCount ? `${s.cancelledCount} đã hủy phân công` : ""}
+                    </p>}
                   </li>
                 ))}
               </ul>
@@ -848,7 +851,7 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
           )}
 
           {/* Thay đổi từ template */}
-          <section aria-label="Thay đổi từ template" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
+          {role === "instructor" && <section aria-label="Thay đổi từ template" className="sketch-border-thin space-y-2 bg-[var(--paper)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="eyebrow">Thay đổi từ template ({changes.data?.length ?? 0})</p>
               <InkButton variant="outline" size="sm" onClick={() => setProposing(true)}>
@@ -889,7 +892,7 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
             <MarginNote>
               Áp dụng thay đổi sẽ cập nhật dự án theo bản mới nhất của mẫu — nên xem kỹ trước khi bấm.
             </MarginNote>
-          </section>
+          </section>}
         </>
       )}
 
@@ -917,7 +920,7 @@ export function ProjectDetailPage({ id }: { id: string; role: StaffRole }) {
       </Dialog>
 
       {/* Đề xuất thay đổi */}
-      <ProposeChangeDialog open={proposing} onClose={setProposing} projectId={id} onCreated={changes.reload} />
+      {role === "instructor" && <ProposeChangeDialog open={proposing} onClose={setProposing} projectId={id} onCreated={changes.reload} />}
 
       {/* Xác nhận áp dụng thay đổi */}
       <Dialog open={!!applyTarget} onOpenChange={(open) => !open && setApplyTarget(null)}>
@@ -1130,6 +1133,7 @@ function ProposeChangeDialog({
  * ===================================================================== */
 
 function TemplatesTab({ role }: { role: StaffRole }) {
+  const user = useApp(state => state.user);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -1156,7 +1160,7 @@ function TemplatesTab({ role }: { role: StaffRole }) {
           <option value="active">Đang dùng</option><option value="archived">Đã lưu trữ</option>
         </select>
         <InkButton type="submit" variant="outline" size="sm">Tìm mẫu</InkButton>
-        <InkButton type="button" variant="outline" size="sm" onClick={() => setCreating(true)}><VPlus size={15} /> Tạo mẫu từ JSON</InkButton>
+        <InkButton type="button" variant="outline" size="sm" onClick={() => setCreating(true)}><VPlus size={15} /> Tạo mẫu dự án</InkButton>
       </form>
       {error ? (
         <SectionError message={error} onRetry={reload} />
@@ -1253,7 +1257,7 @@ function TemplatesTab({ role }: { role: StaffRole }) {
         </div>
       </SketchCard>
 
-      <CreateTemplateDialog open={creating} onClose={setCreating} onCreated={reload} />
+      {creating && <CreateTemplateWizard userId={user?.id ?? "staff"} onClose={() => setCreating(false)} onCreated={reload} />}
       {specOpen && specTaskId && (
         <TaskSpecDialog taskId={specTaskId} source={specSource} onClose={() => setSpecOpen(false)} />
       )}
@@ -1312,17 +1316,14 @@ export function TemplateDetailPage({ id, role }: { id: string; role: StaffRole }
         </>
       ) : (
         <>
-          <header className="space-y-2">
+          <header className="space-y-3">
+            <StaffPageHeader eyebrow={template.code} title={template.name}
+              sub={`${template.category ?? "Chưa có danh mục"} · ${template.teamSize ?? "Chưa đặt số"} thành viên · ${template.sprintCount ?? "Chưa đặt số"} đợt công việc`} />
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-geist-mono text-[0.7rem] font-bold text-[var(--royal)]">{template.code}</span>
               <MetaBadge map={DIFFICULTY_META} value={template.difficulty} />
               <InkBadge tone="neutral">v{template.version}</InkBadge>
               {template.status && <InkBadge tone={template.status === "active" ? "green" : "neutral"} dot>{template.status}</InkBadge>}
             </div>
-            <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{template.name}</h1>
-            <p className="text-sm text-[var(--ink-soft)]">
-              {template.category ?? "—"} · {template.teamSize ?? "?"} người · {template.sprintCount ?? "?"} sprint
-            </p>
           </header>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1470,117 +1471,6 @@ function TemplateRevisionPanel({ templateId, version }: { templateId: string; ve
         <p className="text-xs text-[var(--ink-soft)]">Không đọc được nội dung phiên bản này.</p>
       )}
     </div>
-  );
-}
-
-/* ------------------- tạo mẫu nâng cao (POST, JSON) ---------------------- */
-
-function CreateTemplateDialog({
-  open,
-  onClose,
-  onCreated,
-}: {
-  open: boolean;
-  onClose: (open: boolean) => void;
-  onCreated: () => void;
-}) {
-  const [learningPackage, setLearningPackage] = useState(
-    JSON.stringify(
-      {
-        code: "MINI-DEMO-V1",
-        slug: "mini-demo",
-        name: "Tên mẫu dự án",
-        description: "Mô tả tối thiểu 10 ký tự",
-        category: "mini-projects",
-        difficulty: "beginner",
-        techStack: ["JavaScript"],
-        roles: ["backend"],
-        recommendedTeamSize: 1,
-        estimatedDurationDays: 4,
-        modules: ["Quản lý ghi chú"],
-        sprints: [{ name: "Viết và kiểm thử mô-đun", goal: "Hoàn thành và bàn giao chức năng ghi chú", durationDays: 4,
-          tasks: [{ key: "notes", title: "Tạo và liệt kê ghi chú", requirements: "Kiểm tra tiêu đề và trả danh sách theo thứ tự tạo.",
-            dod: ["Có test lưu ghi chú và từ chối tiêu đề rỗng."], role: "backend", storyPoints: 3 }] }],
-        documentation: "Đọc yêu cầu, tạo mô-đun, viết kiểm thử và ghi lại cách chạy trước khi nộp PR.",
-        dod: ["Kiểm thử đạt và nộp liên kết PR."],
-        rubricVersion: "task-review-v1",
-        scenarios: ["Tạo ghi chú hợp lệ, sau đó xác nhận ghi chú xuất hiện trong danh sách."],
-        roleDetails: [],
-        objectives: { business: "", learning: [], product: [] },
-        scopeIn: [],
-        scopeOut: [],
-        functionalRequirements: [],
-        businessRules: [],
-      },
-      null,
-      2,
-    ),
-  );
-  const [assessmentJson, setAssessmentJson] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    let definition: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(learningPackage);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid template");
-      definition = parsed as Record<string, unknown>;
-    } catch {
-      setFormError("Định nghĩa mẫu chưa phải JSON hợp lệ.");
-      return;
-    }
-    let assessment: Record<string, unknown> | undefined;
-    if (assessmentJson.trim()) {
-      try {
-        assessment = JSON.parse(assessmentJson) as Record<string, unknown>;
-      } catch {
-        setFormError("Assessment chưa phải JSON hợp lệ.");
-        return;
-      }
-    }
-    setFormError(null);
-    setBusy(true);
-    try {
-      await createTemplate({ ...definition, ...(assessment !== undefined && { assessment }) });
-      toast.success("Đã tạo mẫu dự án mới.");
-      onCreated();
-      onClose(false);
-    } catch (err) {
-      setFormError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Tạo mẫu dự án (nâng cao)</DialogTitle>
-          <DialogDescription>
-            Dán định nghĩa mẫu gồm mô tả, vai trò, Sprint, nhiệm vụ và tài liệu. Gói khởi tạo có thể đính kèm trong trường learningPackage.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <label className="text-xs font-bold" htmlFor="tpl-pkg">Định nghĩa mẫu (JSON) *</label>
-            <SketchTextarea id="tpl-pkg" rows={10} value={learningPackage} onChange={(e) => setLearningPackage(e.target.value)} className="font-geist-mono text-[0.72rem]" />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-bold" htmlFor="tpl-assess">Assessment (JSON, tùy chọn)</label>
-            <SketchTextarea id="tpl-assess" rows={4} value={assessmentJson} onChange={(e) => setAssessmentJson(e.target.value)} placeholder='{"schemaVersion":1, "solutionFiles": []}' className="font-geist-mono text-[0.72rem]" />
-          </div>
-          {formError && <p role="alert" className="text-[0.8rem] font-semibold text-[var(--danger)]">{formError}</p>}
-          <div className="flex justify-end gap-2">
-            <InkButton variant="ghost" size="sm" disabled={busy} onClick={() => onClose(false)}>Hủy</InkButton>
-            <InkButton variant="royal" size="sm" disabled={busy} onClick={submit}>
-              <VPlus size={14} /> {busy ? "Đang tạo…" : "Tạo mẫu"}
-            </InkButton>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 

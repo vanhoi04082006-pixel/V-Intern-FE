@@ -63,6 +63,7 @@ export interface RecruitmentMe {
   attemptsRemaining: number | null;
   nextEligibleAt: string | null;
   currentInterviewSessionId: string | null;
+  interviewEndReason?: 'FULLSCREEN_DEPARTURE_LIMIT';
   recruitedAt: string | null;
   result: Record<string, unknown> | null;
   interviewSchedule: Record<string, unknown> | null;
@@ -311,6 +312,7 @@ function parseRecruitmentMe(value: unknown): RecruitmentMe {
     attemptsRemaining: optNum(v, "attemptsRemaining", "attemptsLeft"),
     nextEligibleAt: optStr(v, "nextEligibleAt", "cooldownUntil"),
     currentInterviewSessionId: optStr(v, "currentInterviewSessionId", "activeInterviewId"),
+    ...(v.interviewEndReason === 'FULLSCREEN_DEPARTURE_LIMIT' ? { interviewEndReason: v.interviewEndReason } : {}),
     recruitedAt: optStr(v, "recruitedAt"),
     result: isRec(v.result) ? v.result : null,
     interviewSchedule: isRec(v.interviewSchedule) ? v.interviewSchedule : null,

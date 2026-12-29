@@ -8,34 +8,16 @@ import { Stagger, StaggerItem } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge } from "@/ui-ux/components/notebook/ui";
 import {
   VArrowLeft,
-  VAward,
   VBell,
-  VBot,
   VBook,
-  VChartColumn,
-  VClipboardCheck,
-  VColumns,
-  VFileText,
-  VGithub,
-  VHome,
-  VKanban,
   VListTodo,
   VLogo,
   VLogoMark,
   VLogout,
   VMenu,
-  VNotebookPen,
   VPanelLeft,
-  VPencil,
   VSearch,
-  VSettings,
   VShapes,
-  VShield,
-  VSparkles,
-  VStampTool,
-  VTarget,
-  VTrend,
-  VHistory,
   VUser,
   VUsers,
 } from "@/ui-ux/components/icons/v-icons";
@@ -73,9 +55,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/ui-ux/components/ui/dialog";
-import { NAV_CONFIG, canNavigate, routeLabel, useApp } from "@/ui-ux/lib/store";
+import { ADMIN_SECTIONS, NAV_CONFIG, adminSection, canNavigate, routeLabel, useApp } from "@/ui-ux/lib/store";
 import type { InternState, Role, SessionUser } from "@/ui-ux/lib/types";
-import type { VIconComponent } from "@/ui-ux/components/icons/v-icons";
 
 import StudentOverview from "@/ui-ux/components/student/student-overview";
 import StudentSprint from "@/ui-ux/components/student/student-sprint";
@@ -104,7 +85,6 @@ import { RecruitmentApplicationRecord, RecruitmentCandidateList, RecruitmentCand
 import { CvProcessingDetail } from "@/components/admin/cv-processing-detail";
 import AdminEvaluation from "@/ui-ux/components/staff-ext/admin-evaluation";
 import AdminKpi from "@/ui-ux/components/staff-ext/admin-kpi";
-import AdminGroups from "@/ui-ux/components/staff-ext/admin-groups";
 import AdminKnowledge from "@/ui-ux/components/staff-ext/admin-knowledge";
 import AdminCatalogs from "@/ui-ux/components/staff-ext/admin-catalogs";
 import AdminCertificates from "@/ui-ux/components/staff-ext/admin-certificates";
@@ -114,43 +94,41 @@ import StaffNotifications from "@/ui-ux/components/staff/staff-notifications";
 import { EmptyState } from "@/ui-ux/components/staff/staff-kit";
 import StudentRecruitment from "@/ui-ux/components/student-ext/student-recruitment";
 import { AccountProfile } from "@/ui-ux/components/workspace/account";
+import { AdminOrientation, StudentOrientation } from "@/ui-ux/components/workspace/orientation";
+import { CvProcessingMonitor } from "@/components/admin/cv-processing-monitor";
+import { WorkspaceGuide } from "./workspace-guide";
+import { WorkspaceRouteContext } from "./workspace-route";
+import { SystemIcon, systemIconForRoute, type SystemIconName } from "@/ui-ux/components/icons/system-icons";
 import { SessionSetup } from "@/ui-ux/components/workspace/session-setup";
 import { SprintDetail } from "@/ui-ux/components/workspace/sprint-detail";
 import { StudentCertificateDetail, StudentEvaluationDetail, StudentKpiDetail, StudentParticipation, StudentProject } from "@/ui-ux/components/workspace/student-records";
 import { TaskDetail } from "@/ui-ux/components/workspace/task-detail";
 import { TaskList } from "@/ui-ux/components/workspace/task-list";
 
-/* Icon theo route key — dùng bộ V-Icons riêng của hệ thống. */
-const ROUTE_ICONS: Record<string, VIconComponent> = {
-  overview: VHome,
-  work: VListTodo,
-  sprint: VKanban,
-  mentor: VBot,
-  github: VGithub,
-  recruitment: VSparkles,
-  evaluations: VClipboardCheck,
-  kpi: VChartColumn,
-  certificates: VAward,
-  performance: VTrend,
-  notifications: VBell,
-  profile: VUser,
-  sessions: VUsers,
-  operations: VTarget,
-  sprints: VColumns,
-  projects: VShapes,
-  grading: VPencil,
-  reports: VFileText,
-  "ai-plan": VBot,
-  users: VUsers,
-  groups: VUsers,
-  audit: VHistory,
-  questions: VBook,
-  templates: VShapes,
-  cycles: VClipboardCheck,
-  knowledge: VBook,
-  catalogs: VStampTool,
-  system: VSettings,
+const searchAliases: Record<string, string> = {
+  "cv-monitor": "cv ho so ung vien xu ly ho so",
+  recruitment: "tuyen dung ung vien phong van lich hen cv",
+  orientation: "noi quy trac nghiem kiem tra quiz",
+  users: "tai khoan sinh vien giang vien nguoi dung",
+  questions: "ngan hang de cau hoi phỏng vấn",
+  audit: "lich su thao tac nhat ky audit log",
+  projects: "du an kho ma project",
+  operations: "dot phien dieu phoi phan cong thuc tap",
+  "career-roles": "vi tri nghe nghiep chuc danh vai tro",
+  "ai-config": "ai api key ollama gemini chatgpt token chi phi",
+  system: "may cham runner webhook ket noi he thong backup sao luu",
 };
+
+const normalizeSearch = (raw: string) => raw.toLowerCase().normalize("NFD")
+  .replace(/\p{M}+/gu, "").replace(/đ/g, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+function searchScore(value: string, query: string, keywords: string[] = []) {
+  const words = normalizeSearch(query).split(" ").filter(Boolean);
+  const label = normalizeSearch(value);
+  const complete = normalizeSearch(`${value} ${keywords.join(" ")}`);
+  if (words.every(word => label.includes(word))) return 1;
+  return words.every(word => complete.includes(word)) ? 0.65 : 0;
+}
 
 const ROLE_LABEL: Record<Role, string> = {
   intern: "Sinh viên",
@@ -158,10 +136,10 @@ const ROLE_LABEL: Record<Role, string> = {
   admin: "Quản trị viên",
 };
 
-const ROLE_ICON: Record<Role, VIconComponent> = {
-  intern: VNotebookPen,
-  instructor: VClipboardCheck,
-  admin: VShield,
+const ROLE_ICON: Record<Role, SystemIconName> = {
+  intern: "student",
+  instructor: "tasks",
+  admin: "shield",
 };
 
 /* Badge trạng thái sinh viên cho thẻ người dùng sidebar. */
@@ -204,12 +182,12 @@ function resolveBreadcrumb(role: Role, route: string): BreadcrumbMeta {
     const parentLabel = id === "candidate" ? "Hồ sơ phỏng vấn" : id === "application" ? "Chi tiết đợt tuyển" : routeLabel(role, "recruitment");
     return { isDetail: true, parentRoute, parentHref: workspaceHref(role, parentRoute), parentLabel, backLabel: parentLabel, currentLabel };
   }
-  if (section === "ai-config" && id) {
-    return { isDetail: true, parentRoute: section, parentHref: workspaceHref(role, section),
-      parentLabel: "CV Processing Monitor", backLabel: "CV Processing Monitor", currentLabel: "Chi tiết xử lý CV" };
+  if (["ai-config", "cv-monitor"].includes(section) && id) {
+    return { isDetail: true, parentRoute: "cv-monitor", parentHref: workspaceHref(role, "cv-monitor"),
+      parentLabel: "Theo dõi xử lý CV", backLabel: "Theo dõi xử lý CV", currentLabel: "Chi tiết xử lý CV" };
   }
   const isRunningProjects = section === "projects" && id === "running";
-  if (!id || isRunningProjects) {
+  if (!id || isRunningProjects || (section === "operations" && id === "active") || (section === "users" && ["admin", "instructor", "intern"].includes(id))) {
     return {
       isDetail: false,
       currentLabel: routeLabel(role, route),
@@ -387,7 +365,7 @@ function SidebarContent({
   const navigate = useApp((s) => s.navigate);
   const { unreadCount } = useShellNotif();
   const groups = NAV_CONFIG[user.role].groups;
-  const RoleIcon = ROLE_ICON[user.role];
+  const roleIcon = ROLE_ICON[user.role];
   const stateMeta =
     user.role === "intern" && user.internState ? INTERN_STATE_META[user.internState] : null;
   const roleSubtitle =
@@ -398,7 +376,7 @@ function SidebarContent({
         : user.title.split("·")[1]?.trim() ?? "Không gian làm việc";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-slot="sidebar-content" className="flex h-full min-h-0 flex-col">
       {/* Logo + nút thu gọn + nhãn vai trò */}
       <div
         className={cn(
@@ -449,14 +427,14 @@ function SidebarContent({
                 aria-label={`${ROLE_LABEL[user.role]} — ${roleSubtitle}`}
                 className="focus-ink grid h-8 w-8 place-items-center rounded-md border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]"
               >
-                <RoleIcon size={15} />
+                <SystemIcon name={roleIcon} size={15} />
               </span>
             </SidebarTooltip>
           </div>
         ) : (
           <div className="mt-3 flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-md border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]">
-              <RoleIcon size={15} />
+              <SystemIcon name={roleIcon} size={15} />
             </span>
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[0.8rem] font-bold">{ROLE_LABEL[user.role]}</p>
@@ -470,6 +448,7 @@ function SidebarContent({
       <nav
         className={cn("flex-1 overflow-y-auto py-4 [scrollbar-width:thin]", collapsed ? "px-2" : "px-3")}
         aria-label="Điều hướng chính"
+        data-guide="menu"
       >
         <Stagger>
           {groups.map((group, groupIndex) => (
@@ -486,11 +465,13 @@ function SidebarContent({
               )}
               <ul className="space-y-1">
                 {group.items.map((item) => {
-                  const Icon = ROUTE_ICONS[item.key] ?? VListTodo;
                   const section = route.split("/")[0];
                   const active =
                     section === item.key ||
-                    (user.role === "instructor" && section === "templates" && item.key === "projects");
+                    (user.role === "instructor" && item.key === "sessions" && ["operations", "manage-session", "setup"].includes(section)) ||
+                    (user.role === "instructor" && section === "templates" && item.key === "projects") ||
+                    (user.role === "admin" && (adminSection(route)?.items[0].key === item.key ||
+                      (item.key === "system" && ["system", "ai-config", "communications"].includes(section))));
                   const available = isRouteAvailable(user, item.key);
                   const unreadSub =
                     item.key === "notifications" && unreadCount > 0
@@ -507,6 +488,7 @@ function SidebarContent({
                           type="button"
                           disabled={!available}
                           onClick={() => navigate(item.key)}
+                          data-guide={item.key}
                           aria-current={active ? "page" : undefined}
                           aria-label={collapsed ? item.label : undefined}
                           title={!collapsed ? (available ? item.label : "Chưa khả dụng — cần dự án được phân công") : undefined}
@@ -520,8 +502,8 @@ function SidebarContent({
                                 : "cursor-not-allowed opacity-35",
                           )}
                         >
-                          <Icon size={17} className="shrink-0" />
-                          {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                          <SystemIcon name={systemIconForRoute(item.key, user.role, "menu")} size={20} className="shrink-0" />
+                          {!collapsed && <span className={cn("min-w-0 flex-1", user.role === "admin" ? "py-1 leading-snug" : "truncate")}>{item.label}</span>}
                           {!collapsed && item.badge && (
                             <InkBadge tone="neutral" className="shrink-0 px-1.5 py-0 text-[0.58rem]">
                               {item.badge}
@@ -637,6 +619,7 @@ function MobileNavigation({ onOpenPalette }: { onOpenPalette: () => void }) {
         <button
           type="button"
           aria-label="Mở menu"
+          data-guide="menu"
           className="focus-ink grid size-10 shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-2 lg:hidden"
         >
           <VMenu size={18} />
@@ -697,7 +680,7 @@ function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const showOverviewBack = !breadcrumb.isDetail && route !== "overview";
 
   return (
-    <header className="no-print sticky top-0 z-40 flex h-16 items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-4">
+    <header data-slot="workspace-topbar" className="no-print sticky top-0 z-40 flex h-16 items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-4">
       <MobileNavigation onOpenPalette={onOpenPalette} />
 
       {/* Nút quay lại cạnh logo + Breadcrumb điều hướng phân cấp */}
@@ -847,8 +830,14 @@ function CommandPalette({
   const logout = useApp((s) => s.logout);
   const goLanding = useApp((s) => s.goLanding);
   const { items: notifItems, unreadCount, markRead } = useShellNotif();
-  const groups = NAV_CONFIG[user.role].groups;
+  const groups = user.role === "admin" ? [
+    ...NAV_CONFIG.admin.groups,
+    ...ADMIN_SECTIONS.map(group => ({ label: group.label, items: [...group.items].slice(1) })),
+    { label: "Vận hành & Cấu hình AI", items: [{ key: "ai-config", label: "Cấu hình AI" }] },
+  ] : NAV_CONFIG[user.role].groups;
   const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount);
+  const [search, setSearch] = useState("");
+  const query = search.trim();
 
   const [liveData, setLiveData] = useState<{
     loading: boolean;
@@ -880,9 +869,9 @@ function CommandPalette({
       }
 
       const [projRes, tplRes, sesRes] = await Promise.allSettled([
-        listProjects({ page: 1, pageSize: 10 }),
-        listTemplates({ page: 1, pageSize: 10 }),
-        listOpSessions({ page: 1, pageSize: 10 }),
+        listProjects({ page: 1, pageSize: 10, q: query || undefined }),
+        listTemplates({ page: 1, pageSize: 10, search: query || undefined }),
+        listOpSessions({ page: 1, pageSize: 10, q: query || undefined }),
       ]);
       if (cancelled) return;
       setLiveData({
@@ -894,11 +883,12 @@ function CommandPalette({
       });
     };
 
-    void load();
+    const timer = window.setTimeout(() => void load(), query ? 260 : 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [open, user.role, user.internState]);
+  }, [open, query, user.role, user.internState]);
 
   /* ⌘K / Ctrl+K bật–tắt · "/" mở khi con trỏ không đang ở ô nhập */
   useEffect(() => {
@@ -918,7 +908,7 @@ function CommandPalette({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onOpenChange, sidebarOpen]);
 
-  const close = () => onOpenChange(false);
+  const close = () => { setSearch(""); onOpenChange(false); };
   const go = (key: string) => {
     navigate(key);
     close();
@@ -929,7 +919,7 @@ function CommandPalette({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!next) setSearch(""); onOpenChange(next); }}>
       <DialogContent
         showCloseButton={false}
         className="top-[12%] translate-y-0 gap-0 overflow-hidden rounded-[14px_18px_14px_18px] border-2 border-[var(--ink)] bg-[var(--paper)] p-0 shadow-ink-6 sm:max-w-[34rem]"
@@ -942,13 +932,14 @@ function CommandPalette({
         </DialogHeader>
 
         <Command
+          filter={searchScore}
           className="bg-transparent text-[var(--ink)] rounded-none
             [&_[data-slot=command-input-wrapper]]:h-12 [&_[data-slot=command-input-wrapper]]:gap-2.5
             [&_[data-slot=command-input-wrapper]]:border-b-2 [&_[data-slot=command-input-wrapper]]:border-[var(--ink)]
             [&_[data-slot=command-input-wrapper]]:bg-[var(--paper-raised)] [&_[data-slot=command-input-wrapper]]:px-4
             [&_[data-slot=command-input]]:text-[0.92rem]"
         >
-          <CommandInput placeholder="Tìm trang, dự án, mẫu hoặc nhiệm vụ… (phím /)" />
+          <CommandInput value={search} onValueChange={setSearch} placeholder="Tìm CV, người dùng, nội quy, dự án…" />
           <CommandList className="max-h-[min(24rem,62vh)] p-1.5">
             <CommandEmpty className="py-8 font-hand text-[0.95rem] text-[var(--ink-soft)]">
               {liveData.loading ? "Đang tìm dữ liệu từ hệ thống…" : "Không tìm thấy kết quả — thử gõ từ khóa khác nhé ✎"}
@@ -1066,17 +1057,17 @@ function CommandPalette({
             {groups.map((group) => (
               <CommandGroup key={group.label} heading={`Điều hướng · ${group.label}`} className={PALETTE_GROUP_CLS}>
                 {group.items.map((item) => {
-                  const Icon = ROUTE_ICONS[item.key] ?? VListTodo;
                   const available = isRouteAvailable(user, item.key);
                   return (
                     <CommandItem
                       key={item.key}
-                      value={`${item.key} ${item.label}`}
+                      value={item.label}
+                      keywords={[item.key, searchAliases[item.key] ?? ""]}
                       disabled={!available}
-                      onSelect={() => available && go(item.key)}
+                      onSelect={() => available && goHref(item.key)}
                       className={PALETTE_ITEM_CLS}
                     >
-                      <Icon size={17} />
+                      <SystemIcon name={systemIconForRoute(item.key, user.role)} size={17} />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {route === item.key && (
                         <span className="ml-auto shrink-0 font-hand text-[0.65rem] text-[var(--royal)]">
@@ -1157,12 +1148,15 @@ function CommandPalette({
 }
 
 
-function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
+function WorkspacePage({ user, route, orientationChecked = false }: { user: SessionUser; route: string; orientationChecked?: boolean }) {
   const { role, permissions = [] } = user;
   const [section, id, ...rest] = route.split("/");
   const denied = <EmptyState title="Bạn chưa có quyền mở trang này" note="Kiểm tra vai trò đang đăng nhập hoặc liên hệ quản trị viên." />;
   const missing = <EmptyState title="Không tìm thấy trang" note="Hãy mở mục tương ứng từ menu." />;
   if (section === "forbidden") return denied;
+  if (section === "sprints" && id === "board" && role !== "intern" && (rest.length === 1 || rest.length === 2)) {
+    return canNavigate(role, section) ? <InstructorSprints initialSessionId={rest[0]} initialSprintId={rest[1]} /> : missing;
+  }
   if (section === "recruitment" && role !== "intern" && id) {
     const canReviewInterviews = permissions.includes("recruitment.view");
     const canManageApplications = permissions.includes("applications.manage");
@@ -1173,10 +1167,13 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
       ? <RecruitmentApplicationRecord key={rest[1]} roundId={rest[0]} id={rest[1]} canReviewInterviews={canReviewInterviews} /> : denied;
     return missing;
   }
-  if (section === "ai-config" && role === "admin" && id && !rest.length) {
+  if (["ai-config", "cv-monitor"].includes(section) && role === "admin" && id && !rest.length) {
     return permissions.includes("applications.manage") ? <CvProcessingDetail key={id} id={id} /> : denied;
   }
   if (rest.length || !canNavigate(role, route)) return missing;
+  if (role === "intern" && !orientationChecked && ["project", ...WAITING_BLOCKED_KEYS].includes(section)) {
+    return <StudentOrientation showLink><WorkspacePage user={user} route={route} orientationChecked /></StudentOrientation>;
+  }
   if (!isRouteAvailable(user, section)) return denied;
   if (section === "profile" && !id) return <AccountProfile user={user} />;
   if (role === "intern") {
@@ -1202,8 +1199,10 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
   switch (section) {
     case "setup": return id ? <SessionSetup id={id} role={role} permissions={permissions} /> : missing;
     case "manage-session": return id ? <InstructorOperations initialId={id} /> : missing;
-    case "sessions": return !id ? <InstructorSessions /> : missing;
-    case "operations": return id ? <SessionSetup id={id} role={role} permissions={permissions} /> : <InstructorOperations />;
+    case "sessions": return role === "instructor" ? <InstructorOperations initialId={id} /> : !id ? <InstructorSessions /> : missing;
+    case "operations": return id && id !== "active"
+      ? role === "instructor" ? <InstructorOperations initialId={id} /> : <SessionSetup id={id} role={role} permissions={permissions} />
+      : <InstructorOperations status={id === "active" ? "active" : undefined} />;
     case "sprints": return id ? <SprintDetail id={id} role={role} permissions={permissions} /> : <InstructorSprints />;
     case "grading": return id ? <TaskDetail id={id} role={role} canReview={canReview} canManage={permissions.includes("tasks.manage")} /> : <TaskList role={role} grading={role === "instructor"} />;
     case "projects":
@@ -1212,6 +1211,7 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "templates": return id ? <TemplateDetailPage id={id} role={role} /> : <ProjectsLibrary initialTab="templates" />;
     case "knowledge": return <AdminKnowledge initialCode={id} />;
   }
+  if (role === "admin" && section === "users" && (id === "intern" || id === "instructor" || id === "admin")) return <AdminUsers initialRole={id} />;
   if (id) return missing;
   switch (section) {
     case "overview": return role === "admin" ? <AdminOverview /> : <InstructorOverview />;
@@ -1225,15 +1225,16 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
     case "notifications": return <StaffNotifications />;
     case "github": return <StaffGithub repositoryAdmin={role === "admin"} />;
     case "users": return <AdminUsers />;
-    case "groups": return <AdminGroups />;
+    case "orientation": return permissions.includes("settings.update") ? <AdminOrientation /> : denied;
+    case "cv-monitor": return permissions.includes("applications.manage") ? <CvProcessingMonitor /> : denied;
     case "audit": return <AdminAudit />;
     case "activity": return <AdminAudit initialTab="activity" />;
     case "questions": return <AdminQuestions />;
     case "cycles": return <AdminEvaluation />;
     case "kpi": return <AdminKpi />;
     case "salary": return <AdminKpi initialTab="salary" />;
-    case "catalogs": return <AdminCatalogs />;
-    case "career-roles": return <AdminCatalogs initialTab="roles" />;
+    case "catalogs":
+    case "career-roles": return <AdminCatalogs initialTab="roles" rolesOnly />;
     case "certificates": return <AdminCertificates />;
     case "system": return <AdminSystem />;
     case "ai-config": return <AdminSystem initialTab="config" />;
@@ -1242,9 +1243,31 @@ function WorkspacePage({ user, route }: { user: SessionUser; route: string }) {
   }
 }
 
+function AdminSectionNavigation({ route, onNavigate }: { route: string; onNavigate: (route: string) => void }) {
+  const section = adminSection(route);
+  if (!section) return null;
+  const current = route.split("/")[0];
+  const active = ["manage-session", "setup"].includes(current) ? "operations" : current === "salary" ? "kpi" : current;
+  return <nav aria-label={section.label} data-slot="admin-section-nav" className="mb-5 rounded-2xl border border-[var(--ink)]/20 bg-[var(--paper-raised)] p-3">
+    <p className="mb-2 px-2 text-xs font-bold text-[var(--ink-soft)]">{section.label}</p>
+    <ul className="flex flex-wrap gap-1.5">
+      {section.items.map(item => <li key={item.key}>
+        <a href={workspaceHref("admin", item.key)} aria-current={active === item.key ? "page" : undefined}
+          className="focus-ink inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--blue-mist)] aria-[current=page]:bg-[var(--royal)] aria-[current=page]:text-royal-foreground"
+          onClick={event => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            onNavigate(item.key);
+          }}><SystemIcon name={systemIconForRoute(item.key, "admin")} size={17} className="mr-2 shrink-0" />{item.label}</a>
+      </li>)}
+    </ul>
+  </nav>;
+}
+
 export default function AppShell() {
   const user = useApp((s) => s.user);
   const route = useApp((s) => s.route);
+  const navigate = useApp((s) => s.navigate);
   const sidebarCollapsed = useApp((s) => s.sidebarCollapsed);
   const toggleSidebarCollapsed = useApp((s) => s.toggleSidebarCollapsed);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1314,12 +1337,25 @@ export default function AppShell() {
               >
                 {/* Lật trang: class re-key theo route, không đụng transform
                     của motion.div cha (chuyển trang vẫn fade mượt). */}
-                <WorkspacePage user={user} route={route} />
+                {user.role === "admin" && !route.includes("/") && <AdminSectionNavigation route={route}
+                  onNavigate={target => navigate(target, workspaceHref(user.role, target))} />}
+                <WorkspaceRouteContext.Provider value={{ role: user.role, route }}>
+                  <WorkspacePage user={user} route={route} />
+                </WorkspaceRouteContext.Provider>
               </motion.div>
             </AnimatePresence>
           </main>
           <footer className="no-print mt-auto border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] px-6 py-3 text-center text-[0.7rem] text-[var(--ink-soft)]">
-            V-Intern · Sổ tay hành trình
+            <span>V-Intern · Sổ tay hành trình</span>{" "}
+            <WorkspaceGuide
+              key={`${user.id}-${user.role}`}
+              userId={user.id}
+              role={user.role}
+              roleName={ROLE_LABEL[user.role]}
+              route={route}
+              canOpen={target => isRouteAvailable(user, target)}
+              onNavigate={target => navigate(target, workspaceHref(user.role, target))}
+            />
           </footer>
         </div>
 

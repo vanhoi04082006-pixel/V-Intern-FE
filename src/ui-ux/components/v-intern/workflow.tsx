@@ -129,12 +129,12 @@ const STEPS: Step[] = [
   },
   {
     icon: IconBot,
-    name: "AI Mentor",
+    name: "Trợ lý học tập",
     summary: "Hỗ trợ học tập theo ngữ cảnh",
     phase: "Thực chiến",
     range: "03–05",
     detail:
-      "Trao đổi với AI Mentor về dự án và công việc. Các gợi ý hỗ trợ bạn suy nghĩ và học tập; AI không thay giảng viên quyết định kết quả.",
+      "Trao đổi với trợ lý học tập khi cần tìm cách làm bài. Giảng viên xác nhận kết quả chính thức.",
     does: ["Đặt câu hỏi về công việc đang thực hiện", "Xem lại các cuộc hội thoại của mình"],
     gets: "Hướng dẫn tham khảo cho bước tiếp theo",
     artifact: "Cuộc hội thoại",

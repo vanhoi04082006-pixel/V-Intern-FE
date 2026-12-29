@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ErrorState, LoadingState } from '@/components/shared/data-state';
 import { useResource } from '@/lib/api/use-resource';
 import { formatDateTimeVN } from '@/ui-ux/components/notebook/ui';
@@ -67,7 +67,7 @@ function InterviewReplay({ candidate, sessionId, segments }: { candidate: string
         !transcript.data ? <LoadingState /> : transcript.data.length === 0 ? <p className="text-sm">Chưa có nội dung hội thoại.</p> :
           <ol className="space-y-2 text-sm">
             {transcript.data.map((message, position) => <li key={position} className="rounded-lg border p-3">
-              <p className="font-bold">{message.role === 'assistant' ? 'Người phỏng vấn AI' : 'Ứng viên'}</p>
+              <p className="font-bold">{message.role === 'assistant' ? 'Người phỏng vấn ảo' : 'Ứng viên'}</p>
               <p className="whitespace-pre-wrap break-words">{message.content}</p>
             </li>)}
           </ol>}
@@ -79,19 +79,18 @@ function VideoSegment({ candidate, sessionId, segmentId, autoPlay, onEnded }: {
   candidate: string; sessionId: string; segmentId: string; autoPlay: boolean; onEnded(): void;
 }) {
   const media = useResource(useCallback((signal) => getInterviewVideo(candidate, sessionId, segmentId, signal), [candidate, sessionId, segmentId]));
-  const [source, setSource] = useState<{ blob: Blob; url: string }>();
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const blob = media.data;
-  useEffect(() => {
-    if (!blob) return;
+  const attachVideo = useCallback((player: HTMLVideoElement | null) => {
+    if (!player || !blob) return;
     const url = URL.createObjectURL(blob);
-    setSource({ blob, url });
+    player.src = url;
     return () => URL.revokeObjectURL(url);
   }, [blob]);
   if (media.error || playbackFailed) return <ErrorState title="Không phát được đoạn này" error={media.error}
     onRetry={() => { setPlaybackFailed(false); media.reload(); }} />;
-  if (!source || source.blob !== blob) return <LoadingState />;
-  return <video key={source.url} src={source.url} controls playsInline muted autoPlay={autoPlay} onEnded={onEnded}
+  if (!blob) return <LoadingState />;
+  return <video ref={attachVideo} controls playsInline muted autoPlay={autoPlay} onEnded={onEnded}
     onError={() => setPlaybackFailed(true)} aria-label="Video camera phỏng vấn"
     className="aspect-video w-full rounded-lg bg-black object-contain" />;
 }

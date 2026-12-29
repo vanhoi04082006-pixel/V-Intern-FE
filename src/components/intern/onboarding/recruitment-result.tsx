@@ -140,7 +140,7 @@ export function RecruitmentResult() {
                 ))}
               </div>
             </section>
-            {/* Nhận xét của AI Recruiter — mẩu giấy note hồng "cần chú ý"
+            {/* Nhận xét của người phỏng vấn ảo — mẩu giấy note hồng "cần chú ý"
                 dán lệch nhẹ, như mentor viết tay lề bài. */}
             <section
               className="workspace-interview-feedback sticky-note-pink mt-8 p-5 sm:p-6"
@@ -148,7 +148,7 @@ export function RecruitmentResult() {
             >
               <h2 className="flex items-center gap-2 text-section font-bold">
                 <Sparkles size={20} aria-hidden="true" />
-                Nhận xét từ AI Recruiter
+                Nhận xét từ người phỏng vấn ảo
               </h2>
               <p className="mt-3 whitespace-pre-wrap text-body leading-relaxed">
                 {result.feedback}

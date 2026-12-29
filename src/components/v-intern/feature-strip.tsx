@@ -11,8 +11,8 @@ import {
 const FEATURES: { icon: IconComponent; title: string; subtitle: string }[] = [
   {
     icon: IconUserSearch,
-    title: "Phỏng vấn AI",
-    subtitle: "Tuyển dụng thông minh",
+    title: "Phỏng vấn trực tuyến",
+    subtitle: "Tìm vị trí thực tập phù hợp",
   },
   {
     icon: IconBuilding,
@@ -21,7 +21,7 @@ const FEATURES: { icon: IconComponent; title: string; subtitle: string }[] = [
   },
   {
     icon: IconBot,
-    title: "AI Mentor & Đánh giá",
+    title: "Hỗ trợ học tập và góp ý",
     subtitle: "Hỗ trợ 24/7",
   },
   {

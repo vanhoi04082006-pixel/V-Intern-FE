@@ -161,7 +161,7 @@ describe("Nest recruitment integration", () => {
     await screen.findByText("Câu hỏi kỹ thuật từ backend");
     await userEvent.click(screen.getByRole("button", { name: "Nộp bài phỏng vấn" }));
     try {
-      expect(await screen.findByRole("status", { name: "AI đang chấm bài" })).toBeInTheDocument();
+      expect(await screen.findByRole("status", { name: "Đang chấm bài phỏng vấn" })).toBeInTheDocument();
       expect(screen.queryByLabelText("Thời gian còn lại")).not.toBeInTheDocument();
       expect(screen.queryByText("Đang lưu...")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Đang chấm bài…" })).toBeDisabled();

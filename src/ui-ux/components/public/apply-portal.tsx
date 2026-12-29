@@ -108,8 +108,8 @@ const ROUND_WINDOW_META: Record<RoundWindowState, { label: string; tone: string 
 const CANDIDATE_STATUS_META: Record<string, { label: string; tone: string }> = {
   unverified: { label: "Chờ xác thực email", tone: "amber" },
   verified: { label: "Đã xác thực", tone: "green" },
-  queued: { label: "Chờ chấm CV", tone: "blue" },
-  analyzing: { label: "Đang phân tích CV", tone: "blue" },
+  queued: { label: "CV đang chờ phân tích", tone: "blue" },
+  analyzing: { label: "Đang phân tích CV…", tone: "blue" },
   needs_information: { label: "Cần bổ sung CV", tone: "amber" },
   waitlisted: { label: "Đang chờ lịch phỏng vấn", tone: "amber" },
   deferred: { label: "Chờ đợt tiếp theo", tone: "amber" },
@@ -126,14 +126,14 @@ const CANDIDATE_STATUS_META: Record<string, { label: string; tone: string }> = {
 };
 
 function candidateStatusMeta(status: string) {
-  return CANDIDATE_STATUS_META[status] ?? { label: status, tone: "neutral" };
+  return CANDIDATE_STATUS_META[status] ?? { label: "Đang cập nhật hồ sơ", tone: "neutral" };
 }
 
 function pendingRoleText(status: string, processingState?: string | null) {
-  if (processingState === "WAITING_FOR_AI") return "CV đã lưu; đang chờ AI hoạt động trở lại";
+  if (processingState === "WAITING_FOR_AI") return "CV đã được lưu. Quá trình phân tích sẽ tiếp tục khi có thể.";
   switch (status) {
     case "queued": return "CV đang chờ xử lý";
-    case "analyzing": return "Đang phân tích CV";
+    case "analyzing": return "Kết quả sẽ hiển thị tại đây khi hoàn tất.";
     case "waitlisted": return "Hồ sơ đang chờ khung phỏng vấn phù hợp";
     default: return "Chưa có vai trò gợi ý";
   }
@@ -254,6 +254,26 @@ export default function ApplyPortal() {
       setProfileLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (phase !== "profile" || profileLoading || !profile ||
+      !["verified", "queued", "analyzing", "analysed"].includes(profile.status)) return;
+    let active = true;
+    let timer: number;
+    const refresh = async () => {
+      if (!document.hidden) {
+        try {
+          const updated = await getMyApplication();
+          if (active) setProfile(current => current === profile ? updated : current);
+        } catch {
+          // Keep the last known status while the connection recovers.
+        }
+      }
+      if (active) timer = window.setTimeout(refresh, 6000);
+    };
+    timer = window.setTimeout(refresh, 6000);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [phase, profile, profileLoading]);
 
   const sortedRounds = useMemo(
     () => (rounds.data ?? []).slice().sort((a, b) => a.opensAt.localeCompare(b.opensAt)),
@@ -773,9 +793,11 @@ export default function ApplyPortal() {
                   </p>
                 </div>
                 {profile && (
-                  <InkBadge tone={candidateStatusMeta(profile.status).tone} dot>
-                    {profile.processingState==='WAITING_FOR_AI'?'Đang chờ dịch vụ AI khả dụng':candidateStatusMeta(profile.status).label}
-                  </InkBadge>
+                  <span role="status">
+                    <InkBadge tone={candidateStatusMeta(profile.status).tone} dot>
+                      {profile.processingState === "WAITING_FOR_AI" ? "Tạm chờ phân tích CV" : candidateStatusMeta(profile.status).label}
+                    </InkBadge>
+                  </span>
                 )}
               </div>
 
@@ -888,7 +910,6 @@ export default function ApplyPortal() {
                                 <p className="text-[0.82rem] font-semibold leading-snug">{entry.message}</p>
                                 <p className="mt-0.5 text-[0.68rem] tabular text-[var(--ink-soft)]">
                                   {formatDateTimeVN(entry.createdAt)}
-                                  {entry.kind ? ` · ${entry.kind}` : ""}
                                 </p>
                               </div>
                             </li>

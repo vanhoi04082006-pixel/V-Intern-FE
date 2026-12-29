@@ -48,7 +48,7 @@ import {
  * ====================================================================== */
 
 const STEPS = [
-  "AI chấm nháp từng bài nộp",
+  "Bài nộp được chấm sơ bộ",
   "Giảng viên xem, chỉnh và chốt",
   "Điểm chính thức vào sổ của bạn",
 ];

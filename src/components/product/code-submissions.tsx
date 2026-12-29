@@ -28,19 +28,19 @@ import { StampMoc } from "@/components/workspace/notebook";
 import { Badge, buttonClass, Empty, inputClass, Panel, Spinner } from "./primitives";
 
 const statuses = {
-  submitted: "Đợi AI / giảng viên review",
+  submitted: "Bài đã nộp, đang chờ chấm",
   approved: "Giảng viên đã duyệt",
   rework: "Cần làm lại",
-  ai_rework: "AI yêu cầu chỉnh sửa",
+  ai_rework: "Cần sửa và nộp lại",
   withdrawn: "Đã rút bài",
 };
 const aiStatuses = {
-  queued: "Đang chờ worker đánh giá code",
-  waiting_ai: "Đang chờ AI khả dụng",
+  queued: "Đang chờ kiểm tra bài nộp",
+  waiting_ai: "Tạm chờ kiểm tra bài nộp",
   cancelled: "Đã hủy lượt đánh giá",
-  running: "AI đang kiểm tra code",
-  awaiting_instructor: "AI đề xuất đạt · Chờ giảng viên xác nhận",
-  needs_changes: "AI phát hiện điểm cần sửa",
+  running: "Đang kiểm tra bài nộp",
+  awaiting_instructor: "Chấm sơ bộ đạt · Chờ giảng viên duyệt",
+  needs_changes: "Bài nộp có điểm cần sửa",
   inconclusive: "Chưa đủ bằng chứng để kết luận",
   failed: "Chưa chấm được · Có thể thử lại",
 };
@@ -471,7 +471,7 @@ function AiCodeReview({
             )}
             {review.status === "awaiting_instructor" &&
             submission.status !== "submitted"
-              ? `AI đề xuất đạt · ${statuses[submission.status]}`
+              ? `Chấm sơ bộ đạt · ${statuses[submission.status]}`
               : aiStatuses[review.status]}
           </p>
           {review.result && (
@@ -482,8 +482,7 @@ function AiCodeReview({
                 {review.result.summary}
               </p>
               <p className="text-body">
-                Điểm AI đề xuất: <strong>{review.result.score}/100</strong> ·{" "}
-                {review.model}
+                Điểm sơ bộ <strong>{review.result.score}/100</strong>
               </p>
               {review.result.findings.length > 0 && <h4 className="font-bold">Vấn đề cần sửa</h4>}
               <ul className="space-y-3">
@@ -514,22 +513,20 @@ function AiCodeReview({
             <div className="rounded-control bg-accent/70 p-3 text-body">
               <h4 className="font-bold">Kết quả kiểm thử và bằng chứng</h4>
               <p>
-                Source:{" "}
+                Bài làm:{" "}
                 {review.evidence.complete
                   ? "Đủ trong phạm vi kiểm tra"
                   : "Chưa đủ bằng chứng"}
               </p>
-              <p>
-                Runner: {review.evidence.tests?.status ?? "Chưa có"} ·{" "}
-                {review.evidence.tests?.passed ?? 0} passed /{" "}
-                {review.evidence.tests?.failed ?? 0} failed
-              </p>
+              {review.evidence.tests?.status === "completed" ? <p>
+                Kiểm thử: {review.evidence.tests.passed} ca đạt, {review.evidence.tests.failed} ca chưa đạt
+              </p> : <p>Chưa có kết quả kiểm thử đầy đủ.</p>}
               <p>{review.evidence.tests?.summary}</p>
               {review.evidence.tests?.executionTimeMs != null && (
                 <p>
-                  Thực thi:{" "}
+                  Thời gian kiểm thử:{" "}
                   {(review.evidence.tests.executionTimeMs / 1000).toFixed(2)}{" "}
-                  giây · Điểm test: {review.evidence.tests.score}/100
+                  giây · Điểm kiểm thử: {review.evidence.tests.score}/100
                 </p>
               )}
               {Boolean(review.evidence.tests?.checks.length) && (
@@ -558,13 +555,9 @@ function AiCodeReview({
             <p className="text-body text-warning">
               {review.errorCode === 'AI_REVIEWER_UNAVAILABLE'
                 ? errorMessage(new ApiError(403, review.errorCode, ''))
-                : <>Mã trạng thái: {review.errorCode}. Bài nộp vẫn được giữ nguyên.</>}
+                : <>Chưa thể kiểm tra bài lúc này. Bài nộp của bạn vẫn được lưu.</>}
             </p>
           )}
-          <p className="break-all text-caption text-muted-foreground">
-            Lần chấm {review.id}; SHA {review.headSha}; Hash bằng chứng{" "}
-            {review.inputHash ?? "chưa có"}
-          </p>
         </>
       ) : (
         <p className="text-body text-muted-foreground">
@@ -584,7 +577,7 @@ function AiCodeReview({
         >
           {busy ? (
             <>
-              <Spinner className="size-3.5" />AI đang kiểm tra…
+              <Spinner className="size-3.5" />Đang kiểm tra bài nộp…
             </>
           ) : (
             "Chấm / thử lại bằng AI"

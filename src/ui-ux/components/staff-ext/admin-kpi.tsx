@@ -61,6 +61,7 @@ import {
   type KpiPeriodStatus,
   type KpiResultDetail,
   type KpiResultRow,
+  type KpiTargetPolicy,
   type SalaryLedgerEntry,
   calculateKpiPeriod,
   changeKpiPeriodStatus,
@@ -79,6 +80,7 @@ import { listUserOptions } from "@/ui-ux/lib/api/groups";
 import { errorMessage } from "@/ui-ux/lib/api/api-client";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
+import { kpiMetricLabel, readKpiMeasurement } from "@/ui-ux/lib/kpi-presentation";
 import {
   ChipGroup,
   EmptyState,
@@ -232,6 +234,13 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
   /* Dialog tạo kỳ KPI */
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({ code: "", name: "", startDate: "", endDate: "" });
+  const [targets, setTargets] = useState<KpiTargetPolicy>({
+    technical: { weight: 50, target: 90 },
+    soft_skills: { weight: 30, target: 80 },
+    english: { weight: 20, target: 80 },
+    bonusRate: 0,
+    penaltyRate: 0,
+  });
 
   /* Dialog sửa kỳ */
   const [editOpen, setEditOpen] = useState(false);
@@ -273,6 +282,8 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
     if (!createForm.name.trim()) return toast.error("Chưa nhập tên kỳ KPI.");
     if (!createForm.startDate || !createForm.endDate)
       return toast.error("Chưa chọn đủ ngày bắt đầu / kết thúc.");
+    if (targets.technical.weight + targets.soft_skills.weight + targets.english.weight !== 100)
+      return toast.error("Tổng trọng số phải bằng 100%.");
     setBusy(true);
     try {
       const created = await createKpiPeriod({
@@ -280,8 +291,9 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
         name: createForm.name.trim(),
         startDate: createForm.startDate,
         endDate: createForm.endDate,
+        targetPolicy: targets,
       });
-      toast.success(`Đã tạo kỳ KPI "${created.name}" (rule ${created.ruleVersion}).`);
+      toast.success(`Đã tạo kỳ KPI "${created.name}".`);
       setCreateOpen(false);
       refreshPeriods();
       setSelectedId(created.id);
@@ -1032,11 +1044,11 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
 
       {/* ---------------------- DIALOG: TẠO KỲ KPI ---------------------- */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-auto rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-extrabold text-[var(--ink)]">Tạo kỳ KPI</DialogTitle>
             <DialogDescription className="text-[var(--ink-soft)]">
-              Kỳ mới bắt đầu ở trạng thái bản nháp, ghim rule <b>kpi-v1</b>.
+              Kỳ mới bắt đầu ở trạng thái bản nháp. Mục tiêu và trọng số được lưu riêng theo kỳ.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1080,6 +1092,28 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
                 />
               </div>
             </div>
+            <fieldset className="space-y-3">
+              <legend className="font-bold">Mục tiêu và trọng số</legend>
+              {([["technical", "Chuyên môn"], ["soft_skills", "Kỹ năng mềm"], ["english", "Tiếng Anh"]] as const).map(([code, label]) => (
+                <div key={code} className="grid grid-cols-2 gap-3 text-sm">
+                  {([["target", "Mục tiêu"], ["weight", "Trọng số"]] as const).map(([field, title]) => (
+                    <label key={field}>{title} {label.toLowerCase()} (%)
+                      <SketchInput type="number" min={field === "target" ? 1 : 0} max={100} step={1}
+                        value={targets[code][field]} onChange={event => setTargets(current => ({
+                          ...current, [code]: { ...current[code], [field]: Number(event.target.value) },
+                        }))} />
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </fieldset>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {([["bonusRate", "Tỷ lệ thưởng khi vượt mục tiêu (%)"], ["penaltyRate", "Tỷ lệ phạt khi thiếu mục tiêu (%)"]] as const).map(([field, label]) => (
+                <label key={field}>{label}<SketchInput type="number" min={0} max={100} step={1} value={targets[field]}
+                  onChange={event => setTargets(current => ({ ...current, [field]: Number(event.target.value) }))} /></label>
+              ))}
+            </div>
+            <p className="text-sm">Kết quả đạt mục tiêu được tính đủ điểm theo trọng số. Phần vượt mục tiêu dùng để tính thưởng. Phần thiếu mục tiêu có thể giảm lương ảo theo tỷ lệ đã chọn.</p>
           </div>
           <DialogFooter>
             <InkButton variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>
@@ -1202,7 +1236,11 @@ export default function AdminKpi({ initialTab = "periods" }: { initialTab?: "per
                       {resultDetail.metrics.map((m) => (
                         <tr key={m.id} className="sticker-pop">
                           <td className="font-mono text-[0.72rem] font-bold text-[var(--ink)]">
-                            {m.metricCode}
+                            {kpiMetricLabel(m.metricCode)}
+                            {(() => {
+                              const measurement = readKpiMeasurement(m.sourceJson);
+                              return measurement && <p className="text-xs font-normal">{measurement.actual}/{measurement.assigned} {measurement.unit} · Mục tiêu {measurement.target}%</p>;
+                            })()}
                           </td>
                           <td className="tabular text-sm">{m.sourceValue.toLocaleString("vi-VN")}</td>
                           <td className="tabular text-[0.78rem] text-[var(--ink-soft)]">

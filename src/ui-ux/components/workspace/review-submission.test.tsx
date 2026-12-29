@@ -22,7 +22,7 @@ it.each([null,'queued','waiting_ai','running','failed','cancelled','inconclusive
  await act(async()=>{render(<ReviewSubmission entry={entry} version={2} reload={reload}/>);});
  expect(screen.queryByRole('button',{name:'Xác nhận đánh giá'})).toBeNull();
  expect(screen.queryByLabelText(/Lý do chấm thủ công/)).toBeNull();
- expect(screen.getByText(/Chỉ mở đánh giá của giảng viên/)).toBeVisible();
+ expect(screen.getByText(/Giảng viên có thể xác nhận điểm sau khi bài nộp hiện tại qua bước chấm sơ bộ/)).toBeVisible();
  expect(api.confirm).not.toHaveBeenCalled();
 });
 it('does not unlock review for an accepted result belonging to another commit',async()=>{

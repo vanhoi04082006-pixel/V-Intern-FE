@@ -31,15 +31,15 @@ it('loads whole SQL totals, searches and pages at the backend, and links to a ne
  fireEvent.click(screen.getByRole('button',{name:'Trang CV tiếp'}));
  await waitFor(()=>expect(api.getCvProcessing).toHaveBeenLastCalledWith(expect.objectContaining({page:2}),expect.any(AbortSignal)));
  await screen.findByText('Ứng viên kiểm thử');
- const link=screen.getByRole('link',{name:'Chi tiết CV '+id+' (tab mới)'});
- expect(link).toHaveAttribute('href','/#/admin/ai-config/'+id);
+ const link=screen.getByRole('link',{name:'Chi tiết CV của Ứng viên kiểm thử (tab mới)'});
+ expect(link).toHaveAttribute('href','/admin/cv-monitor/'+id);
  expect(link).toHaveAttribute('target','_blank');
  expect(api.getCvProcessingDetail).not.toHaveBeenCalled();
 });
 it('opens persisted history directly and pages through it',async()=>{
  render(<CvProcessingDetail id={id}/>);
  await screen.findByText('Business Job: cv_applications / '+id);
- expect(screen.getByText('retry_scheduled')).toBeInTheDocument();
+ expect(screen.getByText('Đã lên lịch xử lý lại')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Lịch sử tiếp'}));
  await waitFor(()=>expect(api.getCvProcessingDetail).toHaveBeenLastCalledWith(id,2,expect.any(AbortSignal)));
 });

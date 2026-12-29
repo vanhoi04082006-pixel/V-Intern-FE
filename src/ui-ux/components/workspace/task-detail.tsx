@@ -44,7 +44,7 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
   const [withdrawId, setWithdrawId] = useState<string | null>(null);
 
   return <div className="space-y-5">
-    <InkLink href={role === "intern" ? "/intern/work" : role === "admin" ? "/admin/tasks" : "/instructor/sprints"}>Quay lại công việc</InkLink>
+    <InkLink href={role === "intern" ? "/intern/work" : role === "admin" ? "/admin/tasks" : "/instructor/tasks"}>{role === "instructor" ? "Về danh sách chấm bài" : "Quay lại công việc"}</InkLink>
     <StaffPageHeader eyebrow={task.code} title={task.title} sub={statusLabels[task.status]} />
     <SketchCard hover={false} className="space-y-3 p-5">
       <p className="whitespace-pre-wrap">{task.description ?? "Chưa có mô tả."}</p>
@@ -108,7 +108,8 @@ function TaskBody({ task, role, canReview, canManage, reloadTask }: { task: Task
       {submissions.loading ? <PencilLines rows={2} /> : submissions.error ? <SectionError message={submissions.error} onRetry={submissions.reload} /> : submissions.data?.length ? submissions.data.map(entry => <article key={entry.id} className="space-y-2 rounded-lg border border-[var(--ink-faint)] p-4">
         <InkBadge tone={entry.status === 'approved' ? 'green' : ['ai_rework', 'rework'].includes(entry.status) ? 'red' : 'blue'}>{submissionLabels[entry.status]}</InkBadge>
         <p className="whitespace-pre-wrap break-words">{entry.summary}</p>
-        {entry.headSha && <p className="break-all font-mono text-xs">SHA {entry.headSha}</p>}
+        {entry.prUrl && /^https:\/\/github\.com\//.test(entry.prUrl) && <a className="inline-flex font-semibold underline" href={entry.prUrl} target="_blank" rel="noreferrer">Mở bài nộp trên GitHub</a>}
+        {entry.headSha && <details className="text-xs"><summary className="cursor-pointer">Phiên bản bài nộp</summary><p className="break-all font-mono">{entry.headSha}</p></details>}
         <SubmissionFeedback entry={entry} />
         {entry.status === 'ai_rework' && entry.feedback && <p className="whitespace-pre-wrap break-words">{entry.feedback}</p>}
         {role === "intern" && entry.headSha && entry.status !== 'withdrawn' && <SubmissionAiReview entry={entry} onSettled={() => { reloadTask(); submissions.reload(); history.reload(); }} />}
@@ -202,14 +203,19 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
   }, [latest, reviewError, reloadReviews]);
 
   return <div className="space-y-4 border-t border-[var(--ink-faint)] pt-3">
+    <h3 className="font-extrabold">Kết quả chấm sơ bộ và kiểm thử</h3>
     {reviews.loading ? <PencilLines rows={1} /> : reviews.error ? <SectionError message={reviews.error} onRetry={reviews.reload} /> : latest && <div className="space-y-1 text-sm">
-      <p>Đánh giá tự động: {latest.result?.summary ?? latest.status}</p>
+      {canConfirm && <p role="status" className="font-bold">Chấm sơ bộ đạt · Chờ giảng viên duyệt</p>}
+      {typeof latest.result?.score === 'number' && latest.headSha === entry.headSha && <p className="font-bold">Điểm sơ bộ {latest.result.score}/100</p>}
+      <p>{latest.result?.summary ?? "Đang kiểm tra bài nộp."}</p>
       {latest.evidence?.tests && <p>Kiểm thử {latest.evidence.tests.summary} · {latest.evidence.tests.passed} đạt · {latest.evidence.tests.failed} lỗi</p>}
-      {latest.result?.findings.map((finding, index) => <p key={index}>{finding.file}:{finding.line} · {finding.message}</p>)}
+      {!!latest.result?.findings.length && <details className="sketch-border-thin mt-2 p-2"><summary className="cursor-pointer font-bold">Xem phát hiện theo tệp</summary>
+        {latest.result.findings.map((finding, index) => <p key={index}>{finding.file}:{finding.line} · {finding.message}</p>)}
+      </details>}
     </div>}
     <div className="flex flex-wrap gap-2"><InkButton variant="outline" size="sm" disabled={action.busy || !entry.headSha || Boolean(latest&&isCodeReviewActive(latest.status))} onClick={() => void action.run(() => runCodeReview(entry.id), "Đã gửi yêu cầu đánh giá mã.")}>Chạy đánh giá mã</InkButton><InkButton variant="ghost" size="sm" onClick={reviews.reload}>Tải lại đánh giá</InkButton></div>
     <ActionError message={action.error} />
-    {!canConfirm && <p role="status" className="text-sm">Chỉ mở đánh giá của giảng viên sau khi AI và kiểm thử đề xuất đạt cho đúng commit đã nộp. Hãy xử lý lỗi hoặc chạy lại đánh giá khi đủ điều kiện.</p>}
+    {!canConfirm && <p role="status" className="text-sm">Giảng viên có thể xác nhận điểm sau khi bài nộp hiện tại qua bước chấm sơ bộ và kiểm thử.</p>}
     {canConfirm && <form className="space-y-3" noValidate key={latest?.id} onChange={event => {
       setValidationError(null);
       const target = event.target;
@@ -260,7 +266,7 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
       }, "Đã lưu quyết định của giảng viên.");
     }}>
       <fieldset className="grid gap-2 sm:grid-cols-3" disabled={save.busy}>
-        <legend className="mb-2 text-sm font-bold">Điểm theo tiêu chí (0–100)</legend>
+        <legend className="mb-2 text-sm font-bold">Quyết định của giảng viên · Điểm từng tiêu chí (0–100)</legend>
         {rubricKeys.map(key => <label key={key} className="grid gap-1 text-sm">{reviewLabels[key]}<SketchInput name={key} type="number" min={0} max={100} step={0.1} defaultValue={latest?.result?.rubric[key]} required /></label>)}
       </fieldset>
       <label className="grid gap-1 text-sm">Nhận xét<SketchTextarea value={feedback} onChange={e => setFeedback(e.target.value)} minLength={10} maxLength={4000} aria-describedby={`${formId}-feedback`} required /></label>
@@ -272,6 +278,7 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
         <p>Thay đổi rubric sẽ yêu cầu kiểm tra mức trừ lại. Backend tính và xác nhận điểm chính thức.</p>
       </section>}
       <ActionError message={validationError ?? save.error} />
+      <p className="text-sm">Điểm chính thức từ 70 sẽ duyệt bài. Dưới 70, sinh viên nhận yêu cầu sửa kèm nhận xét.</p>
       <InkButton variant="royal" type="submit" disabled={save.busy || !feedback.trim() || Boolean(penalty && !acceptedPenalty)}>Xác nhận đánh giá</InkButton>
     </form>}
   </div>;

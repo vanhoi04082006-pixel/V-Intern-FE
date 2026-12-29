@@ -4,7 +4,9 @@ import * as p from "./parse";
 export const applicationLabels: Record<string, string> = {
   unverified: "Chờ xác minh email",
   queued: "Chờ phân tích",
-  analyzing: "Agent đang phân tích",
+  analyzing: "Đang phân tích CV",
+  waiting_for_ai: "Chờ dịch vụ phân tích kết nối lại",
+  retry_wait: "Chờ xử lý lại",
   cv_rejected: "CV chưa đạt yêu cầu",
   needs_information: "Cần bổ sung CV",
   waitlisted: "Đang chờ khung giờ",

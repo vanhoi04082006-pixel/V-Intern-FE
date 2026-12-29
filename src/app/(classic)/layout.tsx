@@ -57,6 +57,7 @@ export const metadata: Metadata = {
     "AI Mentor",
   ],
   authors: [{ name: "V-Intern" }],
+  icons: { icon: { url: "/ui-ux/v-intern-icon.svg", type: "image/svg+xml", sizes: "any" } },
   openGraph: {
     title: "V-Intern - Nền tảng thực tập ảo với AI",
     description:

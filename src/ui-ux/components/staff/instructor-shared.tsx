@@ -6,6 +6,9 @@ import { VAlert, VRefresh } from "@/ui-ux/components/icons/v-icons";
 import type { VIconComponent } from "@/ui-ux/components/icons/v-icons";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { SketchCard } from "@/ui-ux/components/notebook/ui";
+import { SystemPageIcon, systemIconForRoute } from "@/ui-ux/components/icons/system-icons";
+import { useWorkspaceRoute } from "@/ui-ux/components/shell/workspace-route";
+import { StaffPageHeader } from "./staff-kit";
 
 /* =====================================================================
  * INSTRUCTOR SHARED — mảnh dùng chung cho 5 trang workspace giảng viên.
@@ -191,12 +194,17 @@ export function PageHeading({
   sub?: string;
   children?: ReactNode;
 }) {
+  const workspace = useWorkspaceRoute();
+  if (workspace?.role === "admin") return <StaffPageHeader eyebrow={eyebrow} title={title} sub={sub} actions={children} />;
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-1.5 text-2xl font-extrabold leading-tight tracking-tight sm:text-[1.75rem]">{title}</h1>
-        {sub && <p className="mt-1 text-sm text-[var(--ink-soft)]">{sub}</p>}
+      <div className="flex min-w-0 items-start gap-3.5">
+        {workspace && <SystemPageIcon name={systemIconForRoute(workspace.route, workspace.role)} />}
+        <div className="min-w-0">
+          <p className="eyebrow">{eyebrow}</p>
+          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight tracking-tight sm:text-[1.75rem]">{title}</h1>
+          {sub && <p className="mt-1 text-sm text-[var(--ink-soft)]">{sub}</p>}
+        </div>
       </div>
       {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
     </div>

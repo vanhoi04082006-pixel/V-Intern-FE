@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentType, SVGProps } from "react";
+import { SystemIcon } from "@/ui-ux/components/icons/system-icons";
 
 /* =====================================================================
  * V-ICONS — Bộ icon riêng của V-Intern, phong cách "Sổ tay hành trình".
@@ -35,28 +36,12 @@ function svgProps(size: number | string, strokeWidth: number) {
  * ĐIỀU HƯỚNG — icon hệ thống chính
  * --------------------------------------------------------------- */
 
-export function VHome({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M4.2 11.3 C 7.6 8.1, 10.4 5.6, 12.3 3.9 C 14.3 5.7, 17.3 8.4, 20.3 11.2" />
-      <path d="M6.3 10.3 C 6.1 13.8, 6.1 16.5, 6.2 19.8 C 10 20.1, 14.2 20.1, 17.9 19.9 C 18.1 16.6, 18.1 13.8, 18 10.5" />
-      <path d="M9.8 19.9 C 9.7 17.4, 9.7 15.7, 9.8 14 C 11.3 13.9, 12.9 13.9, 14.4 14 C 14.5 15.8, 14.5 17.6, 14.4 19.9" />
-    </svg>
-  );
+export function VHome(props: VIconProps) {
+  return <SystemIcon {...props} name="home" />;
 }
 
-export function VListTodo({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.8 4.4 C 5.2 4.2, 6.9 4.2, 8.3 4.4 C 8.5 5.8, 8.5 7.3, 8.3 8.7 C 6.9 8.9, 5.1 8.9, 3.7 8.7 C 3.6 7.3, 3.6 5.8, 3.8 4.4 Z" />
-      <path d="M4.9 6.5 C 5.4 6.9, 5.9 7.4, 6.3 7.9 C 6.9 6.9, 7.5 6, 8.2 5.2" />
-      <path d="M11.2 5.6 C 14.2 5.4, 17.5 5.4, 20.4 5.6" />
-      <path d="M3.9 14.1 C 5.2 13.9, 6.9 13.9, 8.2 14.1 C 8.4 15.4, 8.4 16.8, 8.2 18.1 C 6.8 18.3, 5.2 18.3, 3.8 18.1 C 3.7 16.8, 3.7 15.4, 3.9 14.1 Z" />
-      <path d="M11.2 15.2 C 14.2 15, 17.5 15, 20.4 15.2" />
-      <path d="M3.9 20.1 C 6.5 19.9, 9.5 19.9, 11.8 20.1" />
-      <path d="M14.4 20 C 16.4 19.9, 18.5 19.9, 20.4 20.1" />
-    </svg>
-  );
+export function VListTodo(props: VIconProps) {
+  return <SystemIcon {...props} name="tasks" />;
 }
 
 export function VLayers({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -69,69 +54,28 @@ export function VLayers({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VFolderKanban({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.3 6.1 C 4.9 5.9, 6.9 5.9, 8.6 6.1 C 9.5 6.9, 10.2 7.6, 11 8.3" />
-      <path d="M3.1 6.2 C 3 10.8, 3 15.2, 3.1 19.6 C 8 20, 16.1 20, 20.9 19.7 C 21 15.2, 21 10.6, 20.9 8.5 C 17.8 8.2, 13.8 8.2, 11.1 8.4" />
-      <path d="M9.5 11.8 C 9.4 13.8, 9.4 15.8, 9.5 17.6" />
-      <path d="M14.7 11.7 C 14.6 14.4, 14.6 17, 14.7 19.6" />
-    </svg>
-  );
+export function VFolderKanban(props: VIconProps) {
+  return <SystemIcon {...props} name="projects" />;
 }
 
-export function VKanban({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M4.1 4.3 C 9.4 4, 14.8 4, 19.9 4.3 C 20.2 9.3, 20.2 14.9, 19.9 19.8 C 14.6 20.1, 9.3 20.1, 4 19.8 C 3.8 14.8, 3.8 9.2, 4.1 4.3 Z" />
-      <path d="M9.3 8.1 C 9.2 10, 9.2 11.8, 9.3 13.6" />
-      <path d="M14.9 8.1 C 14.8 11.4, 14.8 14.6, 14.9 17.4" />
-    </svg>
-  );
+export function VKanban(props: VIconProps) {
+  return <SystemIcon {...props} name="sprints" />;
 }
 
-export function VClipboardCheck({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M8.6 3.9 C 7.5 3.9, 6.5 4, 5.6 4.1 C 5.4 8.9, 5.4 15.3, 5.6 20.1 C 9.8 20.4, 14.4 20.4, 18.5 20.1 C 18.7 15.3, 18.7 8.8, 18.5 4.1 C 17.5 4, 16.4 3.9, 15.3 3.9" />
-      <path d="M8.5 3.9 C 8.4 3.4, 8.4 3, 8.5 2.7 C 10.8 2.5, 13.3 2.5, 15.4 2.7 C 15.5 3.1, 15.5 3.5, 15.4 4" />
-      <path d="M8.9 11.9 C 10 13.1, 11 14.4, 11.9 15.7 C 13.4 13.5, 15 11.3, 16.6 9.3" />
-    </svg>
-  );
+export function VClipboardCheck(props: VIconProps) {
+  return <SystemIcon {...props} name="tasks" />;
 }
 
-export function VChartColumn({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M4 20.1 C 9.3 19.8, 14.9 19.8, 20.2 20.1" />
-      <path d="M6.8 17.9 C 6.7 15.6, 6.7 13.4, 6.8 11.2 C 7.8 11.1, 8.8 11.1, 9.7 11.2 C 9.8 13.5, 9.8 15.7, 9.7 17.9" />
-      <path d="M13.3 17.8 C 13.2 14.5, 13.2 11.2, 13.3 7.9 C 14.2 7.8, 15.2 7.8, 16.1 7.9 C 16.2 11.2, 16.2 14.6, 16.1 17.8" />
-      <path d="M19.6 17.9 C 19.5 16.3, 19.5 14.6, 19.6 13 C 20.4 12.9, 21.2 12.9, 21.9 13" />
-      <path d="M2.4 3.6 C 2.3 4.4, 2.3 5.2, 2.4 6" />
-      <path d="M3 3.4 C 3.9 3.3, 4.8 3.3, 5.7 3.4" />
-    </svg>
-  );
+export function VChartColumn(props: VIconProps) {
+  return <SystemIcon {...props} name="overview" />;
 }
 
-export function VTrend({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.6 18.9 C 6.4 15.8, 9 12.6, 11.6 9.4 C 13.2 11.1, 14.9 12.9, 16.6 14.6" />
-      <path d="M16.6 14.6 C 18 12.8, 19.4 11, 20.9 9.2" />
-      <path d="M17.2 9 C 18.4 9, 19.6 9.1, 20.9 9.3 C 20.9 10.5, 20.9 11.7, 20.8 12.9" />
-    </svg>
-  );
+export function VTrend(props: VIconProps) {
+  return <SystemIcon {...props} name="performance" />;
 }
 
-export function VFileText({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M6 3.8 C 9.6 3.6, 14.6 3.6, 18.2 3.8 C 18.4 9.2, 18.4 15.4, 18.2 20.2 C 14.3 20.4, 9.7 20.4, 5.8 20.2 C 5.7 15, 5.7 9, 6 3.8 Z" />
-      <path d="M9 8.6 C 11 8.4, 13.2 8.4, 15.1 8.6" />
-      <path d="M9 12.2 C 11 12, 13.2 12, 15.1 12.2" />
-      <path d="M9 15.8 C 10.4 15.7, 11.9 15.7, 13.2 15.8" />
-    </svg>
-  );
+export function VFileText(props: VIconProps) {
+  return <SystemIcon {...props} name="document" />;
 }
 
 export function VGithub({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -156,31 +100,12 @@ export function VCode({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VBot({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M7.4 8.6 C 10.4 8.3, 13.9 8.3, 16.9 8.6 C 17.2 12.4, 17.2 16.1, 16.9 19.6 C 13.8 19.9, 10.4 19.9, 7.3 19.6 C 7.1 16.2, 7.1 12.4, 7.4 8.6 Z" />
-      <path d="M12.1 8.4 C 12 7.4, 12 6.4, 12.1 5.4" />
-      <path d="M11.5 4.4 C 12 4.1, 12.6 4.1, 13 4.5 C 12.7 5, 12.1 5.2, 11.5 4.9 C 11.4 4.7, 11.4 4.6, 11.5 4.4 Z" />
-      <path d="M10.4 12.9 C 10.3 13.3, 10.3 13.7, 10.4 14.1" />
-      <path d="M14 12.9 C 13.9 13.3, 13.9 13.7, 14 14.1" />
-      <path d="M10.9 16.7 C 11.7 17.1, 12.6 17.1, 13.4 16.7" />
-      <path d="M4.6 12.4 C 5.5 12.3, 6.5 12.3, 7.4 12.4" />
-      <path d="M16.9 12.4 C 17.8 12.3, 18.7 12.3, 19.6 12.4" />
-      <path d="M4.5 14.9 C 5.5 14.7, 6.6 14.7, 7.5 14.9" />
-      <path d="M16.9 14.9 C 17.8 14.7, 18.8 14.7, 19.7 14.9" />
-    </svg>
-  );
+export function VBot(props: VIconProps) {
+  return <SystemIcon {...props} name="mentor" />;
 }
 
-export function VWallet({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.4 7.6 C 8.6 7.3, 15.6 7.3, 20.7 7.6 C 21 12, 21 17, 20.7 20.4 C 15.4 20.7, 8.5 20.7, 3.3 20.4 C 3.1 16.7, 3.1 11.4, 3.4 7.6 Z" />
-      <path d="M3.5 7.7 C 5.5 6.6, 7.6 5.4, 9.6 4.2 C 12.6 5.6, 15.8 7, 18.8 8.4" />
-      <path d="M16 13.6 C 17.1 13.5, 18.3 13.5, 19.4 13.6 C 19.5 14.6, 19.5 15.7, 19.4 16.6 C 18.3 16.7, 17.1 16.7, 16.1 16.6 C 16 15.6, 16 14.6, 16 13.6 Z" />
-    </svg>
-  );
+export function VWallet(props: VIconProps) {
+  return <SystemIcon {...props} name="wallet" />;
 }
 
 export function VCoins({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -196,63 +121,28 @@ export function VCoins({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VAward({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 3.4 C 15.5 3.1, 18.6 5.9, 18.6 9.2 C 18.7 12.6, 15.7 15.4, 12.3 15.3 C 8.9 15.3, 6 12.5, 6.1 9.1 C 6.1 6, 8.7 3.6, 12.1 3.4 Z" />
-      <path d="M8.4 14.4 C 7.9 16.4, 7.4 18.4, 7 20.3 C 8.6 19.6, 10.2 18.9, 11.8 18.1 C 10.7 17, 9.5 15.7, 8.4 14.4 Z" />
-      <path d="M15.9 14.4 C 16.4 16.4, 16.9 18.4, 17.3 20.3 C 15.7 19.6, 14.1 18.9, 12.5 18.1 C 13.6 17, 14.8 15.7, 15.9 14.4 Z" />
-      <path d="M10.1 9.3 C 10.7 9.8, 11.3 10.4, 11.9 11 C 13 9.6, 14.1 8.3, 15.3 7.1" />
-    </svg>
-  );
+export function VAward(props: VIconProps) {
+  return <SystemIcon {...props} name="certificate" />;
 }
 
-export function VBell({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 3.6 C 12 4.7, 12 5.8, 12.1 6.8 C 8.6 7.3, 6.4 9.6, 6.1 12.9 C 5.9 14.9, 5.9 17, 6.1 18.7 C 4.9 18.9, 4 19.2, 3.5 19.6 C 9.1 19.9, 15.1 19.9, 20.7 19.6 C 20.1 19.1, 19.2 18.8, 18.1 18.6 C 18.4 16.9, 18.4 14.7, 18.1 12.6 C 17.7 9.5, 15.5 7.3, 12.1 6.8" />
-      <path d="M10.1 21.6 C 11.3 21.9, 12.9 21.9, 14.1 21.6" />
-    </svg>
-  );
+export function VBell(props: VIconProps) {
+  return <SystemIcon {...props} name="notifications" />;
 }
 
-export function VUser({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 3.6 C 14.4 3.5, 16.2 5.2, 16.3 7.5 C 16.4 9.8, 14.5 11.6, 12.2 11.6 C 9.9 11.5, 8.1 9.7, 8.2 7.4 C 8.3 5.2, 9.9 3.7, 12.1 3.6 Z" />
-      <path d="M4.6 20.6 C 4.4 16.4, 7.1 13.2, 12 13 C 17 13.1, 19.7 16.4, 19.6 20.6 C 14.4 20.9, 9.7 20.9, 4.6 20.6 Z" />
-    </svg>
-  );
+export function VUser(props: VIconProps) {
+  return <SystemIcon {...props} name="profile" />;
 }
 
-export function VUsers({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M9.4 3.8 C 11.4 3.7, 13 5.2, 13.1 7.2 C 13.2 9.2, 11.5 10.8, 9.5 10.8 C 7.5 10.7, 5.9 9.1, 6 7.1 C 6.1 5.2, 7.5 3.9, 9.4 3.8 Z" />
-      <path d="M2.9 20.3 C 2.7 16.5, 5.1 13.6, 9.4 13.4 C 13.8 13.5, 16.2 16.5, 16.1 20.3 C 11.6 20.6, 7.3 20.6, 2.9 20.3 Z" />
-      <path d="M16.4 4.4 C 18 4.5, 19.2 5.7, 19.2 7.3 C 19.2 8.9, 17.9 10.1, 16.3 10.1" />
-      <path d="M17.9 13.9 C 20.1 14.6, 21.4 16.6, 21.3 19.1 C 20.3 19.3, 19.2 19.4, 18.1 19.4" />
-    </svg>
-  );
+export function VUsers(props: VIconProps) {
+  return <SystemIcon {...props} name="users" />;
 }
 
-export function VShield({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 3.2 C 14.9 4.9, 17.1 6.3, 19.6 7.9 C 19.4 12.6, 18.3 17.3, 12.2 20.9 C 6 17.4, 4.7 12.8, 4.5 8 C 7.1 6.3, 9.3 4.9, 12.1 3.2 Z" />
-      <path d="M8.9 11.9 C 10 13, 11 14.2, 11.9 15.5 C 13.4 13.4, 15 11.3, 16.6 9.4" />
-    </svg>
-  );
+export function VShield(props: VIconProps) {
+  return <SystemIcon {...props} name="shield" />;
 }
 
-export function VBook({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.2 5.1 C 9.9 3.9, 7 3.6, 3.9 4 C 3.7 9.6, 3.7 15.3, 3.9 20.1 C 6.9 19.7, 9.8 20, 12.1 21.1" />
-      <path d="M11.9 5.1 C 14.2 3.9, 17.1 3.6, 20.2 4 C 20.4 9.6, 20.4 15.3, 20.2 20.1 C 17.2 19.7, 14.3 20, 12 21.1" />
-      <path d="M12.1 5.2 C 12 10.4, 12 15.8, 12.1 21" />
-    </svg>
-  );
+export function VBook(props: VIconProps) {
+  return <SystemIcon {...props} name="knowledge" />;
 }
 
 export function VGraduation({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -276,13 +166,8 @@ export function VSparkles({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VSettings({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 8.9 C 14.1 8.8, 15.7 10.4, 15.7 12.3 C 15.7 14.3, 14 15.9, 12.1 15.8 C 10.1 15.7, 8.6 14.1, 8.6 12.2 C 8.7 10.3, 10.2 9, 12.1 8.9 Z" />
-      <path d="M12.1 3.4 C 12.6 3.3, 13.2 3.4, 13.7 3.5 C 14.1 4.4, 14.4 5.4, 14.9 6.2 C 15.8 6.5, 16.7 6.9, 17.4 7.5 C 18.3 7.2, 19.3 7, 20.2 6.9 C 20.6 7.3, 20.9 7.8, 21.1 8.4 C 20.6 9.1, 20 9.9, 19.6 10.7 C 19.8 11.6, 19.8 12.6, 19.6 13.5 C 20.1 14.2, 20.6 15, 21.1 15.8 C 20.9 16.3, 20.6 16.8, 20.2 17.2 C 19.3 17.1, 18.3 16.9, 17.5 16.7 C 16.7 17.3, 15.9 17.7, 15 18 C 14.5 18.8, 14.1 19.7, 13.7 20.6 C 13.2 20.8, 12.6 20.8, 12.1 20.7 C 11.6 19.8, 11.3 18.9, 10.8 18.1 C 9.9 17.8, 9.1 17.4, 8.4 16.8 C 7.5 17, 6.6 17.2, 5.7 17.3 C 5.3 16.9, 4.9 16.4, 4.7 15.9 C 5.2 15.1, 5.7 14.3, 6.2 13.5 C 6 12.6, 6 11.7, 6.2 10.8 C 5.7 10, 5.2 9.2, 4.7 8.4 C 4.9 7.9, 5.2 7.4, 5.6 7 C 6.5 7.1, 7.5 7.3, 8.3 7.5 C 9 6.9, 9.9 6.5, 10.7 6.2 C 11.2 5.3, 11.6 4.4, 12.1 3.4 Z" />
-    </svg>
-  );
+export function VSettings(props: VIconProps) {
+  return <SystemIcon {...props} name="settings" />;
 }
 
 export function VLightbulb({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -362,13 +247,8 @@ export function VPlus({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VSearch({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M10.6 3.9 C 14.6 3.7, 17.7 6.8, 17.8 10.7 C 17.9 14.7, 14.7 17.8, 10.8 17.7 C 6.9 17.6, 3.8 14.5, 3.9 10.6 C 4 6.9, 6.8 4.1, 10.6 3.9 Z" />
-      <path d="M16.6 16.4 C 18 18, 19.4 19.6, 20.8 21.2" />
-    </svg>
-  );
+export function VSearch(props: VIconProps) {
+  return <SystemIcon {...props} name="search" />;
 }
 
 export function VMenu({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -477,13 +357,8 @@ export function VLock({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VMail({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.6 5.6 C 8.9 5.3, 15.3 5.3, 20.6 5.6 C 20.8 9.9, 20.8 15.7, 20.6 20.4 C 15.2 20.7, 8.9 20.7, 3.4 20.4 C 3.3 15.7, 3.3 9.9, 3.6 5.6 Z" />
-      <path d="M4.1 7.1 C 6.7 9.5, 9.4 12, 12 14.4 C 14.7 12, 17.4 9.6, 20 7.2" />
-    </svg>
-  );
+export function VMail(props: VIconProps) {
+  return <SystemIcon {...props} name="mail" />;
 }
 
 export function VSend({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -505,25 +380,12 @@ export function VPaperclip({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VMessage({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.6 5.1 C 8.9 4.8, 15.2 4.8, 20.5 5.1 C 20.7 9.6, 20.7 14.6, 20.5 18.6 C 17.6 18.8, 14.4 18.9, 11.4 18.8 C 9.5 19.9, 7.3 21, 5.1 21.9 C 5.6 20.6, 6.2 19.2, 6.8 17.9 C 5.7 17.8, 4.6 17.7, 3.6 17.5 C 3.4 13.8, 3.4 9.1, 3.6 5.1 Z" />
-      <path d="M7.6 9.4 C 10.4 9.2, 13.8 9.2, 16.6 9.4" />
-      <path d="M7.6 13.1 C 9.9 13, 12.4 13, 14.6 13.1" />
-    </svg>
-  );
+export function VMessage(props: VIconProps) {
+  return <SystemIcon {...props} name="chat" />;
 }
 
-export function VCalendar({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.9 5.6 C 8.9 5.3, 15.2 5.3, 20.2 5.6 C 20.4 9.6, 20.4 15.7, 20.2 20.4 C 15.1 20.7, 8.9 20.7, 3.7 20.4 C 3.6 15.7, 3.6 9.6, 3.9 5.6 Z" />
-      <path d="M4 9.9 C 9.2 9.7, 14.9 9.7, 20.1 9.9" />
-      <path d="M8.4 3.4 C 8.3 4.6, 8.3 5.9, 8.4 7.1" />
-      <path d="M15.7 3.5 C 15.6 4.7, 15.6 5.9, 15.7 7.1" />
-    </svg>
-  );
+export function VCalendar(props: VIconProps) {
+  return <SystemIcon {...props} name="sessions" />;
 }
 
 export function VClock({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -750,15 +612,8 @@ export function VArchive({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VHistory({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.4 12 C 4.5 7.1, 8.9 3.5, 14 3.9 C 18.1 4.2, 21.1 7.1, 21.9 10.9" />
-      <path d="M21.9 3.9 C 21.6 5.4, 21.2 7, 20.9 8.5 C 19.4 8.1, 17.9 7.9, 16.4 7.9" />
-      <path d="M12.1 7.6 C 12 9.9, 12 13.4, 12.1 15.7 C 13.9 16.6, 15.6 17.6, 17.1 18.6" />
-      <path d="M3.1 12.4 C 3.9 17.1, 8 20.6, 12.9 20.4 C 16.9 20.2, 20.4 17.1, 21.3 13.1" />
-    </svg>
-  );
+export function VHistory(props: VIconProps) {
+  return <SystemIcon {...props} name="history" />;
 }
 
 export function VBadgeCheck({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -1243,14 +1098,8 @@ export function VPhone({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VCamera({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M2.9 7.9 C 2.8 11.6, 2.8 15.4, 3 19.3 C 8.1 19.7, 15.9 19.7, 21 19.4 C 21.2 15.4, 21.2 11.5, 21 7.8 C 16 7.5, 8.1 7.5, 2.9 7.9 Z" />
-      <path d="M9.1 7.7 C 9.4 6.7, 10 5.9, 10.9 5.4 C 12.4 5.2, 13.9 5.2, 15.3 5.5 C 15.7 6.2, 15.9 6.9, 15.9 7.6" />
-      <path d="M12.1 10.9 C 13.7 10.8, 15 12, 15 13.5 C 14.9 15, 13.6 16.2, 12.1 16.1 C 10.6 16.1, 9.3 14.8, 9.4 13.4 C 9.4 11.9, 10.6 11, 12.1 10.9 Z" />
-    </svg>
-  );
+export function VCamera(props: VIconProps) {
+  return <SystemIcon {...props} name="camera" />;
 }
 
 export function VImage({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -1263,14 +1112,8 @@ export function VImage({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VMic({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M12.1 3.4 C 14 3.3, 15.6 4.8, 15.6 6.7 C 15.6 9, 15.6 11.2, 15.5 13.4 C 15.4 15.2, 13.9 16.6, 12 16.5 C 10.2 16.5, 8.8 15, 8.8 13.3 C 8.7 11.1, 8.7 8.9, 8.8 6.7 C 8.8 4.8, 10.3 3.5, 12.1 3.4 Z" />
-      <path d="M5.1 9.9 C 5 10.6, 5 11.3, 5.1 12 C 5.2 15.9, 8.3 19.1, 12.1 19 C 15.9 19.1, 19 15.9, 19.1 12 C 19.2 11.3, 19.2 10.6, 19.1 9.9" />
-      <path d="M12.1 19.1 C 12 19.9, 12 20.9, 12.1 21.9" />
-    </svg>
-  );
+export function VMic(props: VIconProps) {
+  return <SystemIcon {...props} name="microphone" />;
 }
 
 export function VVolume({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -1353,31 +1196,12 @@ export function VAt({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
  * BỘ MỞ RỘNG — THỜI GIAN
  * --------------------------------------------------------------- */
 
-export function VCalendarCheck({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M4 5.7 C 8.9 5.5, 15.1 5.5, 20.1 5.7 C 20.3 9.6, 20.3 15.6, 20.1 20.3 C 15.1 20.6, 8.9 20.6, 3.8 20.3 C 3.7 15.6, 3.7 9.6, 4 5.7 Z" />
-      <path d="M4.1 10 C 9.2 9.8, 14.9 9.8, 20 10" />
-      <path d="M8.5 3.5 C 8.4 4.7, 8.4 5.9, 8.5 7.1" />
-      <path d="M15.6 3.6 C 15.5 4.8, 15.5 6, 15.6 7.2" />
-      <path d="M8.9 13.4 C 9.9 14.4, 10.8 15.6, 11.6 16.8 C 12.8 15.2, 14.1 13.7, 15.5 12.3" />
-    </svg>
-  );
+export function VCalendarCheck(props: VIconProps) {
+  return <SystemIcon {...props} name="sessions" />;
 }
 
-export function VCalendarDays({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.8 5.5 C 8.9 5.3, 15.3 5.3, 20.3 5.5 C 20.5 9.7, 20.5 15.8, 20.3 20.5 C 15.2 20.7, 8.9 20.7, 3.7 20.5 C 3.5 15.8, 3.5 9.7, 3.8 5.5 Z" />
-      <path d="M3.9 9.8 C 9.2 9.6, 15 9.6, 20.2 9.8" />
-      <path d="M8.4 3.4 C 8.3 4.6, 8.3 5.8, 8.4 7" />
-      <path d="M15.6 3.4 C 15.5 4.6, 15.5 5.8, 15.6 7" />
-      <path d="M7.9 12.7 C 9.1 12.5, 10.2 12.5, 11.3 12.7" />
-      <path d="M13.1 12.7 C 14.2 12.5, 15.3 12.5, 16.4 12.7" />
-      <path d="M7.9 16.3 C 9 16.1, 10.1 16.1, 11.2 16.3" />
-      <path d="M13.7 16.3 C 14.8 16.1, 15.9 16.1, 17 16.3" />
-    </svg>
-  );
+export function VCalendarDays(props: VIconProps) {
+  return <SystemIcon {...props} name="sessions" />;
 }
 
 export function VAlarm({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -1492,17 +1316,8 @@ export function VRibbon({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VCertificate({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M6 3.9 C 9.3 3.7, 13.6 3.7, 16.9 3.9 C 17 9.2, 17 15.2, 16.9 20.1 C 13.6 20.3, 9.6 20.3, 5.9 20.1 C 5.8 15.2, 5.8 9, 6 3.9 Z" />
-      <path d="M8.6 8.4 C 10.3 8.2, 12.4 8.2, 14.1 8.4" />
-      <path d="M8.6 12 C 10.3 11.8, 12.4 11.8, 14.1 12" />
-      <path d="M16.9 12.6 C 18.5 12.5, 19.8 13.8, 19.8 15.4 C 19.7 17, 18.4 18.3, 16.8 18.2 C 15.2 18.2, 14 16.9, 14.1 15.3 C 14.1 13.7, 15.3 12.7, 16.9 12.6 Z" />
-      <path d="M15.4 17.9 C 15 19, 14.7 20.1, 14.5 21.2" />
-      <path d="M18.3 17.9 C 18.6 19, 18.9 20.1, 19 21.2" />
-    </svg>
-  );
+export function VCertificate(props: VIconProps) {
+  return <SystemIcon {...props} name="certificate" />;
 }
 
 export function VBadgeStar({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
@@ -1622,14 +1437,8 @@ export function VPaintDrop({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
   );
 }
 
-export function VShapes({ size = 24, strokeWidth = 2, ...p }: VIconProps) {
-  return (
-    <svg {...svgProps(size, strokeWidth)} {...p}>
-      <path d="M3.9 13.1 C 3.8 15.4, 3.8 17.6, 4 19.9 C 6.3 20.1, 8.5 20.1, 10.7 19.9 C 10.9 17.6, 10.9 15.4, 10.7 13.2 C 8.5 13, 6.3 13, 3.9 13.1 Z" />
-      <path d="M16.1 3.7 C 18.5 3.6, 20.4 5.5, 20.4 7.9 C 20.3 10.3, 18.4 12.1, 16 12.1 C 13.6 12, 11.8 10.1, 11.9 7.7 C 11.9 5.4, 13.8 3.8, 16.1 3.7 Z" />
-      <path d="M3.4 11.6 C 4.9 8.9, 6.5 6.1, 8.1 3.5 C 9.7 6.2, 11.2 9, 12.6 11.7" />
-    </svg>
-  );
+export function VShapes(props: VIconProps) {
+  return <SystemIcon {...props} name="projects" />;
 }
 
 /* ---------------------------------------------------------------

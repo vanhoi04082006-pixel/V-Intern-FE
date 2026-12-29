@@ -193,6 +193,7 @@ export function InkBadge({
   const toneClass = BADGE_TONES[tone] ?? BADGE_TONES.neutral;
   return (
     <span
+      data-slot="ink-badge"
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold leading-tight",
         toneClass,

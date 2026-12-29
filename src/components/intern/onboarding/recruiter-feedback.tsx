@@ -8,8 +8,8 @@ import type { RecruitmentResultData } from "./recruitment-model";
 import { TagPill } from "./onboarding-primitives";
 
 /**
- * Các card "AI Recruiter nói gì" trên Result screen (dùng chung pass/fail):
- * - `RecruiterFeedback`: nhận xét chi tiết của AI Recruiter — mẩu giấy
+ * Các card "người phỏng vấn ảo nói gì" trên Result screen (dùng chung pass/fail):
+ * - `RecruiterFeedback`: nhận xét chi tiết của người phỏng vấn ảo — mẩu giấy
  *   note hồng "cần chú ý" dán lệch, compact (3 bullet) nằm dưới score card.
  * - `RoleRecommendation`: chỉ render khi fail — card THÔNG TIN compact nằm
  *   trong RAIL PHẢI theo reference 4B (không còn full-width dưới main);
@@ -32,7 +32,7 @@ export function RecruiterFeedback({
         className="flex items-center gap-2 text-body font-bold tracking-tight text-foreground"
       >
         <IconBot className="size-5 text-primary" aria-hidden="true" />
-        Nhận xét từ AI Recruiter
+        Nhận xét từ người phỏng vấn ảo
       </h2>
       <ul className="mt-3 flex list-disc flex-col gap-2 pl-4 text-small leading-relaxed text-foreground marker:text-primary/50">
         {result.feedback.map((item) => (
@@ -66,7 +66,7 @@ export function RoleRecommendation({
           animateOnView
           aria-hidden="true"
         />
-        Đề xuất từ AI Recruiter
+        Đề xuất từ người phỏng vấn ảo
       </h2>
 
       {/* Role + tags inline compact (không box lồng) — density rail reference */}

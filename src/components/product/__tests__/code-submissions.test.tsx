@@ -73,7 +73,7 @@ describe("instructor AI rubric handoff", () => {
     api.listSubmissions.mockResolvedValue([{ ...submission, status: 'ai_rework', score: null, feedback: 'Bổ sung validation trước khi nộp lại.' }]);
     api.listCodeReviews.mockResolvedValue([]);
     render(<CodeSubmissions task={{ ...task, status: 'doing' }} managed onUpdated={vi.fn()} />);
-    expect(await screen.findByText('AI yêu cầu chỉnh sửa')).toBeInTheDocument();
+    expect(await screen.findByText('Cần sửa và nộp lại')).toBeInTheDocument();
     expect(screen.getByText('Bổ sung validation trước khi nộp lại.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu kết quả giảng viên' })).toBeNull();
   });
@@ -97,8 +97,8 @@ describe("instructor AI rubric handoff", () => {
     api.listCodeReviews.mockResolvedValue([{ id: "review-approved", status: "awaiting_instructor", result: { rubric, summary: "Requirements met.", score: 98, findings: [], limitations: [] }, model: "test-model", headSha: "abcdef", inputHash: "hash", evidence: null, errorCode: null }]);
     render(<CodeSubmissions task={{ ...task, status: "done" }} managed onUpdated={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "Xem đánh giá và bằng chứng" }));
-    expect(await screen.findByText("AI đề xuất đạt · Giảng viên đã duyệt")).toBeInTheDocument();
-    expect(screen.queryByText("AI đề xuất đạt · Chờ giảng viên xác nhận")).not.toBeInTheDocument();
+    expect(await screen.findByText("Chấm sơ bộ đạt · Giảng viên đã duyệt")).toBeInTheDocument();
+    expect(screen.queryByText("Chấm sơ bộ đạt · Chờ giảng viên duyệt")).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "Chức năng" })).not.toBeInTheDocument();
   });
   it('shows signed execution timing and failed criteria alongside the AI review', async () => {
@@ -107,7 +107,7 @@ describe("instructor AI rubric handoff", () => {
         { name: 'Create valid note', passed: true, log: 'Acceptance behavior verified.' }, { name: 'Reject empty title', passed: false, log: 'Expected acceptance behavior was not satisfied.' },
       ] } } }]);
     render(<CodeSubmissions task={task} managed onUpdated={vi.fn()} />);
-    expect(await screen.findByText('Thực thi: 1.23 giây · Điểm test: 50/100')).toBeInTheDocument();
+    expect(await screen.findByText('Thời gian kiểm thử: 1.23 giây · Điểm kiểm thử: 50/100')).toBeInTheDocument();
     expect(screen.getByText('Chưa đạt · Reject empty title')).toBeInTheDocument();
     expect(screen.getByText('Expected acceptance behavior was not satisfied.')).toBeInTheDocument();
   });
@@ -138,7 +138,7 @@ describe("instructor AI rubric handoff", () => {
       },
     ]);
     render(<CodeSubmissions task={task} managed onUpdated={vi.fn()} />);
-    await screen.findByText("AI đề xuất đạt · Chờ giảng viên xác nhận");
+    await screen.findByText("Chấm sơ bộ đạt · Chờ giảng viên duyệt");
     await waitFor(() =>
       expect(screen.getByRole("spinbutton", { name: "Chức năng" })).toHaveValue(
         90,

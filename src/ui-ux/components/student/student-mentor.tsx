@@ -1,5 +1,7 @@
 "use client";
 
+import { SystemPageIcon } from "@/ui-ux/components/icons/system-icons";
+
 /* =====================================================================
  * STUDENT MENTOR — "AI Mentor": danh sách hội thoại + khung chat gửi qua
  * adapter mentor (máy chủ lưu bền hội thoại hai phía, trả lời kèm theo) —
@@ -163,7 +165,8 @@ export default function StudentMentor() {
 
   return (
     <div className="space-y-4">
-      <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <header className="nb-rise flex items-start gap-3.5">
+        <SystemPageIcon name="mentor" />
         <div className="min-w-0">
           <Eyebrow>TRỢ LÝ ẢO · HỖ TRỢ TRỰC TUYẾN 24/7</Eyebrow>
           <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">Trợ lý ảo</h1>

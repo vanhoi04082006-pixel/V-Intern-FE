@@ -88,6 +88,16 @@ export function parseKpiDetail(value: unknown) {
 }
 export function parseLedger(value: unknown) {
   const v = record(value);
+  let breakdown: { baseAmount: number; contributionFactor: number; performanceBonus: number; penalty: number } | undefined;
+  if (v.type === "kpi_earning" && typeof v.metadataJson === "string") {
+    try {
+      const source = record(JSON.parse(v.metadataJson));
+      if (source.ruleVersion === "kpi-v2") breakdown = {
+        baseAmount: number(source.baseAmount), contributionFactor: number(source.contributionFactor),
+        performanceBonus: number(source.performanceBonus), penalty: number(source.penalty),
+      };
+    } catch { /* Ledger lists remain readable when no detailed snapshot is available. */ }
+  }
   return {
     id: string(v.id),
     type: oneOf(v.type, [
@@ -102,6 +112,7 @@ export function parseLedger(value: unknown) {
     description: string(v.description),
     createdAt: string(v.createdAt),
     ...(v.kpiPeriodId === undefined ? {} : { kpiPeriodId: nullable(v.kpiPeriodId, string) }),
+    ...(breakdown ? { breakdown } : {}),
   };
 }
 export function parseSalary(value: unknown) {

@@ -4,19 +4,6 @@ import { InkLink } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
 
 import { useMemo, useState, type ButtonHTMLAttributes } from "react";
-import { useReducedMotion } from "framer-motion";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   Dialog,
   DialogContent,
@@ -43,77 +30,50 @@ import {
   VClock,
   VColumns,
   VEdit,
-  VHourglass,
-  VKanban,
   VPlay,
   VPlus,
   VRefresh,
   VSend,
   VStar,
 } from "@/ui-ux/components/icons/v-icons";
-import { CheckDoodle, PushPin, RibbonBookmark } from "@/ui-ux/components/notebook/doodles";
-import { FadeIn, InkButton } from "@/ui-ux/components/notebook/reveal";
+import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { CheckDoodle } from "@/ui-ux/components/notebook/doodles";
 import {
   CodeChip,
   EmptyState,
   ErrorState,
-  MetricTile,
-  MiniBar,
   PageHeading,
   PRIORITY_DOT,
   PRIORITY_LABEL,
   SkeletonBlock,
   initialsOf,
 } from "@/ui-ux/components/staff/instructor-shared";
-import { InkBadge, MarginNote, NoteCard, SketchCard, StampMoc, Tape } from "@/ui-ux/components/notebook/ui";
+import { InkBadge, SketchCard } from "@/ui-ux/components/notebook/ui";
 import { useApi } from "@/ui-ux/lib/use-api";
 import {
   createTask,
   createSprint,
+  getSprintBoard,
   listSessions,
   listSprints,
   transitionSprintStatus,
   updateSprint,
 } from "@/ui-ux/lib/api/instructor";
 import { listProjectOptions } from "@/ui-ux/lib/api/evaluation-cycles";
-import { fetchPreviewBoard, staffApiErrorMessage } from "@/ui-ux/components/staff/staff-api";
+import { staffApiErrorMessage } from "@/ui-ux/components/staff/staff-api";
 import type {
   InstructorSession,
   Priority,
   Sprint,
-  SprintBoard,
   SprintBoardTask,
   SprintStatus,
 } from "@/ui-ux/lib/types";
 
 /* =====================================================================
  * SPRINT & TASK — vòng đời sprint theo phiên + bảng kanban chỉ xem của
- * giảng viên + burndown. Hành động: kích hoạt / hoàn thành / hủy / sửa,
+ * giảng viên. Hành động: kích hoạt / hoàn thành / hủy / sửa,
  * tạo sprint, giao nhiệm vụ (codex: sprint lifecycle actions).
  * ===================================================================== */
-
-const COLUMN_TAPE: Record<string, { tape: "slate" | "blue" | "warm" | "mint" }> = {
-  todo: { tape: "slate" },
-  doing: { tape: "blue" },
-  review: { tape: "warm" },
-  done: { tape: "mint" },
-};
-
-const COLUMN_FILL: Record<string, string> = {
-  todo: "color-mix(in srgb, var(--warning) 32%, transparent)",
-  doing: "var(--royal)",
-  review: "var(--warning)",
-  done: "var(--success)",
-};
-
-const INK_TOOLTIP = {
-  background: "var(--paper-raised)",
-  border: "2px solid var(--ink)",
-  borderRadius: "10px 12px 10px 12px",
-  boxShadow: "3px 3px 0 0 var(--hard-shadow)",
-  fontSize: "0.75rem",
-  padding: "6px 10px",
-} as const;
 
 /* ------------------------- Vòng đời sprint ------------------------- */
 
@@ -152,11 +112,6 @@ function fmtMD(iso: string) {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Tên ngắn của bảng ("Sprint 3 · SS-2026-01" → "Sprint 3"). */
-function boardShortName(board: SprintBoard | null) {
-  return (board?.name ?? "").split("·")[0]?.trim() || "Sprint hiện tại";
-}
-
 function SprintStatusBadge({ status }: { status: SprintStatus }) {
   const meta = SPRINT_STATUS_META[status];
   return (
@@ -187,15 +142,8 @@ function TaskStatusIcon({ status }: { status: SprintBoardTask["status"] }) {
   return <VCircleDot size={14} className="text-[var(--ink-soft)]" />;
 }
 
-export default function InstructorSprints() {
+export default function InstructorSprints({ initialSessionId = "", initialSprintId = "" }: { initialSessionId?: string; initialSprintId?: string } = {}) {
   const role = useApp(state => state.user?.role === "admin" ? "admin" : "instructor");
-  const { data: board, loading, error, reload: reloadBoard } = useApi<SprintBoard | null>(fetchPreviewBoard);
-  const {
-    data: sprintList,
-    loading: sprintsLoading,
-    error: sprintsError,
-    reload: reloadSprints,
-  } = useApi<Sprint[]>(listSprints);
   const {
     data: sessions,
     loading: sessionsLoading,
@@ -203,7 +151,25 @@ export default function InstructorSprints() {
     reload: reloadSessions,
   } = useApi<InstructorSession[]>(listSessions);
   const projects = useApi(listProjectOptions);
-  const reduced = useReducedMotion();
+  const canManage = useApp(state => !!state.user?.permissions?.includes("sprints.manage"));
+  const canAssign = useApp(state => !!state.user?.permissions?.includes("tasks.manage"));
+  const [sessionChoice, setSessionChoice] = useState(initialSessionId);
+  const [sprintChoice, setSprintChoice] = useState(initialSprintId);
+  const selectedSession = (sessions ?? []).find(item => item.id.toLowerCase() === sessionChoice.toLowerCase())
+    ?? (!sessionChoice ? (sessions ?? []).find(item => item.status === "active") ?? sessions?.[0] : undefined);
+  const sessionId = selectedSession?.id;
+  const { data: sprintList, loading: sprintsLoading, error: sprintsError, reload: reloadSprints } = useApi(
+    () => sessionId ? listSprints(sessionId) : Promise.resolve([]),
+    [sessionId],
+  );
+  const sprints = (sprintList ?? []).filter(item => item.sessionId.toLowerCase() === sessionId?.toLowerCase());
+  const selectedSprint = sprints.find(item => item.id.toLowerCase() === sprintChoice.toLowerCase())
+    ?? (!sprintChoice && sprints.length === 1 ? sprints[0] : undefined);
+  const sprintId = selectedSprint?.id;
+  const { data: board, loading, error, reload: reloadBoard } = useApi(
+    () => sprintId ? getSprintBoard(sprintId) : Promise.resolve(null),
+    [sprintId],
+  );
 
   /* ---------- trạng thái hành động vòng đời ---------- */
   const [pending, setPending] = useState<{ sprint: Sprint; kind: "completed" | "cancelled" } | null>(null);
@@ -241,52 +207,10 @@ export default function InstructorSprints() {
 
   /* ---------- dữ liệu suy ra ---------- */
 
-  const sprints = useMemo(() => sprintList ?? [], [sprintList]);
-  const transitions = useMemo(
-    () => Object.fromEntries(sprints.map((s) => [s.id, sprintTransitionsOf(s.status)])),
-    [sprints],
-  );
-  const openSprints = sprints.filter((s) => s.status === "planned" || s.status === "active");
-  const boardTerminal = board?.status === "completed" || board?.status === "cancelled";
-
-  const groups = useMemo(() => {
-    const sessionsList = sessions ?? [];
-    // GUID từ SQL Server đọc ra có thể khác hoa/thường → so sánh không phân biệt.
-    const key = (value: string | null | undefined) => (value ?? "").toLowerCase();
-    const bySession = new Map<string, Sprint[]>();
-    for (const sp of sprints) {
-      const bucket = bySession.get(key(sp.sessionId));
-      if (bucket) bucket.push(sp);
-      else bySession.set(key(sp.sessionId), [sp]);
-    }
-    const result: { key: string; code: string; project: string; sprints: Sprint[] }[] = [];
-    for (const s of sessionsList) {
-      result.push({ key: s.id, code: s.code, project: s.project, sprints: bySession.get(key(s.id)) ?? [] });
-      bySession.delete(key(s.id));
-    }
-    for (const [sid, list] of bySession) {
-      result.push({ key: sid, code: sid, project: "Phiên chưa xếp", sprints: list });
-    }
-    return result;
-  }, [sprints, sessions]);
-
-  const assigneeOptions = useMemo(() => {
-    const names = new Set<string>();
-    for (const s of sessions ?? []) for (const n of s.memberNames) names.add(n);
-    return [...names];
-  }, [sessions]);
-
-  const burndownData = useMemo(() => {
-    const raw = board?.burndown ?? [];
-    if (raw.length < 2) return [];
-    const start = raw[0];
-    const n = raw.length;
-    return raw.map((v, i) => ({
-      day: i + 1,
-      conLai: v,
-      lyTuong: Math.round((start * (n - 1 - i)) / (n - 1)),
-    }));
-  }, [board]);
+  const openSprints = sprints.filter(item => item.status === "planned" || item.status === "active");
+  const assigneeOptions = selectedSession?.memberNames ?? [];
+  const allowed = selectedSprint ? sprintTransitionsOf(selectedSprint.status) : [];
+  const sessionOpen = selectedSession?.status === "upcoming" || selectedSession?.status === "active";
 
   const counts = useMemo(() => {
     const by = (key: string) => board?.columns.find((c) => c.key === key)?.tasks.length ?? 0;
@@ -393,8 +317,7 @@ export default function InstructorSprints() {
   }
 
   function openCreate() {
-    const first = (sessions ?? []).find((s) => s.status !== "cancelled");
-    setCreateForm({ projectId: "", sessionId: first?.id ?? "", name: "", goal: "", startsAt: "", endsAt: "" });
+    setCreateForm({ projectId: selectedSprint?.projectId ?? "", sessionId: sessionId ?? "", name: "", goal: "", startsAt: "", endsAt: "" });
     setCreateError(null);
     setCreateOpen(true);
   }
@@ -494,7 +417,7 @@ export default function InstructorSprints() {
       toast.success("Đã giao nhiệm vụ.");
       if (board && taskForm.sprintId !== board.id) {
         setTaskNotice(
-          `Nhiệm vụ mới hiện diện ở bảng Kanban của ${boardShortName(board)} — nhiệm vụ giao trong ${
+          `Nhiệm vụ mới hiện diện ở bảng Kanban của ${selectedSprint?.name ?? "sprint đã chọn"} — nhiệm vụ giao trong ${
             targetSprint?.name ?? "Sprint khác"
           } được ghi nhận ở danh sách Sprint.`,
         );
@@ -510,301 +433,65 @@ export default function InstructorSprints() {
     }
   }
 
-  /* ---------- khối danh sách sprint theo phiên ---------- */
-
-  const sprintSection = (
-    <section aria-labelledby="sp-session-heading" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <p className="eyebrow">Vòng đời sprint</p>
-          <h2 id="sp-session-heading" className="mt-1.5 text-xl font-extrabold tracking-tight">
-            Sprint của phiên
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <InkButton
-            variant="outline"
-            size="sm"
-            onClick={() => openTask()}
-            disabled={openSprints.length === 0}
-            aria-label="Tạo nhiệm vụ vào Sprint đang mở"
-          >
-            <VSend size={15} /> Tạo nhiệm vụ
-          </InkButton>
-          <InkButton variant="royal" size="sm" onClick={openCreate} aria-label="Tạo Sprint mới cho phiên">
-            <VPlus size={15} /> Tạo Sprint
-          </InkButton>
-        </div>
-      </div>
-
-      {(createdNotice || taskNotice) && (
-        <p role="status" className="font-hand text-[0.95rem] leading-snug text-[var(--ink-soft)]">
-          {createdNotice ?? taskNotice}
-        </p>
-      )}
-
-      {sprintsError ? (
-        <SketchCard hover={false} className="flex flex-wrap items-center gap-3 border-[var(--danger)] p-4">
-          <VHourglass size={18} className="text-[var(--danger)]" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-[0.8rem] font-semibold text-[var(--danger)]">
-            Không tải được danh sách sprint: {sprintsError}
-          </p>
-          <InkButton variant="outline" size="sm" onClick={reloadSprints}>
-            <VRefresh size={14} /> Thử lại
-          </InkButton>
-        </SketchCard>
-      ) : sprintsLoading || (sessionsLoading && !sessions) ? (
-        <SkeletonBlock className="h-72" />
-      ) : groups.length === 0 ? (
-        <EmptyState
-          icon={VKanban}
-          title="Chưa có sprint nào"
-          hint="Bấm “Tạo Sprint” để mở kế hoạch đầu tiên cho một phiên thực tập."
-        />
-      ) : (
-        <SketchCard hover={false} as="article" className="relative p-4">
-          <Tape variant="blue" rotate={-5} style={{ top: -12, left: 16, width: 58, height: 17 }} />
-          {sessionsError && (
-            <p className="mb-2 text-[0.72rem] font-semibold text-[var(--warning)]">
-              Không tải được tên phiên ({sessionsError}) — hiển thị theo mã phiên.
-            </p>
-          )}
-          <div className="max-h-[26rem] space-y-4 overflow-y-auto pr-1.5">
-            {groups.map((g) => (
-              <div key={g.key}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CodeChip className="!text-[0.7rem]">{g.code}</CodeChip>
-                  <span className="min-w-0 truncate text-[0.82rem] font-bold">{g.project}</span>
-                </div>
-                {g.sprints.length === 0 ? (
-                  <p className="mt-2 font-hand text-[0.95rem] text-[var(--ink-soft)]">
-                    phiên chưa có sprint — bấm “Tạo Sprint” để khởi động ✎
-                  </p>
-                ) : (
-                  <ul className="mt-2 space-y-2.5">
-                    {g.sprints.map((sp) => {
-                      const allowed = transitions[sp.id] ?? [];
-                      const editable = sp.status === "planned" || sp.status === "active";
-                      const rowBusy = busySprintId === sp.id;
-                      const done = sp.totalTasks - sp.openTasks;
-                      const pct = sp.totalTasks > 0 ? Math.round((done / sp.totalTasks) * 100) : 0;
-                      return (
-                        <li
-                          key={sp.id}
-                          className={`sketch-border-thin bg-[var(--paper-raised)] p-3.5 ${
-                            sp.status === "cancelled" ? "opacity-75" : ""
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-[0.88rem] font-bold leading-tight">{sp.name}</p>
-                                <SprintStatusBadge status={sp.status} />
-                                {board && sp.id === board.id && (
-                                  <CodeChip className="!px-2 !py-0.5 !text-[0.6rem]">bảng dưới</CodeChip>
-                                )}
-                              </div>
-                              <p className="mt-1 line-clamp-1 text-[0.78rem] italic text-[var(--ink-soft)]">
-                                {sp.goal}
-                              </p>
-                              <p className="mt-1.5 inline-flex items-center gap-1.5 font-geist-mono text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-[var(--ink-soft)]">
-                                <VColumns size={13} aria-hidden="true" />
-                                {fmtMD(sp.startsAt)} → {fmtMD(sp.endsAt)}
-                              </p>
-                            </div>
-                            <div className="w-full sm:w-44">
-                              <div className="mb-1 flex items-center justify-between text-[0.68rem] font-bold">
-                                <span className="text-[var(--ink-soft)]">nhiệm vụ</span>
-                                <span className="tabular">
-                                  {done}/{sp.totalTasks}
-                                </span>
-                              </div>
-                              <MiniBar
-                                value={pct}
-                                tone={sp.status === "completed" ? "success" : "royal"}
-                                label={`Tiến độ ${sp.name}`}
-                                animate={false}
-                              />
-                              <p className="mt-0.5 text-[0.66rem] font-semibold text-[var(--ink-soft)] tabular">
-                                còn {sp.openTasks} nhiệm vụ mở
-                              </p>
-                            </div>
-                          </div>
-
-                          <InkLink href={`/${role}/sprints/${sp.id}`} className="mt-2">Chi tiết sprint</InkLink>
-                          {editable ? (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-2.5">
-                              {allowed.includes("active") && (
-                                <InkButton
-                                  variant="royal"
-                                  size="sm"
-                                  onClick={() => activateSprint(sp)}
-                                  disabled={rowBusy}
-                                  aria-label={`Kích hoạt ${sp.name}`}
-                                >
-                                  <VPlay size={14} /> {rowBusy ? "Đang xử lý…" : "Kích hoạt Sprint"}
-                                </InkButton>
-                              )}
-                              {allowed.includes("completed") && (
-                                <InkButton
-                                  variant="royal"
-                                  size="sm"
-                                  onClick={() => openConfirm(sp, "completed")}
-                                  disabled={rowBusy}
-                                  aria-label={`Hoàn thành ${sp.name}`}
-                                >
-                                  <VCheckCheck size={14} /> Hoàn thành Sprint
-                                </InkButton>
-                              )}
-                              {allowed.includes("cancelled") && (
-                                <InkButton
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openConfirm(sp, "cancelled")}
-                                  disabled={rowBusy}
-                                  aria-label={`Hủy ${sp.name}`}
-                                >
-                                  <VBan size={14} /> Hủy Sprint
-                                </InkButton>
-                              )}
-                              <InkButton
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openEdit(sp)}
-                                disabled={rowBusy}
-                                aria-label={`Sửa ${sp.name}`}
-                              >
-                                <VEdit size={14} /> Sửa Sprint
-                              </InkButton>
-                              <InkButton
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => openTask(sp)}
-                                disabled={rowBusy}
-                                aria-label={`Giao nhiệm vụ trong ${sp.name}`}
-                              >
-                                <VSend size={14} /> Giao việc
-                              </InkButton>
-                            </div>
-                          ) : (
-                            <p className="mt-2 border-t border-dashed border-[color-mix(in_srgb,var(--ink)_18%,transparent)] pt-2 font-hand text-[0.85rem] text-[var(--ink-soft)]">
-                              sprint đã đóng — lịch sử được giữ lại
-                            </p>
-                          )}
-
-                          {rowError?.id === sp.id && (
-                            <p
-                              key={rowError.message}
-                              role="alert"
-                              className="mt-2 animate-shake-ink text-[0.72rem] font-semibold text-[var(--danger)]"
-                            >
-                              {rowError.message}
-                            </p>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-        </SketchCard>
-      )}
-      <MarginNote>
-        hoàn thành / hủy là một chiều — sprint đóng rồi không kích hoạt lại được đâu
-      </MarginNote>
-    </section>
-  );
-
-  /* ---------- render ---------- */
-
   return (
-    <div className="space-y-6">
-      {/* ===== Tiêu đề ===== */}
-      <PageHeading eyebrow="Sổ tay hành trình · Giảng viên" title="Sprint & Task">
-        <InkButton variant="outline" size="sm" onClick={reloadAll}>
-          <VRefresh size={15} /> Làm mới
-        </InkButton>
+    <div className="space-y-5">
+      <PageHeading eyebrow="Tổ chức thực tập" title={role === "admin" ? "Sprint và công việc" : "Sprint & Task"}>
+        <InkButton variant="outline" size="sm" onClick={reloadAll}><VRefresh size={15} /> Làm mới</InkButton>
       </PageHeading>
-
-      {/* ===== Danh sách sprint theo phiên (vòng đời) ===== */}
-      <FadeIn>{sprintSection}</FadeIn>
-
-      {error ? (
-        <ErrorState message={error} onRetry={reloadAll} />
-      ) : loading && !board ? (
-        <div className="space-y-5">
-          <SkeletonBlock className="h-24" />
-          <div className="grid gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <SkeletonBlock key={i} className="h-72" />
-            ))}
-          </div>
+      <SketchCard hover={false} className="space-y-4 p-4 sm:p-5">
+        <div className="grid max-w-xl gap-3">
+          <label className="grid gap-1.5 text-sm font-bold">Chọn phiên
+            <select className="focus-ink min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper)] p-2.5" value={sessionId ?? ""}
+              onChange={event => { setSessionChoice(event.target.value); setSprintChoice(""); }}>
+              <option value="">{sessionsLoading ? "Đang tải phiên…" : "Chọn phiên thực tập"}</option>
+              {(sessions ?? []).map(item => <option key={item.id} value={item.id}>{item.code} · {item.project}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm font-bold">Chọn sprint
+            <select className="focus-ink min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper)] p-2.5 disabled:opacity-70"
+              disabled={!sprints.length} value={sprintId ?? ""} onChange={event => setSprintChoice(event.target.value)}>
+              <option value="">{!sessionId ? "Chọn phiên trước" : sprintsLoading ? "Đang tải sprint…" : !sprints.length && !sprintsError ? "Phiên chưa có sprint" : "Chọn sprint của phiên"}</option>
+              {sprints.map(item => <option key={item.id} value={item.id}>{item.name} · {fmtMD(item.startsAt)} – {fmtMD(item.endsAt)}</option>)}
+            </select>
+          </label>
         </div>
-      ) : board ? (
-        <>
-          {/* ===== Dải nhận diện sprint ===== */}
-          <FadeIn>
-            <div className="relative flex flex-wrap items-center gap-2.5 pt-1.5">
-              {/* Băng dính đổi màu theo độ gấp của sprint còn lại */}
-              <Tape
-                variant={boardTerminal ? "slate" : board.daysLeft > 7 ? "blue" : "warm"}
-                className={board.daysLeft <= 3 && !boardTerminal ? "tape-gold" : ""}
-                rotate={-5}
-                style={{ top: -13, left: 2, width: 62, height: 18 }}
-              />
-              <CodeChip className="!px-2.5 !py-1 !text-[0.74rem]">{board.name}</CodeChip>
-              <InkBadge tone="neutral">{board.week}</InkBadge>
-              {boardTerminal ? (
-                <StampMoc
-                  tone={board.status === "completed" ? "blue" : "red"}
-                  rotate={-4}
-                  className="ml-1 text-[0.9rem]"
-                >
-                  {board.status === "completed" ? "Sprint đã hoàn thành" : "Sprint đã hủy"}
-                </StampMoc>
-              ) : (
-                <InkBadge tone="amber">
-                  <VHourglass size={13} /> còn {board.daysLeft} ngày
-                </InkBadge>
-              )}
-              <span className="ml-auto hidden font-geist-mono text-[0.66rem] uppercase tracking-[0.16em] text-[var(--ink-soft)] sm:block">
-                chỉ xem · giảng viên
-              </span>
+        <div className="flex flex-wrap items-start gap-2">
+          {sessionOpen && canManage && <InkButton variant="outline" size="sm" onClick={openCreate}> <VPlus size={15} /> Tạo Sprint</InkButton>}
+          {selectedSprint && <InkLink href={`/${role}/sprints/${selectedSprint.id}`}>Chi tiết sprint</InkLink>}
+          {selectedSprint && canAssign && openSprints.some(item => item.id === sprintId) &&
+            <InkButton variant="royal" size="sm" onClick={() => openTask(selectedSprint)}><VSend size={15} /> Giao việc</InkButton>}
+          {selectedSprint && canManage && allowed.length > 0 && <details className="sketch-border-thin px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-bold">Thao tác</summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <InkButton variant="outline" size="sm" onClick={() => openEdit(selectedSprint)}><VEdit size={14} /> Sửa sprint</InkButton>
+              {allowed.includes("active") && <InkButton variant="outline" size="sm" disabled={busySprintId === sprintId} onClick={() => activateSprint(selectedSprint)}>Kích hoạt sprint</InkButton>}
+              {allowed.includes("completed") && <InkButton variant="outline" size="sm" onClick={() => openConfirm(selectedSprint, "completed")}>Hoàn thành sprint</InkButton>}
+              {allowed.includes("cancelled") && <InkButton variant="outline" size="sm" onClick={() => openConfirm(selectedSprint, "cancelled")}>Hủy sprint</InkButton>}
             </div>
-          </FadeIn>
-
-          {boardTerminal && (
-            <MarginNote className="px-1">bảng chỉ xem — lịch sử được giữ lại</MarginNote>
-          )}
-
-          {/* ===== Mục tiêu sprint ===== */}
-          <FadeIn delay={0.05}>
-            <SketchCard as="section" className="relative overflow-hidden p-5">
-              <PushPin className="absolute right-5 top-4 h-8 w-8 rotate-6 text-[var(--royal)]" />
-              <p className="eyebrow flex items-center gap-2">
-                <RibbonBookmark className="h-5 w-5 -rotate-6 text-[var(--gold)]" />
-                Mục tiêu sprint
-              </p>
-              <blockquote className="mt-2 max-w-2xl border-l-4 border-[color-mix(in_srgb,var(--royal)_55%,transparent)] pl-3.5 font-hand text-xl leading-snug">
-                “{board.goal}”
-              </blockquote>
-              <MarginNote className="mt-3">
-                cột Chờ duyệt đang giữ {counts.review} thẻ — dọn sớm, đừng dồn hết cuối tuần
-              </MarginNote>
-            </SketchCard>
-          </FadeIn>
-
-          {/* ===== Kanban board ===== */}
+          </details>}
+        </div>
+        {rowError && rowError.id === sprintId && <p role="alert" className="text-sm text-[var(--danger)]">{rowError.message}</p>}
+        {(createdNotice || taskNotice) && <p role="status" className="text-sm">{createdNotice ?? taskNotice}</p>}
+      </SketchCard>
+      {sessionsError || sprintsError || error ? <ErrorState message={sessionsError ?? sprintsError ?? error ?? ""} onRetry={reloadAll} />
+        : sprintId && loading ? <SkeletonBlock className="h-72" />
+        : board && selectedSprint && selectedSession ? <>
+          <SketchCard hover={false} as="section" className="space-y-3 p-4" aria-label="Tiến độ sprint đã chọn">
+            <p className="text-sm font-semibold text-[var(--ink-soft)]">{selectedSession.code} · {selectedSession.project}</p>
+            <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-extrabold">{selectedSprint.name}</h2><SprintStatusBadge status={selectedSprint.status} /><span className="text-sm">{fmtMD(selectedSprint.startsAt)} – {fmtMD(selectedSprint.endsAt)}</span></div>
+            {selectedSprint.goal.trim() && <p className="text-sm">{selectedSprint.goal}</p>}
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {([["Tổng nhiệm vụ", counts.total], ["Cần làm", counts.todo], ["Đang làm", counts.doing], ["Chờ duyệt", counts.review], ["Hoàn thành", counts.done]] as const).map(([label, count]) => <div className="sketch-border-thin p-2" key={label}>
+                <dt className="text-xs font-semibold">{label}</dt><dd className="text-lg font-extrabold tabular-nums">{count}</dd>
+              </div>)}
+            </dl>
+            <p className="text-sm font-bold">{counts.total ? `${counts.done}/${counts.total} nhiệm vụ hoàn thành · ${completion}%` : "Chưa có nhiệm vụ"}</p>
+          </SketchCard>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {board.columns.map((col) => (
               <section key={col.key} aria-label={`Cột ${col.label}`} className="flex flex-col">
                 <SketchCard hover={false} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                  {COLUMN_TAPE[col.key] && (
-                    <span aria-hidden="true" className={`tape ${`tape-${COLUMN_TAPE[col.key].tape}`}`} style={{ top: -10, left: "50%", width: 72, height: 20, transform: "translateX(-50%) rotate(-3deg)" }} />
-                  )}
-                  <header className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-6">
+                  <header className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3">
                     <h2 className="flex items-center gap-1.5 text-[0.92rem] font-bold">
                       <VColumns size={15} className="text-[var(--ink-soft)]" aria-hidden="true" />
                       {col.label}
@@ -831,7 +518,7 @@ export default function InstructorSprints() {
                               t.status === "done" ? "strikethrough-ink" : ""
                             }`}
                           >
-                            {t.title}
+                            <a className="focus-ink hover:underline" href={`/${role}/tasks/${t.id}`}>{t.title}</a>
                           </p>
                           <div className="mt-2 flex items-center gap-1.5 text-[0.7rem] font-semibold text-[var(--ink-soft)]">
                             <span
@@ -861,7 +548,7 @@ export default function InstructorSprints() {
                       ))}
                       {col.tasks.length === 0 && (
                         <li className="py-4 text-center font-hand text-[0.95rem] text-[var(--ink-soft)]">
-                          cột trống trơn ✎
+                          Chưa có nhiệm vụ
                         </li>
                       )}
                     </ul>
@@ -871,197 +558,8 @@ export default function InstructorSprints() {
             ))}
           </div>
 
-          {/* ===== Burndown + phân bố ===== */}
-          <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-            <FadeIn>
-              <SketchCard as="section" className="p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[1.02rem] font-bold">Burndown sprint</h2>
-                  <span className="flex items-center gap-3 text-[0.68rem] font-semibold text-[var(--ink-soft)]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden="true" className="h-0.5 w-4 rounded bg-[var(--royal)]" />
-                      thực tế
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden="true" className="h-0.5 w-4 rounded border-t-2 border-dashed border-[var(--success)]" />
-                      Nhịp độ lý tưởng
-                    </span>
-                  </span>
-                </div>
-                <div className="chart-ink mt-3 h-[180px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={burndownData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-                      <defs>
-                        <linearGradient id="spBurndownFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--royal)" stopOpacity={0.4} />
-                          <stop offset="100%" stopColor="var(--royal)" stopOpacity={0.05} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid stroke="var(--line)" strokeDasharray="4 4" vertical={false} />
-                      <XAxis
-                        dataKey="day"
-                        tickFormatter={(v: number) => `N${v}`}
-                        tick={{ fill: "var(--ink-soft)", fontSize: 10 }}
-                        axisLine={{ stroke: "var(--ink-soft)" }}
-                        tickLine={false}
-                        interval={1}
-                      />
-                      <YAxis
-                        tick={{ fill: "var(--ink-soft)", fontSize: 10 }}
-                        axisLine={false}
-                        tickLine={false}
-                        width={40}
-                      />
-                      <Tooltip
-                        cursor={{ stroke: "var(--ink-soft)", strokeDasharray: "4 4" }}
-                        contentStyle={INK_TOOLTIP}
-                        labelFormatter={(v) => `Ngày ${v}`}
-                        labelStyle={{ color: "var(--ink-soft)", fontSize: "0.66rem" }}
-                        itemStyle={{ color: "var(--ink)", fontWeight: 700 }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="lyTuong"
-                        name="Nhịp độ lý tưởng"
-                        stroke="var(--success)"
-                        strokeWidth={1.8}
-                        strokeDasharray="5 5"
-                        fill="none"
-                        dot={false}
-                        isAnimationActive={!reduced}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="conLai"
-                        name="Còn lại"
-                        stroke="var(--royal)"
-                        strokeWidth={2.5}
-                        fill="url(#spBurndownFill)"
-                        dot={{ r: 2.5, fill: "var(--paper-raised)", stroke: "var(--royal)", strokeWidth: 2 }}
-                        activeDot={{ r: 4.5, fill: "var(--royal)", stroke: "var(--ink)", strokeWidth: 2 }}
-                        isAnimationActive={!reduced}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-                <MarginNote className="mt-2">
-                  trục dọc là số điểm còn lại — đường xanh tụt nhanh là tín hiệu tốt
-                </MarginNote>
-              </SketchCard>
-            </FadeIn>
 
-            <div className="space-y-5">
-              <FadeIn delay={0.06}>
-                <SketchCard as="section" className="p-4 sm:p-5">
-                  <h2 className="text-[1.02rem] font-bold">Phân bố nhiệm vụ</h2>
-                  <div className="chart-ink relative mt-2 h-[180px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={board.columns.map((c) => ({ name: c.label, value: c.tasks.length, key: c.key }))}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius="58%"
-                          outerRadius="86%"
-                          paddingAngle={4}
-                          stroke="var(--ink)"
-                          strokeWidth={2}
-                          isAnimationActive={!reduced}
-                        >
-                          {board.columns.map((c) => (
-                            <Cell key={c.key} fill={COLUMN_FILL[c.key]} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={INK_TOOLTIP}
-                          itemStyle={{ color: "var(--ink)", fontWeight: 700 }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                      <div className="text-center">
-                        <p className="text-2xl font-extrabold leading-none tabular">{counts.total}</p>
-                        <p className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--ink-soft)]">
-                          nhiệm vụ
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Chip chú giải kèm số đếm từng cột */}
-                  <ul className="mt-3 flex flex-wrap gap-1.5">
-                    {board.columns.map((c) => (
-                      <li
-                        key={c.key}
-                        className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[color-mix(in_srgb,var(--ink)_30%,transparent)] bg-[var(--paper)] px-2.5 py-0.5 text-[0.7rem] font-semibold"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--ink)]"
-                          style={{ background: COLUMN_FILL[c.key] }}
-                        />
-                        {c.label}
-                        <span className="font-geist-mono text-[0.62rem] font-bold tabular text-[var(--ink-soft)]">
-                          {c.tasks.length}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </SketchCard>
-              </FadeIn>
-
-              <FadeIn delay={0.12}>
-                <NoteCard title="Chế độ chia sẻ" tone="yellow" rotate={1}>
-                  Bảng này chia sẻ cho sinh viên ở chế độ <b>chỉ xem</b> — sinh viên kéo thẻ trên kanban cá nhân
-                  của họ.
-                </NoteCard>
-              </FadeIn>
-            </div>
-          </div>
-
-          {/* ===== Tóm tắt ===== */}
-          <FadeIn>
-            <div className="nb-stagger grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-              <MetricTile
-                icon={VKanban}
-                label="Tổng nhiệm vụ"
-                value={counts.total}
-                countUp={{ to: counts.total }}
-                tone="neutral"
-              />
-              <MetricTile
-                icon={VCircleDot}
-                label="Cần làm"
-                value={counts.todo}
-                countUp={{ to: counts.todo }}
-                tone="amber"
-              />
-              <MetricTile
-                icon={VPlay}
-                label="Đang làm"
-                value={counts.doing}
-                countUp={{ to: counts.doing }}
-                tone="royal"
-              />
-              <MetricTile
-                icon={VCheckCheck}
-                label="Hoàn thành"
-                value={counts.done}
-                countUp={{ to: counts.done }}
-                tone="green"
-              />
-            </div>
-            <SketchCard hover={false} className="mt-3.5 p-4">
-              <div className="mb-1.5 flex items-center justify-between text-[0.78rem] font-bold">
-                <span>Mức hoàn thành sprint</span>
-                <span className="tabular">{completion}%</span>
-              </div>
-              <MiniBar value={completion} tone="success" label="Mức hoàn thành sprint" />
-            </SketchCard>
-          </FadeIn>
-        </>
-      ) : null}
+        </> : !sessionsLoading && !sprintsLoading && <EmptyState title={sessionId ? sprints.length ? "Chọn sprint để xem công việc" : "Phiên chưa có sprint" : "Chọn phiên thực tập"} />}
 
       {/* ===== Dialog xác nhận hoàn thành / hủy Sprint ===== */}
       <Dialog
@@ -1417,7 +915,7 @@ export default function InstructorSprints() {
             </div>
             {board && (
               <p className="font-hand text-[0.9rem] leading-snug text-[var(--ink-soft)]">
-                nhiệm vụ vào {boardShortName(board)} sẽ hiện ngay ở bảng Kanban bên dưới ✎
+                Nhiệm vụ trong {selectedSprint?.name} sẽ hiện trên bảng Kanban này.
               </p>
             )}
             {taskError && (

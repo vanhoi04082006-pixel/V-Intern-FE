@@ -332,7 +332,7 @@ function UserRowMenu({
 
 export function AdminOverview() {
   /* Nguồn sự thật duy nhất: GET /dashboard/admin — aggregates SQL chính xác
-   * (userCount/instructorCount/internCount/activeSessions/aiRunsToday, đếm
+   * (userCount/instructorCount/internCount/activeSessions, đếm
    * trạng thái GROUP BY, 5 người dùng mới nhất, vai trò kèm permissionCount,
    * 6 hoạt động mới). Không tự tính số liệu từ trang đầu tiên của list nữa. */
   const dashboard = useResource(
@@ -358,7 +358,6 @@ export function AdminOverview() {
               ["Giảng viên", d.metrics.instructorCount],
               ["Thực tập sinh", d.metrics.internCount],
               ["Phiên đang chạy", d.metrics.activeSessions],
-              ["Chạy AI hôm nay", d.metrics.aiRunsToday],
             ]} />
             {/* Donut phân bố trạng thái — đếm chính xác toàn hệ thống từ BE
                 (không bịa, không xấp xỉ trang đầu). */}
@@ -900,8 +899,6 @@ export function AdminUsers() {
             }))}
             title="Phân bố tài khoản"
             links={[
-              ["/admin/groups", "Phân nhóm người dùng"],
-              ["/admin/roles", "Tra cứu quyền"],
               ["/admin/audit", "Hoạt động người dùng"],
             ]}
           />

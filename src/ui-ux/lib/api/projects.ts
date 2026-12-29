@@ -74,6 +74,8 @@ export interface ProjectRoleSlot {
   roleCode: string;
   requiredCount: number;
   filledCount: number;
+  completedCount?: number;
+  cancelledCount?: number;
   members: { userId: string; displayName: string | null }[];
 }
 
@@ -361,6 +363,8 @@ function parseSlot(value: unknown): ProjectRoleSlot {
     roleCode: nullable(v.roleCode, string) ?? "",
     requiredCount: nullable(v.requiredCount, number) ?? 0,
     filledCount: nullable(v.filledCount, number) ?? 0,
+    completedCount: nullable(v.completedCount ?? null, number) ?? 0,
+    cancelledCount: nullable(v.cancelledCount ?? null, number) ?? 0,
     members: Array.isArray(v.members)
       ? v.members.map((raw) => {
           const m = record(raw);
@@ -476,11 +480,8 @@ export async function listProjectMembers(id: string): Promise<ProjectMember[]> {
 }
 
 export async function listProjectSessions(id: string): Promise<ProjectSessionStub[]> {
-  const body = await request(
-    `/projects/${encodeURIComponent(id)}/sessions?page=1&pageSize=50`,
-    (v) => parsePage(v, parseSessionStub),
-  );
-  return body.items;
+  return request(`/projects/${encodeURIComponent(id)}/sessions`, (v) =>
+    array(record(v).sessions, parseSessionStub));
 }
 
 export async function getProjectSlots(id: string): Promise<ProjectRoleSlot[]> {

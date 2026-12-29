@@ -13,6 +13,8 @@ import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { Eyebrow, MarginNote, SketchCard, formatDateTimeVN } from "@/ui-ux/components/notebook/ui";
 import type { Role } from "@/ui-ux/lib/types";
 import { cn } from "@/ui-ux/lib/utils";
+import { SystemPageIcon, systemIconForRoute } from "@/ui-ux/components/icons/system-icons";
+import { useWorkspaceRoute } from "@/ui-ux/components/shell/workspace-route";
 
 /* =====================================================================
  * STAFF-KIT — mảnh UI dùng chung cho các trang Giảng viên & Quản trị.
@@ -68,16 +70,19 @@ export function StaffPageHeader({
   icon?: VIconComponent;
   className?: string;
 }) {
+  const workspace = useWorkspaceRoute();
   return (
     <div
+      data-slot="staff-page-header"
       className={cn(
         "mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3",
         className,
       )}
     >
       <div className="flex min-w-0 items-start gap-3.5">
-        {Icon && (
+        {workspace ? <SystemPageIcon name={systemIconForRoute(workspace.route, workspace.role)} /> : Icon && (
           <span
+            data-slot="page-icon"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px_14px_11px_13px] border-2 border-[var(--ink)] bg-[var(--blue-mist)] text-[var(--royal)]"
             aria-hidden="true"
           >
@@ -85,7 +90,7 @@ export function StaffPageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <Eyebrow>{eyebrow}</Eyebrow>
+          <Eyebrow>{workspace?.role === "admin" ? eyebrow.replace(/Sổ tay hành trình · /g, "").replace(/Giảng viên/g, "Quản trị") : eyebrow}</Eyebrow>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-[1.75rem]">
             {title}
           </h1>
@@ -98,7 +103,7 @@ export function StaffPageHeader({
           )}
         </div>
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div data-slot="staff-page-actions" className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -111,7 +116,7 @@ export function ChipGroup<T extends string>({
   ariaLabel,
   className,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
@@ -120,6 +125,7 @@ export function ChipGroup<T extends string>({
   return (
     <div
       role="group"
+      data-slot="filter-chips"
       aria-label={ariaLabel}
       className={cn("flex flex-wrap items-center gap-1.5", className)}
     >
@@ -133,11 +139,13 @@ export function ChipGroup<T extends string>({
             onClick={() => onChange(opt.value)}
             className={cn(
               "focus-ink sketch-border-thin px-3 py-1.5 text-xs font-bold transition-all",
+              opt.icon && "inline-flex items-center gap-2 text-left",
               active
                 ? "border-[var(--ink)] bg-[var(--royal)] text-white shadow-ink-2 dark:text-[#101018]"
                 : "border-[color-mix(in_srgb,var(--ink)_28%,transparent)] bg-[var(--paper-raised)] text-[var(--ink-soft)] hover:border-[var(--ink)] hover:text-[var(--ink)]",
             )}
           >
+            {opt.icon}
             {opt.label}
           </button>
         );

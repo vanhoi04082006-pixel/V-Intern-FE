@@ -5,6 +5,7 @@ import type { MeetingQuestion } from './interview-meeting';
 
 interface Options {
   sessionId: string; active: boolean; question: MeetingQuestion | null; roomVersion: number;
+  onDevicePermission?: () => () => void;
   onTranscript(text: string): void; onError(error: string): void;
 }
 export function useBrowserMeetingMedia(options: Options) {
@@ -16,9 +17,14 @@ export function useBrowserMeetingMedia(options: Options) {
   useEffect(() => { latest.current = options; }, [options]);
   useEffect(() => {
     let closed = false;
+    let finishPermission: (() => void) | undefined;
     const environment = browserSpeechEnvironment();
     const current = new BrowserSpeech(environment, {
-      phase: phase => setState(old => ({ ...old, key, phase })),
+      phase: phase => {
+        if (phase === 'permission') finishPermission = latest.current.onDevicePermission?.();
+        else { finishPermission?.(); finishPermission = undefined; }
+        setState(old => ({ ...old, key, phase }));
+      },
       interim: interim => setState(old => ({ ...old, key, interim })),
       transcript: text => { if (latest.current.active) latest.current.onTranscript(text); },
       error: error => latest.current.onError(error),
@@ -27,7 +33,7 @@ export function useBrowserMeetingMedia(options: Options) {
     const updateVoices = () => { if (!closed) { setCapabilities(current.capabilities()); setVoices(current.voices()); } };
     queueMicrotask(() => { if (!closed) { setState({ key, phase: 'idle', interim: '' }); updateVoices(); } });
     environment.synthesis?.addEventListener('voiceschanged', updateVoices);
-    return () => { closed = true; current.dispose(); if (engine.current === current) engine.current = null; environment.synthesis?.removeEventListener('voiceschanged', updateVoices); };
+    return () => { closed = true; current.dispose(); finishPermission?.(); if (engine.current === current) engine.current = null; environment.synthesis?.removeEventListener('voiceschanged', updateVoices); };
   }, [key, options.question?.text, options.question?.clarification]);
   const record = useCallback((consent: boolean, language: string, automatic = false) => {
     if (latest.current.active) engine.current?.record(consent, language, automatic);

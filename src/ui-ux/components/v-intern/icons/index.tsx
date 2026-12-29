@@ -1,4 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
+import { SystemIcon } from "@/ui-ux/components/icons/system-icons";
 
 /* =====================================================================
  * BỘ ICON NOTEBOOK — "Sổ tay hành trình"
@@ -19,30 +20,14 @@ export type NotebookIconProps = SVGProps<SVGSVGElement> & {
 export type IconComponent = ComponentType<NotebookIconProps>;
 
 /* Trang chủ — mái nhà vẽ tay */
-export function IconHome({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4.2 11.3 C 7.6 8.1, 10.4 5.6, 12.3 3.9 C 14.3 5.7, 17.3 8.4, 20.3 11.2" />
-      <path d="M6.3 10.3 C 6.1 13.8, 6.1 16.5, 6.2 19.8 C 10 20.1, 14.2 20.1, 17.9 19.9 C 18.1 16.6, 18.1 13.8, 18 10.5" />
-      <path d="M9.8 19.9 C 9.7 17.4, 9.7 15.7, 9.8 14 C 11.3 13.9, 12.9 13.9, 14.4 14 C 14.5 15.8, 14.5 17.6, 14.4 19.9" />
-    </svg>
-  );
+export function IconHome(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="home" />;
 }
 IconHome.displayName = "NotebookIconHome";
 
 /* Công việc — danh sách với ô check */
-export function IconListTodo({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3.8 4.4 C 5.2 4.2, 6.9 4.2, 8.3 4.4 C 8.5 5.8, 8.5 7.3, 8.3 8.7 C 6.9 8.9, 5.1 8.9, 3.7 8.7 C 3.6 7.3, 3.6 5.8, 3.8 4.4 Z" />
-      <path d="M4.9 6.5 C 5.4 6.9, 5.9 7.4, 6.3 7.9 C 6.9 6.9, 7.5 6, 8.2 5.2" />
-      <path d="M11.2 5.6 C 14.2 5.4, 17.5 5.4, 20.4 5.6" />
-      <path d="M3.9 14.1 C 5.2 13.9, 6.9 13.9, 8.2 14.1 C 8.4 15.4, 8.4 16.8, 8.2 18.1 C 6.8 18.3, 5.2 18.3, 3.8 18.1 C 3.7 16.8, 3.7 15.4, 3.9 14.1 Z" />
-      <path d="M11.2 15.2 C 14.2 15, 17.5 15, 20.4 15.2" />
-      <path d="M3.9 20.1 C 6.5 19.9, 9.5 19.9, 11.8 20.1" />
-      <path d="M14.4 20 C 16.4 19.9, 18.5 19.9, 20.4 20.1" />
-    </svg>
-  );
+export function IconListTodo(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="tasks" />;
 }
 IconListTodo.displayName = "NotebookIconListTodo";
 
@@ -59,54 +44,26 @@ export function IconLayers({ size = 24, strokeWidth = 2, ...props }: NotebookIco
 IconLayers.displayName = "NotebookIconLayers";
 
 /* Dự án — thư mục với cột kanban */
-export function IconFolderKanban({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3.3 6.1 C 4.9 5.9, 6.9 5.9, 8.6 6.1 C 9.5 6.9, 10.2 7.6, 11 8.3" />
-      <path d="M3.1 6.2 C 3 10.8, 3 15.2, 3.1 19.6 C 8 20, 16.1 20, 20.9 19.7 C 21 15.2, 21 10.6, 20.9 8.5 C 17.8 8.2, 13.8 8.2, 11.1 8.4" />
-      <path d="M9.5 11.8 C 9.4 13.8, 9.4 15.8, 9.5 17.6" />
-      <path d="M14.7 11.7 C 14.6 14.4, 14.6 17, 14.7 19.6" />
-    </svg>
-  );
+export function IconFolderKanban(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="projects" />;
 }
 IconFolderKanban.displayName = "NotebookIconFolderKanban";
 
 /* Sprint board — bảng với thẻ cột */
-export function IconSquareKanban({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4.1 4.3 C 9.4 4, 14.8 4, 19.9 4.3 C 20.2 9.3, 20.2 14.9, 19.9 19.8 C 14.6 20.1, 9.3 20.1, 4 19.8 C 3.8 14.8, 3.8 9.2, 4.1 4.3 Z" />
-      <path d="M9.3 8.1 C 9.2 10, 9.2 11.8, 9.3 13.6" />
-      <path d="M14.9 8.1 C 14.8 11.4, 14.8 14.6, 14.9 17.4" />
-    </svg>
-  );
+export function IconSquareKanban(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="sprints" />;
 }
 IconSquareKanban.displayName = "NotebookIconSquareKanban";
 
 /* Đánh giá — bảng ghi kèm dấu check */
-export function IconClipboardCheck({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M8.6 3.9 C 7.5 3.9, 6.5 4, 5.6 4.1 C 5.4 8.9, 5.4 15.3, 5.6 20.1 C 9.8 20.4, 14.4 20.4, 18.5 20.1 C 18.7 15.3, 18.7 8.8, 18.5 4.1 C 17.5 4, 16.4 3.9, 15.3 3.9" />
-      <path d="M8.5 3.9 C 8.4 3.4, 8.4 3, 8.5 2.7 C 10.8 2.5, 13.3 2.5, 15.4 2.7 C 15.5 3.1, 15.5 3.5, 15.4 4" />
-      <path d="M8.9 11.9 C 10 13.1, 11 14.4, 11.9 15.7 C 13.4 13.5, 15 11.3, 16.6 9.3" />
-    </svg>
-  );
+export function IconClipboardCheck(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="tasks" />;
 }
 IconClipboardCheck.displayName = "NotebookIconClipboardCheck";
 
 /* KPI — ba cột số liệu */
-export function IconChartColumn({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4 20.1 C 9.3 19.8, 14.9 19.8, 20.2 20.1" />
-      <path d="M6.8 17.9 C 6.7 15.6, 6.7 13.4, 6.8 11.2 C 7.8 11.1, 8.8 11.1, 9.7 11.2 C 9.8 13.5, 9.8 15.7, 9.7 17.9" />
-      <path d="M13.3 17.8 C 13.2 14.5, 13.2 11.2, 13.3 7.9 C 14.2 7.8, 15.2 7.8, 16.1 7.9 C 16.2 11.2, 16.2 14.6, 16.1 17.8" />
-      <path d="M19.6 17.9 C 19.5 16.3, 19.5 14.6, 19.6 13 C 20.4 12.9, 21.2 12.9, 21.9 13" />
-      <path d="M2.4 3.6 C 2.3 4.4, 2.3 5.2, 2.4 6" />
-      <path d="M3 3.4 C 3.9 3.3, 4.8 3.3, 5.7 3.4" />
-    </svg>
-  );
+export function IconChartColumn(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="overview" />;
 }
 IconChartColumn.displayName = "NotebookIconChartColumn";
 
@@ -123,16 +80,8 @@ export function IconChartTrend({ size = 24, strokeWidth = 2, ...props }: Noteboo
 IconChartTrend.displayName = "NotebookIconChartTrend";
 
 /* Báo cáo — tờ giấy gấp góc */
-export function IconFileText({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M5.4 3.8 C 9.5 3.6, 13.6 3.6, 17.6 3.8 C 17.8 8.7, 17.8 15.1, 17.6 20.2 C 13.5 20.4, 9.3 20.4, 5.2 20.2 C 5 14.9, 5 8.9, 5.4 3.8 Z" />
-      <path d="M17.5 3.9 C 18.2 5.9, 18.9 7.7, 19.8 9.4 C 19 9.5, 18.2 9.5, 17.5 9.4" />
-      <path d="M8.2 12.2 C 10.2 12, 12.6 12, 14.7 12.2" />
-      <path d="M8.2 15.4 C 10.1 15.2, 12.4 15.2, 14.4 15.4" />
-      <path d="M8.2 18.4 C 9.6 18.3, 11.1 18.3, 12.6 18.4" />
-    </svg>
-  );
+export function IconFileText(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="document" />;
 }
 IconFileText.displayName = "NotebookIconFileText";
 
@@ -164,31 +113,14 @@ export function IconCodeXml({ size = 24, strokeWidth = 2, ...props }: NotebookIc
 IconCodeXml.displayName = "NotebookIconCodeXml";
 
 /* AI Mentor — đầu robot */
-export function IconBot({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 2.4 C 11.9 3.2, 11.9 4.1, 12 5" />
-      <path d="M12 2.2 C 12.5 2.2, 13 2.4, 13.4 2.7 C 13 3.1, 12.5 3.3, 12 3.3 C 11.5 3.3, 11.1 3.1, 10.7 2.8 C 11.1 2.5, 11.5 2.3, 12 2.2 Z" fill="currentColor" />
-      <path d="M5.5 7.9 C 5.3 10.6, 5.3 13.5, 5.5 16.2 C 9.8 16.5, 14.3 16.5, 18.6 16.2 C 18.8 13.4, 18.8 10.5, 18.6 7.8 C 14.3 7.5, 9.7 7.5, 5.5 7.9 Z" />
-      <path d="M3.4 10.6 C 3.3 11.6, 3.3 12.6, 3.4 13.6" />
-      <path d="M20.7 10.6 C 20.8 11.6, 20.8 12.6, 20.7 13.6" />
-      <path d="M9.7 11.1 C 9.8 11.6, 9.8 12, 9.7 12.5" strokeWidth="2.6" />
-      <path d="M14.3 11.1 C 14.4 11.6, 14.4 12, 14.3 12.5" strokeWidth="2.6" />
-      <path d="M9.9 14.2 C 11 14.6, 13.1 14.6, 14.2 14.2" />
-    </svg>
-  );
+export function IconBot(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="mentor" />;
 }
 IconBot.displayName = "NotebookIconBot";
 
 /* KPI & lương — chiếc ví */
-export function IconWallet({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3.8 7.4 C 3.6 11, 3.6 15.2, 3.8 18.8 C 8.9 19.1, 15.2 19.1, 20.3 18.8 C 20.5 15.1, 20.5 10.9, 20.3 7.3 C 14.9 7, 8.9 7, 3.8 7.4 Z" />
-      <path d="M3.9 7.5 C 6 5.9, 8.1 4.6, 10.2 3.5 C 13.2 4.6, 16.5 6, 19.7 7.6" />
-      <path d="M16.4 13 C 16.9 13, 17.4 13.1, 17.8 13.3 C 17.4 13.6, 16.9 13.8, 16.4 13.8 C 15.9 13.8, 15.5 13.6, 15.1 13.3 C 15.5 13.1, 15.9 13, 16.4 13 Z" fill="currentColor" />
-    </svg>
-  );
+export function IconWallet(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="wallet" />;
 }
 IconWallet.displayName = "NotebookIconWallet";
 
@@ -207,14 +139,8 @@ export function IconCoins({ size = 24, strokeWidth = 2, ...props }: NotebookIcon
 IconCoins.displayName = "NotebookIconCoins";
 
 /* Chứng nhận — huy chương ruy băng */
-export function IconAward({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 2.6 C 9 2.5, 6.6 4.8, 6.7 7.7 C 6.8 10.7, 9.1 13.1, 12.1 13 C 15 12.9, 17.4 10.5, 17.3 7.6 C 17.2 4.7, 14.9 2.6, 12 2.6 Z" />
-      <path d="M8.7 11.9 C 8 14.5, 7.2 17.2, 6.5 19.8 C 7.9 19.1, 9.3 18.4, 10.7 17.7 C 11.3 18.5, 11.9 19.3, 12.5 20.1 C 13.2 17.4, 13.9 14.6, 14.6 11.9" />
-      <path d="M9.9 7 C 10.6 7.6, 11.3 8.3, 11.9 9 C 12.9 7.7, 14 6.5, 15.2 5.4" />
-    </svg>
-  );
+export function IconAward(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="certificate" />;
 }
 IconAward.displayName = "NotebookIconAward";
 
@@ -236,64 +162,32 @@ export function IconLightbulb({ size = 24, strokeWidth = 2, ...props }: Notebook
 IconLightbulb.displayName = "NotebookIconLightbulb";
 
 /* Thông báo — chiếc chuông */
-export function IconBell({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 3.2 C 8.6 3.1, 6.2 5.6, 6.3 8.8 C 6.4 10.6, 6.3 12.4, 5.7 14 C 5.1 15.3, 4.4 16.6, 3.7 17.8 C 9.1 18.2, 15 18.2, 20.4 17.8 C 19.7 16.6, 19 15.2, 18.4 13.9 C 17.8 12.3, 17.7 10.6, 17.8 8.8 C 17.8 5.6, 15.4 3.2, 12 3.2 Z" />
-      <path d="M9.9 20.6 C 10.5 21.3, 11.2 21.7, 12 21.7 C 12.8 21.7, 13.6 21.3, 14.2 20.6" />
-    </svg>
-  );
+export function IconBell(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="notifications" />;
 }
 IconBell.displayName = "NotebookIconBell";
 
 /* Hồ sơ — người */
-export function IconUserRound({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 3.4 C 9.7 3.3, 7.8 5.1, 7.9 7.4 C 8 9.7, 9.8 11.6, 12.1 11.5 C 14.3 11.4, 16.2 9.6, 16.1 7.3 C 16 5.1, 14.2 3.4, 12 3.4 Z" />
-      <path d="M4.9 20.7 C 5.3 17.1, 6.7 14.4, 9.2 13.1 C 11 14.1, 13.2 14.1, 15 13.1 C 17.4 14.4, 18.8 17.1, 19.2 20.7" />
-    </svg>
-  );
+export function IconUserRound(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="profile" />;
 }
 IconUserRound.displayName = "NotebookIconUserRound";
 
 /* Nhóm — hai người */
-export function IconUsers({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M9.2 3.6 C 7 3.5, 5.2 5.2, 5.3 7.4 C 5.4 9.6, 7.2 11.3, 9.4 11.2 C 11.5 11.1, 13.2 9.4, 13.1 7.2 C 13 5.1, 11.3 3.6, 9.2 3.6 Z" />
-      <path d="M2.6 20.6 C 3 16.4, 4.8 13.6, 7.4 12.6 C 8.6 13.3, 9.9 13.3, 11.1 12.6 C 13.6 13.6, 15.4 16.4, 15.8 20.6" />
-      <path d="M15.9 4 C 17.6 4.2, 18.9 5.6, 18.8 7.3 C 18.7 8.9, 17.4 10.2, 15.8 10.3" />
-      <path d="M17.6 12.9 C 19.5 14.1, 20.7 16.4, 21.2 19.3 C 20.3 19.4, 19.5 19.5, 18.6 19.5" />
-    </svg>
-  );
+export function IconUsers(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="users" />;
 }
 IconUsers.displayName = "NotebookIconUsers";
 
 /* Vai trò & quyền — khiên */
-export function IconShield({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 2.8 C 9.5 4.2, 6.7 5.3, 3.9 5.8 C 3.7 10.1, 4.4 15.2, 6.5 18.3 C 8 20.5, 9.9 21.9, 12.1 22.3 C 14.3 21.9, 16.2 20.4, 17.6 18.2 C 19.7 15.1, 20.3 10, 20.1 5.7 C 17.3 5.2, 14.5 4.2, 12 2.8 Z" />
-      <path d="M8.9 11.9 C 9.9 13, 10.9 14.2, 11.8 15.5 C 13.2 13.6, 14.7 11.8, 16.3 10.2" />
-    </svg>
-  );
+export function IconShield(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="shield" />;
 }
 IconShield.displayName = "NotebookIconShield";
 
 /* Kho tri thức — quyển sách mở */
-export function IconBookOpen({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12.1 5.2 C 12 10.3, 12 15.4, 12.1 20.3" />
-      <path d="M12 5.4 C 9.7 4, 6.7 3.4, 3.1 3.6 C 3 8.9, 3 15.1, 3.1 20.4 C 6.2 20.2, 9.2 20.7, 11.9 22" />
-      <path d="M12.1 5.4 C 14.4 4, 17.4 3.4, 21 3.6 C 21.1 8.9, 21.1 15.1, 21 20.4 C 17.9 20.2, 14.9 20.7, 12.2 22" />
-      <path d="M6.4 8.1 C 7.9 8, 9.3 8.1, 10.6 8.4" />
-      <path d="M6.4 11.6 C 7.9 11.5, 9.3 11.6, 10.6 11.9" />
-      <path d="M13.6 8.4 C 15 8.1, 16.4 8, 17.9 8.1" />
-      <path d="M13.6 11.9 C 15 11.6, 16.4 11.5, 17.9 11.6" />
-    </svg>
-  );
+export function IconBookOpen(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="knowledge" />;
 }
 IconBookOpen.displayName = "NotebookIconBookOpen";
 
@@ -347,22 +241,8 @@ export function IconSparkles({ size = 24, strokeWidth = 2, ...props }: NotebookI
 IconSparkles.displayName = "NotebookIconSparkles";
 
 /* Cài đặt — bánh răng */
-export function IconSettings({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 8.6 C 10.1 8.5, 8.5 10, 8.6 11.9 C 8.7 13.8, 10.2 15.4, 12.1 15.3 C 14 15.2, 15.5 13.7, 15.4 11.8 C 15.3 9.9, 13.9 8.6, 12 8.6 Z" />
-      <path d="M12 2.6 C 11.9 3.6, 11.9 4.5, 12 5.5" />
-      <path d="M12 18.5 C 11.9 19.5, 11.9 20.5, 12 21.4" />
-      <path d="M3.9 7.3 C 4.7 7.8, 5.5 8.3, 6.3 8.8" />
-      <path d="M17.7 15.2 C 18.5 15.7, 19.3 16.2, 20.1 16.7" />
-      <path d="M3.9 16.7 C 4.7 16.2, 5.5 15.7, 6.3 15.2" />
-      <path d="M17.7 8.8 C 18.5 8.3, 19.3 7.8, 20.1 7.3" />
-      <path d="M8.1 3.4 C 8.5 4.2, 8.9 5, 9.4 5.7" />
-      <path d="M14.7 18.3 C 15.1 19, 15.5 19.8, 15.9 20.6" />
-      <path d="M8.1 20.6 C 8.5 19.8, 8.9 19, 9.4 18.3" />
-      <path d="M14.7 5.7 C 15.1 5, 15.5 4.2, 15.9 3.4" />
-    </svg>
-  );
+export function IconSettings(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="settings" />;
 }
 IconSettings.displayName = "NotebookIconSettings";
 
@@ -389,20 +269,8 @@ export function IconLock({ size = 24, strokeWidth = 2, ...props }: NotebookIconP
 IconLock.displayName = "NotebookIconLock";
 
 /* Lịch — lịch có dây xoắn */
-export function IconCalendarDays({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4.1 5.4 C 9.3 5.1, 14.9 5.1, 19.9 5.4 C 20.2 10, 20.2 15.7, 19.9 20.3 C 14.7 20.6, 9.1 20.6, 3.9 20.3 C 3.7 15.4, 3.7 9.9, 4.1 5.4 Z" />
-      <path d="M3.9 9.5 C 9.2 9.2, 14.9 9.2, 20.1 9.5" />
-      <path d="M8.2 2.8 C 8.1 4.2, 8.1 5.5, 8.2 6.9" />
-      <path d="M15.8 2.8 C 15.7 4.2, 15.7 5.5, 15.8 6.9" />
-      <path d="M7.6 13.1 C 7.6 13.5, 7.6 13.9, 7.6 14.3" strokeWidth="2.6" />
-      <path d="M12 13.1 C 12 13.5, 12 13.9, 12 14.3" strokeWidth="2.6" />
-      <path d="M16.4 13.1 C 16.4 13.5, 16.4 13.9, 16.4 14.3" strokeWidth="2.6" />
-      <path d="M7.6 17.2 C 7.6 17.6, 7.6 18, 7.6 18.4" strokeWidth="2.6" />
-      <path d="M12 17.2 C 12 17.6, 12 18, 12 18.4" strokeWidth="2.6" />
-    </svg>
-  );
+export function IconCalendarDays(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="sessions" />;
 }
 IconCalendarDays.displayName = "NotebookIconCalendarDays";
 
@@ -526,13 +394,8 @@ export function IconArrowUpRight({ size = 24, strokeWidth = 2, ...props }: Noteb
 IconArrowUpRight.displayName = "NotebookIconArrowUpRight";
 
 /* Tìm kiếm — kính lúp */
-export function IconSearch({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M10.6 3.6 C 6.8 3.5, 3.7 6.5, 3.8 10.3 C 3.9 14.1, 7 17.3, 10.8 17.2 C 14.5 17.1, 17.5 14, 17.4 10.2 C 17.3 6.4, 14.3 3.6, 10.6 3.6 Z" />
-      <path d="M16.6 16.4 C 18.1 17.9, 19.6 19.5, 21.1 21.1" />
-    </svg>
-  );
+export function IconSearch(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="search" />;
 }
 IconSearch.displayName = "NotebookIconSearch";
 
@@ -833,14 +696,8 @@ export function IconPaperclip({ size = 24, strokeWidth = 2, ...props }: Notebook
 IconPaperclip.displayName = "NotebookIconPaperclip";
 
 /* Trò chuyện — bong bóng chat */
-export function IconMessageSquare({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M4.1 4.4 C 9.3 4.1, 15 4.1, 20.1 4.4 C 20.4 9.5, 20.4 14.6, 20.1 19.6 C 16.6 19.8, 13.2 19.8, 10 19.7 C 8.1 20.7, 6.1 21.6, 4 22.4 C 4.6 21, 5.2 19.6, 5.7 18.2 C 5.1 12.3, 4.4 8.1, 4.1 4.4 Z" />
-      <path d="M8.3 9.4 C 10.8 9.2, 13.4 9.2, 15.9 9.4" />
-      <path d="M8.3 13.4 C 10.4 13.2, 12.6 13.2, 14.7 13.4" />
-    </svg>
-  );
+export function IconMessageSquare(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="chat" />;
 }
 IconMessageSquare.displayName = "NotebookIconMessageSquare";
 
@@ -857,13 +714,8 @@ export function IconMoreHorizontal({ size = 24, strokeWidth = 2, ...props }: Not
 IconMoreHorizontal.displayName = "NotebookIconMoreHorizontal";
 
 /* Tăng trưởng — đường gãy lên mạnh */
-export function IconTrendingUp({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3.4 17.9 C 5.1 15.6, 6.7 13.3, 8.4 11 C 9.6 12.2, 10.8 13.5, 12 14.8 C 14.4 11.7, 16.9 8.6, 19.6 5.6" />
-      <path d="M15 5.4 C 16.5 5.4, 18 5.5, 19.6 5.6 C 19.7 7.1, 19.7 8.6, 19.6 10.1" />
-    </svg>
-  );
+export function IconTrendingUp(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="performance" />;
 }
 IconTrendingUp.displayName = "NotebookIconTrendingUp";
 
@@ -914,13 +766,8 @@ export function IconFlag({ size = 24, strokeWidth = 2, ...props }: NotebookIconP
 IconFlag.displayName = "NotebookIconFlag";
 
 /* Bảo đảm — khiên có dấu check */
-export function IconShieldCheck({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 2.8 C 9.5 4.2, 6.7 5.3, 3.9 5.8 C 3.7 10.1, 4.4 15.2, 6.5 18.3 C 8 20.5, 9.9 21.9, 12.1 22.3 C 14.3 21.9, 16.2 20.4, 17.6 18.2 C 19.7 15.1, 20.3 10, 20.1 5.7 C 17.3 5.2, 14.5 4.2, 12 2.8 Z" />
-      <path d="M8.7 11.9 C 9.7 13, 10.7 14.2, 11.6 15.4 C 13 13.5, 14.5 11.7, 16.1 10.1" />
-    </svg>
-  );
+export function IconShieldCheck(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="rules" />;
 }
 IconShieldCheck.displayName = "NotebookIconShieldCheck";
 
@@ -1014,15 +861,8 @@ export function IconArchive({ size = 24, strokeWidth = 2, ...props }: NotebookIc
 IconArchive.displayName = "NotebookIconArchive";
 
 /* Thư — phong bì khép hở */
-export function IconMail({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3.6 5.9 C 9.1 5.6, 15 5.6, 20.4 5.9 C 20.6 10.4, 20.6 15.2, 20.4 19.7 C 15 20, 9, 20, 3.5 19.7 C 3.3 15.1, 3.3 10.2, 3.6 5.9 Z" />
-      <path d="M4.1 6.7 C 7.4 9.3, 10.6 12.1, 13.9 15 C 16.1 12.3, 18.5 9.5, 21 6.8" opacity="0.9" />
-      <path d="M4 19.1 C 6.4 16.4, 8.8 13.8, 11.3 11.3" opacity="0.55" />
-      <path d="M13.6 15.2 C 16 17.1, 18.4 18.9, 20.8 20.6" opacity="0.55" />
-    </svg>
-  );
+export function IconMail(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="mail" />;
 }
 IconMail.displayName = "NotebookIconMail";
 
@@ -1096,15 +936,8 @@ IconBadgeCheck.displayName = "NotebookIconBadgeCheck";
  * ===================================================================== */
 
 /* Tìm người — đầu/vai + kính lúp */
-export function IconUserSearch({ size = 24, strokeWidth = 2, ...props }: NotebookIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M6.4 10.9 C 6.3 8.1, 8 5.9, 10.4 5.9 C 12.8 5.9, 14.5 8.1, 14.4 10.9 C 14.3 13.7, 12.7 15.9, 10.4 15.9 C 8 15.9, 6.5 13.7, 6.4 10.9 Z" />
-      <path d="M3.4 20.6 C 3.7 17.4, 5.4 15.2, 7.8 14.2" />
-      <path d="M14.4 14.9 C 15.5 13.7, 16.6 12.6, 17.7 11.5 C 18.9 12.7, 20.1 13.9, 21.2 15.1 C 20 16.2, 18.9 17.3, 17.7 18.4 C 16.6 17.3, 15.5 16.1, 14.4 14.9 Z" />
-      <path d="M16.3 19.6 C 17.3 20.4, 18.3 21.3, 19.2 22.2" />
-    </svg>
-  );
+export function IconUserSearch(props: NotebookIconProps) {
+  return <SystemIcon {...props} name="cv" />;
 }
 IconUserSearch.displayName = "NotebookIconUserSearch";
 

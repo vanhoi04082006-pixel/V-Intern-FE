@@ -21,6 +21,27 @@ import { ApiError } from "@/lib/auth/api-client";
 
 export type AppView = "landing" | "auth" | "app" | "apply" | "verify" | "forgot" | "change" | "invitation";
 
+export const ADMIN_SECTIONS = [
+  { key: "library", label: "Nội quy và Thư viện câu hỏi", items: [
+    { key: "orientation", label: "Nội quy và bài kiểm tra" }, { key: "questions", label: "Ngân hàng câu hỏi" },
+    { key: "knowledge", label: "Thư viện kiến thức" }, { key: "career-roles", label: "Vai trò nghề nghiệp" },
+  ] },
+  { key: "delivery", label: "Dự án và phiên thực tập", items: [
+    { key: "projects", label: "Dự án đang chạy" }, { key: "templates", label: "Mẫu dự án" }, { key: "operations", label: "Phiên thực tập" },
+    { key: "sprints", label: "Sprint" }, { key: "grading", label: "Nhiệm vụ và bài nộp" },
+  ] },
+  { key: "outcomes", label: "Đánh giá và báo cáo", items: [
+    { key: "performance", label: "Hiệu suất" }, { key: "reports", label: "Báo cáo" },
+    { key: "cycles", label: "Chu kỳ đánh giá" }, { key: "kpi", label: "KPI và lương ảo" }, { key: "certificates", label: "Chứng nhận" },
+  ] },
+] as const;
+
+export function adminSection(route: string) {
+  const [section] = route.split("/");
+  const group = ["setup", "manage-session"].includes(section) ? "operations" : section === "salary" ? "kpi" : section;
+  return ADMIN_SECTIONS.find(entry => entry.items.some(item => item.key === group));
+}
+
 export const NAV_CONFIG: Record<
   Role,
   { groups: { label: string; items: { key: string; label: string; badge?: string }[] }[] }
@@ -68,7 +89,6 @@ export const NAV_CONFIG: Record<
         items: [
           { key: "overview", label: "Tổng quan" },
           { key: "sessions", label: "Phiên thực tập" },
-          { key: "operations", label: "Điều phối phiên" },
           { key: "recruitment", label: "Hồ sơ CV & lịch tuyển" },
           { key: "sprints", label: "Sprint & Task" },
           { key: "projects", label: "Dự án & Mẫu" },
@@ -104,32 +124,22 @@ export const NAV_CONFIG: Record<
         items: [
           { key: "overview", label: "Tổng quan" },
           { key: "users", label: "Người dùng" },
-          { key: "groups", label: "Nhóm & Phân quyền" },
           { key: "recruitment", label: "Vòng tuyển dụng" },
+          { key: "cv-monitor", label: "Theo dõi xử lý CV" },
           { key: "audit", label: "Nhật ký hệ thống" },
         ],
       },
       {
         label: "Học tập",
         items: [
-          { key: "questions", label: "Ngân hàng câu hỏi" },
-          { key: "templates", label: "Mẫu dự án" },
-          { key: "projects", label: "Dự án đang chạy" },
-          { key: "operations", label: "Phiên thực tập" },
-          { key: "sprints", label: "Sprint" },
-          { key: "grading", label: "Nhiệm vụ & bài nộp" },
-          { key: "performance", label: "Hiệu suất" },
-          { key: "reports", label: "Báo cáo" },
-          { key: "cycles", label: "Chu kỳ đánh giá" },
-          { key: "kpi", label: "KPI & Lương ảo" },
-          { key: "knowledge", label: "Thư viện kiến thức" },
-          { key: "catalogs", label: "Danh mục & Nghề nghiệp" },
-          { key: "certificates", label: "Chứng nhận" },
+          ...ADMIN_SECTIONS.map(({ label, items }) => ({ key: items[0].key, label })),
         ],
       },
       {
         label: "Hệ thống",
-        items: [{ key: "system", label: "Vận hành & Cấu hình" }],
+        items: [
+          { key: "system", label: "Vận hành & Cấu hình AI" },
+        ],
       },
       {
         label: "Cá nhân",
@@ -145,7 +155,13 @@ export const NAV_CONFIG: Record<
 
 export function routeLabel(role: Role, key: string): string {
   const section = key.split("/")[0];
-  if (section === "setup") return "Thiết lập đội hình & kế hoạch";
+  if (role === "instructor" && (section === "operations" || section === "manage-session")) return "Phiên thực tập";
+  if (section === "setup") return "Phân công và công việc";
+  if (role === "admin") {
+    const label = adminSection(section)?.items.find(item => item.key === section)?.label;
+    if (label) return label;
+    if (section === "ai-config") return "Cấu hình AI";
+  }
   if (role === "instructor" && section === "templates") return "Dự án & Mẫu";
   for (const group of NAV_CONFIG[role].groups) {
     const item = group.items.find((i) => i.key === section);
@@ -162,9 +178,9 @@ export function routesOf(role: Role): string[] {
 /** Chuyển tab trái/phải nhanh (giữ trong group hiện tại). */
 export function canNavigate(role: Role, key: string) {
   const section = key.split("/")[0];
-  if (role !== "intern" && section === "manage-session") return true;
-  if (role === "instructor" && ["setup", "participation", "templates"].includes(section)) return true;
-  if (role === "admin" && ["activity", "ai-config", "career-roles", "communications", "salary"].includes(section)) return true;
+  if (role !== "intern" && ["manage-session", "setup"].includes(section)) return true;
+  if (role === "instructor" && ["participation", "templates", "operations"].includes(section)) return true;
+  if (role === "admin" && (adminSection(section) || ["activity", "catalogs", "communications", "ai-config"].includes(section))) return true;
   if (role === "intern" && section === "salary") return true;
   return NAV_CONFIG[role].groups.some((g) => g.items.some((i) => i.key === section));
 }

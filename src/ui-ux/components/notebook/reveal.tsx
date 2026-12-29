@@ -124,6 +124,8 @@ export function InkButton({
   };
   return (
     <button
+      data-slot="ink-button"
+      data-variant={variant}
       className={`inline-flex items-center justify-center gap-2 rounded-[10px_13px_11px 12px] font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:opacity-40 disabled:pointer-events-none ${sizes[size]} ${variants[variant]} ${className ?? ""}`}
       {...props}
     >

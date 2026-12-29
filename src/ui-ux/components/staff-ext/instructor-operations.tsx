@@ -88,8 +88,9 @@ import {
   type SessionDetail,
   type SessionListItem,
 } from "@/ui-ux/lib/api/operations";
-import { cn } from "@/ui-ux/lib/utils";
 import { InkLink } from "@/ui-ux/components/workspace/live-actions";
+import { SessionSetup } from "@/ui-ux/components/workspace/session-setup";
+import { SessionDelivery } from "./session-delivery";
 import { useApp } from "@/ui-ux/lib/store";
 import type { ReplacementAdvice } from "@/lib/api/replacements";
 
@@ -122,28 +123,26 @@ function rawText(raw: Record<string, unknown>, keys: string[], fallback = "—")
   return fallback;
 }
 
-type TabKey = "overview" | "members" | "milestones" | "participation" | "github" | "repo";
+type TabKey = "overview" | "members" | "milestones" | "participation" | "github" | "repo" | "sprints";
 
-export default function InstructorOperations({ initialId, initialTab = "overview" }: { initialId?: string; initialTab?: TabKey } = {}) {
+export default function InstructorOperations({ initialId, initialTab = "overview", status }: { initialId?: string; initialTab?: TabKey; status?: string } = {}) {
   /* ------------------------------ phiên chọn ----------------------------- */
   const role = useApp(s => s.user?.role ?? "instructor");
   const canManage = useApp(s => Boolean(s.user?.permissions?.includes("sessions.manage")));
+  const permissions = useApp(s => s.user?.permissions);
+  const navigate = useApp(s => s.navigate);
   const [page, setPage] = useState(1);
-  const sessions = useApi(() => listOpSessions({ page, pageSize: 15 }), [page]);
-  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
+  const sessions = useApi(() => initialId ? Promise.resolve(null) : listOpSessions({ page, pageSize: 15, status }), [initialId, page, status]);
   const [createOpen, setCreateOpen] = useState(false);
-  const [tab, setTab] = useState<TabKey>(initialTab);
-  const selectedDetail = useApi(() => selectedId ? getSessionDetail(selectedId) : Promise.resolve(null), [selectedId]);
+  const [tab, setTab] = useState<TabKey>(role === "instructor" && initialTab === "participation" ? "members" : initialTab);
+  const selectedDetail = useApi(() => initialId ? getSessionDetail(initialId) : Promise.resolve(null), [initialId]);
 
   const items = useMemo(() => sessions.data?.items ?? [], [sessions.data]);
-  const selected = useMemo(
-    () => selectedDetail.data ?? items.find((s) => s.id === selectedId) ?? null,
-    [items, selectedId, selectedDetail.data],
-  );
+  const selected = selectedDetail.data;
 
   function pickSession(id: string) {
-    setSelectedId(id);
-    setTab(initialTab);
+    const route = `manage-session/${id}`;
+    navigate(route, `/#/${role}/${route}`);
   }
 
   /* ------------------------------ render gốc ----------------------------- */
@@ -151,18 +150,19 @@ export default function InstructorOperations({ initialId, initialTab = "overview
   return (
     <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
       <StaffPageHeader
-        eyebrow="Sổ tay hành trình · Giảng viên"
-        title="Điều phối phiên"
+        eyebrow={initialId ? "Phiên thực tập · Điều phối" : "Tổ chức thực tập"}
+        title={selected?.name ?? (initialId ? "Điều phối phiên" : status === "active" ? "Phiên đang chạy" : "Phiên thực tập")}
+        sub={selected ? `${selected.code} · ${statusMeta(selected.status).label} · ${selected.startDate ? formatDateTimeVN(selected.startDate) : "—"} – ${selected.endDate ? formatDateTimeVN(selected.endDate) : "—"}` : undefined}
         icon={VTarget}
         actions={
-          canManage && <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
+          initialId ? <InkLink href={`/#/${role}/${role === "instructor" ? "sessions" : "operations"}`}>Về danh sách phiên</InkLink> : canManage && <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
             <VPlus size={14} /> Phiên mới
           </InkButton>
         }
       />
 
       {/* Bảng chọn phiên */}
-      {sessions.loading ? (
+      {initialId ? (selectedDetail.loading && <PencilLines rows={3} />) : sessions.loading ? (
         <PencilLines rows={3} />
       ) : sessions.error ? (
         <SectionError message={sessions.error} onRetry={sessions.reload} />
@@ -187,14 +187,10 @@ export default function InstructorOperations({ initialId, initialTab = "overview
             <tbody>
               {items.map((s) => {
                 const meta = statusMeta(s.status);
-                const active = s.id === selectedId;
                 return (
                   <tr
                     key={s.id}
-                    className={cn(
-                      "border-b border-dashed border-[color-mix(in_srgb,var(--ink)_15%,transparent)] transition-colors",
-                      active ? "bg-[var(--blue-mist)]" : "hover:bg-[var(--blue-mist)]/50",
-                    )}
+                    className="border-b border-dashed border-[color-mix(in_srgb,var(--ink)_15%,transparent)] transition-colors hover:bg-[var(--blue-mist)]/50"
                   >
                     <td className="px-4 py-3 font-mono text-xs">{s.code}</td>
                     <td className="px-4 py-3 font-semibold">{s.name}</td>
@@ -209,11 +205,11 @@ export default function InstructorOperations({ initialId, initialTab = "overview
                     </td>
                     <td className="px-4 py-3 text-right">
                       <InkButton
-                        variant={active ? "royal" : "outline"}
+                        variant="outline"
                         size="sm"
                         onClick={() => pickSession(s.id)}
                       >
-                        {active ? "Đang mở" : "Điều phối"}
+                        Điều phối
                       </InkButton>
                     </td>
                   </tr>
@@ -231,9 +227,42 @@ export default function InstructorOperations({ initialId, initialTab = "overview
       {selectedDetail.error && <SectionError message={selectedDetail.error} onRetry={selectedDetail.reload} />}
 
       {/* Nội dung phiên được chọn */}
-      {selected ? (
+      {selected && role === "instructor" ? (
         <div className="space-y-4">
-          <InkLink href={`/${role}/sessions/${selected.id}`}>Thiết lập đội hình & Sprint</InkLink>
+          <SketchCard hover={false} className="p-3">
+            <ChipGroup ariaLabel="Chọn khu vực điều phối" value={tab} onChange={setTab}
+              options={[
+                { value: "overview", label: "Tổng quan" }, { value: "members", label: "Thành viên và phân công" },
+                { value: "sprints", label: "Sprint và công việc" }, { value: "github", label: "GitHub và bàn giao" },
+              ]} />
+          </SketchCard>
+          {tab === "overview" && <>
+            <SessionSetup id={selected.id} role={role} permissions={permissions ?? []} section="overview" />
+            <div className="flex flex-wrap gap-2">
+              <InkButton variant="outline" onClick={() => setTab(selected.overview?.memberCount ? "sprints" : "members")}>
+                {selected.overview?.memberCount ? "Mở sprint và công việc" : "Xem đội hình và phân công"}
+              </InkButton>
+              <InkLink href={`/#/instructor/sprints/board/${selected.id}`}>Mở bảng sprint</InkLink>
+            </div>
+            <details className="sketch-card space-y-4 p-4"><summary className="cursor-pointer font-bold">Lịch sử, mốc và tình trạng công việc</summary>
+              <OverviewTab session={selected} /><MilestonesTab sessionId={selected.id} />
+            </details>
+          </>}
+          {tab === "members" && <>
+            <SessionSetup id={selected.id} role={role} permissions={permissions ?? []} section="people" />
+            <details className="sketch-card p-4"><summary className="cursor-pointer font-bold">Quản lý thành viên và giảng viên phụ</summary><MembersTab sessionId={selected.id} /></details>
+            <details className="sketch-card p-4"><summary className="cursor-pointer font-bold">Tình hình tham gia và thay người</summary><ParticipationTab sessionId={selected.id} /></details>
+          </>}
+          {tab === "sprints" && <SessionSetup id={selected.id} role={role} permissions={permissions ?? []} section="sprints" />}
+          {tab === "github" && <>
+            <GithubTab sessionId={selected.id} />
+            <SessionDelivery id={selected.id} canManage={canManage} />
+            <details className="sketch-card p-4"><summary className="cursor-pointer font-bold">Quyền truy cập kho</summary><RepoTab sessionId={selected.id} /></details>
+          </>}
+        </div>
+      ) : selected ? (
+        <div className="space-y-4">
+          <InkLink href={`/#/${role}/setup/${selected.id}`}>Phân công sinh viên và quản lý các đợt công việc</InkLink>
           <ChipGroup
             ariaLabel="Chọn khu vực điều phối"
             value={tab}

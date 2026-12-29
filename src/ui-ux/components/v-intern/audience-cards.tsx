@@ -34,7 +34,7 @@ const AUDIENCES: Audience[] = [
     badge: "Dành cho sinh viên",
     title: "Phát triển kỹ năng — Kiến tạo sự nghiệp",
     description:
-      "Trải nghiệm quy trình làm việc thực tế, học hỏi kỹ năng chuyên môn và mềm, được hỗ trợ bởi AI Mentor và kết nối với cộng đồng.",
+      "Trải nghiệm quy trình làm việc thực tế, học hỏi kỹ năng chuyên môn và mềm, được hỗ trợ bởi Trợ lý học tập và kết nối với cộng đồng.",
     checklist: [
       "Thực hành trên các dự án thực tế",
       "Nhận phản hồi từ AI và người hướng dẫn",

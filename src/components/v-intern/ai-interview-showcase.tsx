@@ -102,7 +102,7 @@ export function AiInterviewShowcase() {
                     sẵn sàng chứ?
                   </div>
                   <p className="mt-1.5 pl-1 font-mono text-[11px] text-ink-faint">
-                    Người phỏng vấn AI · 14:02
+                    Người phỏng vấn ảo · 14:02
                   </p>
                 </div>
               </div>
@@ -154,7 +154,7 @@ export function AiInterviewShowcase() {
                     />
                   </div>
                   <p className="mt-1.5 pr-1 text-right font-hand text-[15px] leading-tight text-ink-soft">
-                    AI chấm nháp — giảng viên chốt điểm
+                    Nhận góp ý trước khi giảng viên duyệt bài
                   </p>
                 </div>
               </Parallax>

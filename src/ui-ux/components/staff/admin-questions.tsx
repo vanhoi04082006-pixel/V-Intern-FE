@@ -456,6 +456,7 @@ export default function AdminQuestions() {
       <StaffPageHeader
         eyebrow="Quản trị · phỏng vấn"
         title="Ngân hàng câu hỏi"
+        sub="Câu chuyên môn có thể trả lời bằng ví dụ từ bài tập, dự án cá nhân hoặc thực tập."
         actions={
           <InkButton variant="royal" size="sm" onClick={() => setCreateOpen(true)}>
             <VPlus size={15} /> Thêm câu hỏi

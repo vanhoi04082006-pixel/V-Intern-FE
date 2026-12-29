@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
     // Resolve the legacy alias before the client workspace guard renders.
     return [
       { source: "/admin/logs", destination: "/admin/audit", permanent: false },
+      { source: "/admin/groups", destination: "/admin/users", permanent: false },
+      { source: "/admin/roles", destination: "/admin/career-roles", permanent: false },
+      { source: "/admin/catalogs", destination: "/admin/career-roles", permanent: false },
       ...(process.env.VINTERN_CLASSIC_ROUTES === "1" ? [] : [{ source: "/classic", destination: "/", permanent: false }]),
     ];
   },

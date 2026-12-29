@@ -9,6 +9,8 @@ export function useInterviewFullscreen(sessionId: string, active: boolean, cance
   const [entered, setEntered] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [permissionExit, setPermissionExit] = useState<'waiting' | 'resume' | null>(null);
+  const devicePermission = useRef<symbol | null>(null);
   const ownership = useRef(false);
   const request = useRef(0);
   const interrupted = useRef(false);
@@ -46,6 +48,8 @@ export function useInterviewFullscreen(sessionId: string, active: boolean, cance
     if (!active) return;
     const lock = () => {
       interrupted.current = true;
+      devicePermission.current = null;
+      setPermissionExit(null);
       setLocked(true);
       if (!armed.current) return;
       armed.current = false;
@@ -53,19 +57,46 @@ export function useInterviewFullscreen(sessionId: string, active: boolean, cance
       try { sessionStorage.setItem(storageKey, incident.current); } catch { /* Retry in the current tab. */ }
       void sync();
     };
-    const onFullscreen = () => { if (document.fullscreenElement !== document.documentElement) lock(); };
+    const onFullscreen = () => {
+      if (document.fullscreenElement === document.documentElement || interrupted.current) return;
+      if (armed.current && devicePermission.current && document.visibilityState === 'visible') {
+        setPermissionExit('waiting');
+        setLocked(true);
+        return;
+      }
+      lock();
+    };
     const onVisibility = () => { if (document.visibilityState !== 'visible') lock(); };
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      request.current++;
+      request.current += 1;
       document.removeEventListener('fullscreenchange', onFullscreen);
       document.removeEventListener('visibilitychange', onVisibility);
       if (ownership.current && document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
       ownership.current = false;
       armed.current = false;
+      devicePermission.current = null;
     };
   }, [active, storageKey, sync]);
+
+  const beginDevicePermission = useCallback(() => {
+    const ticket = Symbol();
+    devicePermission.current = ticket;
+    return () => {
+      if (devicePermission.current !== ticket) return;
+      devicePermission.current = null;
+      if (!armed.current || document.visibilityState !== 'visible') return;
+      // A browser permission dialog can exit fullscreen while the interview tab stays visible.
+      const needsFullscreen = document.fullscreenElement !== document.documentElement;
+      if (needsFullscreen) {
+        armed.current = false;
+        interrupted.current = true;
+      }
+      setPermissionExit(needsFullscreen ? 'resume' : null);
+      setLocked(needsFullscreen);
+    };
+  }, []);
 
   async function resume() {
     if (!active || pending || checking || !departures || departures.ended || incident.current || syncError || document.visibilityState !== 'visible') return;
@@ -86,6 +117,7 @@ export function useInterviewFullscreen(sessionId: string, active: boolean, cance
       setEntered(true);
       if (!interrupted.current && document.visibilityState === 'visible') {
         armed.current = true;
+        setPermissionExit(null);
         setLocked(false);
       }
     } catch {
@@ -96,10 +128,10 @@ export function useInterviewFullscreen(sessionId: string, active: boolean, cance
   }
 
   return { locked: (active && (locked || departures?.ended === true)) || (cancelled && departures?.ended === true),
-    entered, pending, error, resume, checking, syncError, departures, sync };
+    entered, pending, error, resume, checking, syncError, departures, sync, permissionExit, beginDevicePermission };
 }
 
-export function InterviewFullscreenGate({ entered, pending, error, resume, onExit, checking, syncError, departures, sync }: ReturnType<typeof useInterviewFullscreen> & { onExit(): void }) {
+export function InterviewFullscreenGate({ entered, pending, error, resume, onExit, checking, syncError, departures, sync, permissionExit }: ReturnType<typeof useInterviewFullscreen> & { onExit(): void }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     panel.current?.focus();
@@ -112,8 +144,10 @@ export function InterviewFullscreenGate({ entered, pending, error, resume, onExi
   return <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[var(--paper)] p-4">
   <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="interview-fullscreen-title"
     className="w-full max-w-lg space-y-4 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-6">
-    <h2 id="interview-fullscreen-title" className="text-lg font-bold">{departures?.ended ? 'Không đạt — phiên đã kết thúc' : entered ? 'Phiên phỏng vấn đang bị che' : 'Phỏng vấn toàn màn hình'}</h2>
+    <h2 id="interview-fullscreen-title" className="text-lg font-bold">{departures?.ended ? 'Không đạt — phiên đã kết thúc' : permissionExit ? 'Quay lại phòng phỏng vấn' : entered ? 'Phiên phỏng vấn đang bị che' : 'Phỏng vấn toàn màn hình'}</h2>
     <p className="text-sm">{departures?.ended ? 'Bạn đã rời tab hoặc thoát toàn màn hình 4 lần. Phiên này đã kết thúc theo quy định phòng.' :
+      permissionExit === 'waiting' ? 'Hãy hoàn tất yêu cầu quyền thiết bị trên trình duyệt. Đồng hồ vẫn chạy.' :
+      permissionExit === 'resume' ? 'Trình duyệt đã thoát toàn màn hình khi xin quyền thiết bị. Lần này không tính là rời phòng. Hãy quay lại để tiếp tục.' :
       entered ? 'Bạn đã rời tab hoặc thoát toàn màn hình. Quay lại toàn màn hình để tiếp tục. Đồng hồ vẫn chạy.' :
         'Bật toàn màn hình để mở phòng. Phiên kết thúc nếu bạn rời tab hoặc thoát toàn màn hình lần thứ 4.'}</p>
     {departures && !departures.ended && departures.count > 0 && <p role="alert" className="text-sm text-[var(--danger)]">
@@ -125,7 +159,7 @@ export function InterviewFullscreenGate({ entered, pending, error, resume, onExi
     <div className="flex flex-wrap gap-2">
       {!departures?.ended && (syncError
         ? <InkButton size="sm" onClick={() => void sync()}>Thử kiểm tra lại</InkButton>
-        : <InkButton size="sm" disabled={pending || checking || !departures} onClick={() => void resume()}>{entered ? 'Quay lại toàn màn hình' : 'Vào toàn màn hình'}</InkButton>)}
+        : <InkButton size="sm" disabled={pending || checking || !departures || permissionExit === 'waiting'} onClick={() => void resume()}>{entered ? 'Quay lại toàn màn hình' : 'Vào toàn màn hình'}</InkButton>)}
       <InkButton size="sm" variant="ghost" onClick={onExit}>Về hub phỏng vấn</InkButton>
     </div>
   </section></div>;

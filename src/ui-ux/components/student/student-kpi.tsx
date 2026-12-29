@@ -23,7 +23,7 @@ function KpiList({ records }: { records: Records }) {
     {records.data.map(item => <SketchCard key={item.id} hover={false} className="space-y-3 p-4">
       <h2 className="text-lg font-extrabold">{item.periodName ?? "Kỳ KPI"}</h2>
       <InkBadge tone={item.status === "calculated" ? "blue" : "neutral"}>{item.finalScore === null ? "Chưa đủ dữ liệu" : amount.format(item.finalScore) + " / 100"}</InkBadge>
-      <p className="text-sm text-[var(--ink-soft)]">Tổng hợp {formatDateTimeVN(item.calculatedAt)} · {item.ruleVersion}</p>
+      <p className="text-sm text-[var(--ink-soft)]">Tổng hợp {formatDateTimeVN(item.calculatedAt)}</p>
       <InkLink href={`/intern/kpi/${item.id}`}>Xem nguồn điểm</InkLink>
     </SketchCard>)}
   </section>;
@@ -66,7 +66,12 @@ function SalaryTab({ records }: { records: Records }) {
                 <td><InkBadge tone={item.amount < 0 ? "red" : "blue"}>{transactionLabels[item.type]}</InkBadge></td>
                 <td>{item.kpiPeriodId ? periods.get(item.kpiPeriodId) ?? "Kỳ KPI" : "—"}</td>
                 <td className="text-right font-bold tabular">{item.amount > 0 ? "+" : ""}{amount.format(item.amount)}</td>
-                <td>{item.description}</td>
+                <td>{item.breakdown ? <dl className="space-y-1">
+                  <div><dt className="inline font-semibold">Lương cơ bản </dt><dd className="inline">{amount.format(item.breakdown.baseAmount)}</dd></div>
+                  <div><dt className="inline font-semibold">Hệ số đóng góp </dt><dd className="inline">{amount.format(item.breakdown.contributionFactor*100)}%</dd></div>
+                  <div><dt className="inline font-semibold">Thưởng hiệu suất </dt><dd className="inline">{amount.format(item.breakdown.performanceBonus)}</dd></div>
+                  <div><dt className="inline font-semibold">Khấu trừ </dt><dd className="inline">{amount.format(item.breakdown.penalty)}</dd></div>
+                </dl> : item.description}</td>
               </tr>)}</tbody>
             </table>
           </div>

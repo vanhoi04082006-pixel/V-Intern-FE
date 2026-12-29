@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BrowserSpeech, type BrowserRecognition, type RecognitionResult, type SpeechEvents, type SpeechEnvironment } from './browser-speech';
-let recognizer: FakeRecognition;
 class FakeRecognition implements BrowserRecognition {
+  static current: FakeRecognition;
+  constructor() { FakeRecognition.current = this; }
   lang = ''; continuous = false; interimResults = false; maxAlternatives = 0;
   onstart: BrowserRecognition['onstart'] = null; onresult: BrowserRecognition['onresult'] = null;
   onerror: BrowserRecognition['onerror'] = null; onend: BrowserRecognition['onend'] = null;
-  constructor() { recognizer = this; }
   start = vi.fn(() => this.onstart?.()); stop = vi.fn(() => this.onend?.()); abort = vi.fn();
 }
 function fixture(voices = [{ voiceURI: 'local-vi', name: 'Vietnamese', lang: 'vi-VN', localService: true }] as SpeechSynthesisVoice[]) {
@@ -23,26 +23,26 @@ beforeEach(() => vi.useFakeTimers()); afterEach(() => vi.useRealTimers());
 it('finalizes a second turn even if the engine repeats interim text until stop', () => {
   const f = fixture();
   f.engine.record(true, 'vi-VN', true);
-  recognizer.onresult?.({ results: [result('Câu một')] });
+  FakeRecognition.current.onresult?.({ results: [result('Câu một')] });
   vi.advanceTimersByTime(2800);
   f.engine.record(true, 'vi-VN', true);
   const pending = { results: [result('Câu hai', false)] };
-  recognizer.onresult?.(pending);
+  FakeRecognition.current.onresult?.(pending);
   vi.advanceTimersByTime(4000);
-  recognizer.onresult?.(pending);
-  recognizer.stop.mockImplementation(() => {
-    recognizer.onresult?.({ results: [result('Câu hai')] });
-    recognizer.onend?.();
+  FakeRecognition.current.onresult?.(pending);
+  FakeRecognition.current.stop.mockImplementation(() => {
+    FakeRecognition.current.onresult?.({ results: [result('Câu hai')] });
+    FakeRecognition.current.onend?.();
   });
   vi.advanceTimersByTime(1000);
-  expect(recognizer.stop).toHaveBeenCalledOnce();
+  expect(FakeRecognition.current.stop).toHaveBeenCalledOnce();
   expect(f.events.transcript).toHaveBeenNthCalledWith(2, 'Câu hai');
 });
 
 it.each([false, true])('falls back without submitting when no final result arrives (interim: %s)', interim => {
   const f = fixture();
   f.engine.record(true, 'vi-VN', true);
-  if (interim) recognizer.onresult?.({ results: [result('Chữ tạm', false)] });
+  if (interim) FakeRecognition.current.onresult?.({ results: [result('Chữ tạm', false)] });
   vi.advanceTimersByTime(interim ? 5000 : 12000);
   expect(f.events.phase).toHaveBeenLastCalledWith('idle');
   expect(f.events.error).toHaveBeenCalledOnce();
@@ -51,12 +51,12 @@ it.each([false, true])('falls back without submitting when no final result arriv
 
 it('automatically finalizes a turn after silence and waits if interim words are still arriving', () => {
   const f = fixture(); f.engine.record(true, 'vi-VN', true);
-  recognizer.onresult?.({ results: [result('Một'), result('hai', false)] });
+  FakeRecognition.current.onresult?.({ results: [result('Một'), result('hai', false)] });
   vi.advanceTimersByTime(3000);
-  expect(recognizer.stop).not.toHaveBeenCalled();
-  recognizer.onresult?.({ results: [result('Một hai')] });
+  expect(FakeRecognition.current.stop).not.toHaveBeenCalled();
+  FakeRecognition.current.onresult?.({ results: [result('Một hai')] });
   vi.advanceTimersByTime(2800);
-  expect(recognizer.stop).toHaveBeenCalledOnce();
+  expect(FakeRecognition.current.stop).toHaveBeenCalledOnce();
   expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Một hai');
 });
 
@@ -75,43 +75,43 @@ it('reads exactly the supplied question with a local Vietnamese voice and never 
   remote.engine.listen('question', '', true); expect(remote.speak).toHaveBeenCalledOnce(); remote.engine.dispose();
 });
 it('uses live interim captions but delivers final text once, only after recognition finishes', () => {
-  const f = fixture(); f.engine.record(true, 'en-US'); expect(recognizer).toMatchObject({ lang: 'en-US', continuous: true, interimResults: true });
-  recognizer.onresult?.({ results: [result('I use', false)] }); expect(f.events.interim).toHaveBeenLastCalledWith('I use'); expect(f.events.transcript).not.toHaveBeenCalled();
-  recognizer.onresult?.({ results: [result('I use transactions.'), result('and tests', false)] });
-  f.engine.finish(); f.engine.finish(); expect(recognizer.stop).toHaveBeenCalledOnce();
+  const f = fixture(); f.engine.record(true, 'en-US'); expect(FakeRecognition.current).toMatchObject({ lang: 'en-US', continuous: true, interimResults: true });
+  FakeRecognition.current.onresult?.({ results: [result('I use', false)] }); expect(f.events.interim).toHaveBeenLastCalledWith('I use'); expect(f.events.transcript).not.toHaveBeenCalled();
+  FakeRecognition.current.onresult?.({ results: [result('I use transactions.'), result('and tests', false)] });
+  f.engine.finish(); f.engine.finish(); expect(FakeRecognition.current.stop).toHaveBeenCalledOnce();
   expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('I use transactions.'); expect(vi.getTimerCount()).toBe(0);
 });
 it('recomputes cumulative final results without appending duplicates for repeated result events', () => {
   const f = fixture(); f.engine.record(true);
-  const results = [result('Một.'), result('Hai.')]; recognizer.onresult?.({ results }); recognizer.onresult?.({ results });
+  const results = [result('Một.'), result('Hai.')]; FakeRecognition.current.onresult?.({ results }); FakeRecognition.current.onresult?.({ results });
   f.engine.finish(); expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Một. Hai.');
 });
 it('ignores a saved late callback after cancellation or a question change', () => {
-  const f = fixture(); f.engine.record(true); const late = recognizer.onresult!, ended = recognizer.onend!;
+  const f = fixture(); f.engine.record(true); const late = FakeRecognition.current.onresult!, ended = FakeRecognition.current.onend!;
   f.engine.cancel(); late({ results: [result('stale private answer')] }); ended();
-  expect(f.events.transcript).not.toHaveBeenCalled(); expect(recognizer.abort).toHaveBeenCalledOnce();
+  expect(f.events.transcript).not.toHaveBeenCalled(); expect(FakeRecognition.current.abort).toHaveBeenCalledOnce();
 });
 it('bounds recognition length and duration without silently truncating or submitting an answer', () => {
-  const f = fixture(); f.engine.record(true); recognizer.onresult?.({ results: [result('x'.repeat(5001))] });
+  const f = fixture(); f.engine.record(true); FakeRecognition.current.onresult?.({ results: [result('x'.repeat(5001))] });
   expect(f.events.error).toHaveBeenCalledWith(expect.stringContaining('5.000')); expect(f.events.transcript).not.toHaveBeenCalled();
-  f.engine.record(true); recognizer.onresult?.({ results: [result('Final answer')] });
-  vi.advanceTimersByTime(180000); expect(recognizer.stop).toHaveBeenCalledOnce(); expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Final answer');
+  f.engine.record(true); FakeRecognition.current.onresult?.({ results: [result('Final answer')] });
+  vi.advanceTimersByTime(180000); expect(FakeRecognition.current.stop).toHaveBeenCalledOnce(); expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Final answer');
 });
 it.each(['not-allowed', 'network', 'no-speech', 'audio-capture', 'language-not-supported'])('exposes %s as a recoverable device state', error => {
-  const f = fixture(); f.engine.record(true); recognizer.onerror?.({ error });
+  const f = fixture(); f.engine.record(true); FakeRecognition.current.onerror?.({ error });
   expect(f.events.error).toHaveBeenCalledOnce(); expect(f.events.transcript).not.toHaveBeenCalled(); expect(f.events.phase).toHaveBeenLastCalledWith('idle'); expect(vi.getTimerCount()).toBe(0);
 });
 it('keeps recognized final text as a draft when the browser service disconnects', () => {
-  const f = fixture(); f.engine.record(true); recognizer.onresult?.({ results: [result('Known final words')] });
-  recognizer.onerror?.({ error: 'network' }); expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Known final words'); expect(f.events.error).toHaveBeenCalledOnce();
+  const f = fixture(); f.engine.record(true); FakeRecognition.current.onresult?.({ results: [result('Known final words')] });
+  FakeRecognition.current.onerror?.({ error: 'network' }); expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Known final words'); expect(f.events.error).toHaveBeenCalledOnce();
 });
 it('ends a stalled stop once and cancels a pending permission attempt within its budget', () => {
-  const f = fixture(); f.engine.record(true); recognizer.stop.mockImplementation(() => {});
-  recognizer.onresult?.({ results: [result('Safe draft')] }); f.engine.finish(); vi.advanceTimersByTime(3000);
+  const f = fixture(); f.engine.record(true); FakeRecognition.current.stop.mockImplementation(() => {});
+  FakeRecognition.current.onresult?.({ results: [result('Safe draft')] }); f.engine.finish(); vi.advanceTimersByTime(3000);
   expect(f.events.transcript).toHaveBeenCalledExactlyOnceWith('Safe draft');
   class Pending extends FakeRecognition { start = vi.fn(); }
   const pending = new BrowserSpeech({ ...f.environment, recognition: Pending }, f.events); pending.record(true); vi.advanceTimersByTime(15000);
-  expect(recognizer.abort).toHaveBeenCalledOnce(); expect(f.events.error).toHaveBeenCalledWith(expect.stringContaining('Chưa khởi động')); pending.dispose();
+  expect(FakeRecognition.current.abort).toHaveBeenCalledOnce(); expect(f.events.error).toHaveBeenCalledWith(expect.stringContaining('Chưa khởi động')); pending.dispose();
 });
 it('fails clearly for missing browser capabilities and clears speech callbacks and timers on disposal', () => {
   const f = fixture(); const unavailable = new BrowserSpeech({ secure: true }, f.events);

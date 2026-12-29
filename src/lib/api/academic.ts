@@ -261,13 +261,14 @@ export const searchCandidates = (q: CandidateQuery, signal?: AbortSignal) => {
 export const getCandidateDetail = (userId: string, signal?: AbortSignal) =>
   request(`/recruitment/candidates/${encodeURIComponent(userId)}`, (x) => record(x), { signal });
 
-export const listSessionAssignments = (sessionId: string, signal?: AbortSignal, internId?: string) =>
-  request(`/assignments?${new URLSearchParams({ sessionId, status: "active", page: "1", pageSize: internId ? '1' : '100', ...(internId ? { internId } : {}) })}`, (x) => {
+export const listSessionAssignments = (sessionId: string, signal?: AbortSignal, internId?: string, includeHistory = false) =>
+  request(`/assignments?${new URLSearchParams({ sessionId, ...(!includeHistory && { status: "active" }), page: "1", pageSize: internId ? '1' : '100', ...(internId ? { internId } : {}) })}`, (x) => {
     const v = record(x);
     const items = Array.isArray(v.items) ? v.items : array(v.data, (i) => i);
     return items.map((i) => {
       const r = record(i);
-      return { id: string(r.id), internId: string(r.internId), status: string(r.status) };
+      return { id: string(r.id), internId: string(r.internId), status: string(r.status),
+        ...(typeof r.internDisplayName === "string" && { internDisplayName: r.internDisplayName }) };
     });
   }, { signal });
 

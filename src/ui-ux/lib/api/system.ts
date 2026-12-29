@@ -512,6 +512,7 @@ export function resendCommunication(
 export interface AuditLogEntry {
   id: string;
   actorId: string;
+  actorName?: string | null;
   action: string;
   targetType: string | null;
   targetId: string | null;
@@ -554,6 +555,7 @@ export interface AuditFilters {
   pageSize?: number;
   actorId?: string;
   action?: string;
+  search?: string;
   from?: string;
   to?: string;
 }
@@ -564,6 +566,7 @@ export function listAuditLogs(filters: AuditFilters = {}): Promise<AuditPage> {
   params.set("pageSize", String(filters.pageSize ?? 20));
   if (filters.actorId) params.set("actorId", filters.actorId);
   if (filters.action) params.set("action", filters.action);
+  if (filters.search) params.set("q", filters.search);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   return request(`/audit-logs?${params.toString()}`, (value) => {
@@ -572,6 +575,7 @@ export function listAuditLogs(filters: AuditFilters = {}): Promise<AuditPage> {
       return {
         id: string(v.id),
         actorId: nullable(v.actorId, string) ?? "",
+        actorName: nullable(v.actorName ?? null, string),
         action: nullable(v.action, string) ?? "",
         targetType: nullable(v.targetType, string),
         targetId: nullable(v.targetId, string),
@@ -586,13 +590,14 @@ export function listAuditLogs(filters: AuditFilters = {}): Promise<AuditPage> {
 }
 
 export function listActivityEvents(
-  opts: { page?: number; pageSize?: number; actorId?: string; module?: string } = {},
+  opts: { page?: number; pageSize?: number; actorId?: string; module?: string; search?: string } = {},
 ): Promise<ActivityPage> {
   const params = new URLSearchParams();
   params.set("page", String(opts.page ?? 1));
   params.set("pageSize", String(opts.pageSize ?? 20));
   if (opts.actorId) params.set("actorId", opts.actorId);
   if (opts.module) params.set("module", opts.module);
+  if (opts.search) params.set("q", opts.search);
   return request(`/activity-events?${params.toString()}`, (value) => {
     return parsePage(value, (raw) => {
       const v = record(raw);

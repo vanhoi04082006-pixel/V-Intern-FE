@@ -2,7 +2,6 @@
 export const workspaceEntryRoutes = {
   "/admin": "overview",
   "/admin/users": "users",
-  "/admin/groups": "groups",
   "/admin/recruitment-rounds": "recruitment",
   "/admin/audit": "audit",
   "/admin/questions": "questions",
@@ -16,6 +15,8 @@ export const workspaceEntryRoutes = {
   "/admin/notifications": "notifications",
   "/admin/activity": "activity",
   "/admin/ai": "ai-config",
+  "/admin/cv-monitor": "cv-monitor",
+  "/admin/orientation": "orientation",
   "/admin/career-roles": "career-roles",
   "/admin/communications": "communications",
   "/admin/knowledge/new": "knowledge/new",
@@ -23,7 +24,7 @@ export const workspaceEntryRoutes = {
   "/admin/performance": "performance",
   "/admin/profile": "profile",
   "/admin/reports": "reports",
-  "/admin/roles": "groups",
+  "/admin/roles": "career-roles",
   "/admin/salary": "salary",
   "/admin/services": "system",
   "/admin/sessions": "operations",
@@ -66,7 +67,7 @@ export const workspaceEntryRoutes = {
 
 const detailRoutes: Record<string, string> = {
   "/admin/knowledge": "knowledge", "/admin/sessions": "operations", "/admin/sprints": "sprints", "/admin/tasks": "grading",
-  "/admin/projects": "projects", "/admin/templates": "templates",
+  "/admin/projects": "projects", "/admin/templates": "templates", "/admin/cv-monitor": "cv-monitor",
   "/instructor/sessions": "operations", "/instructor/projects": "projects", "/instructor/sprints": "sprints", "/instructor/tasks": "grading",
   "/instructor/templates": "templates",
   "/intern/work": "work", "/intern/certificates": "certificates", "/intern/evaluations": "evaluations", "/intern/kpi": "kpi",

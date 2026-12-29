@@ -131,9 +131,16 @@ function parseSprint(value: unknown): Sprint {
 }
 
 export async function listSprints(sessionId?: string): Promise<Sprint[]> {
-  const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}&page=1&pageSize=50` : "?page=1&pageSize=50";
-  const body = await request(`/sprints${query}`, (value) => parsePage(value, parseSprint));
-  return body.items;
+  const items: Sprint[] = [];
+  let page = 1;
+  for (;;) {
+    const query = new URLSearchParams({ page: String(page), pageSize: "50" });
+    if (sessionId) query.set("sessionId", sessionId);
+    const result = await request(`/sprints?${query}`, value => parsePage(value, parseSprint));
+    items.push(...result.items);
+    if (page >= result.totalPages) return items;
+    page += 1;
+  }
 }
 
 /** POST /sprints cần {code*, name*, projectId*, sessionId*, startDate*, endDate*}. */

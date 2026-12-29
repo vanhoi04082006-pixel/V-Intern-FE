@@ -1,5 +1,7 @@
 "use client";
 
+import { SystemIcon } from "@/ui-ux/components/icons/system-icons";
+
 /* =====================================================================
  * STUDENT RECRUITMENT — "Phỏng vấn AI" (intern, route "recruitment").
  * Endpoint BE cover (16 op nhóm recruitment + career-roles):
@@ -53,7 +55,7 @@ import { ApiError, errorMessage } from "@/ui-ux/lib/api/api-client";
 import { confirmMeetingTurn } from "@/ui-ux/lib/api/interview-meeting";
 import { InterviewMeeting, type MeetingDraft, type MeetingQuestion } from "./interview-meeting";
 import { InterviewFullscreenGate, useInterviewFullscreen } from "./interview-fullscreen";
-import { InterviewCameraPreview, MeetingFramingGate, RequiredCameraGate, useRequiredInterviewCamera } from "./required-interview-camera";
+import { InterviewCameraPreview, RequiredCameraGate, useRequiredInterviewCamera } from "./required-interview-camera";
 import { useInterviewVideo } from "./use-interview-video";
 import { useApi } from "@/ui-ux/lib/use-api";
 import { cn } from "@/ui-ux/lib/utils";
@@ -187,7 +189,7 @@ function countdownVN(iso: string | null): string | null {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return null;
   const ms = t - Date.now();
-  if (ms <= 0) return "đã hết giờ chờ";
+  if (ms <= 0) return null;
   const hours = Math.floor(ms / 3_600_000);
   if (hours < 1) return `${Math.max(1, Math.ceil(ms / 60_000))} phút`;
   if (hours < 24) return `${hours} giờ`;
@@ -207,14 +209,18 @@ function StatusHero({
   roles,
   onRoleChange,
   roleBusy,
+  failedOnDeparture,
 }: {
   me: RecruitmentMe;
   roles: CareerRole[];
   onRoleChange: (code: string) => void;
   roleBusy: boolean;
+  failedOnDeparture: boolean;
 }) {
   const passed = me.status === "passed" || me.status === "recruited";
-  const meta = recruitStatusMeta(passed ? "recruited" : me.status);
+  const meta = failedOnDeparture
+    ? { label: "Không đạt phỏng vấn", tone: "red", desc: "Phiên đã kết thúc sau 4 lần rời tab hoặc thoát toàn màn hình." }
+    : recruitStatusMeta(passed ? "recruited" : me.status);
   const wait = countdownVN(me.nextEligibleAt);
   return (
     <SketchCard as="section" className="relative p-5 pt-8">
@@ -312,7 +318,12 @@ function StatusHero({
   );
 }
 
-function ResultCard({ result }: { result: RecruitmentResult | null }) {
+function ResultCard({ result, failedOnDeparture = false }: { result: RecruitmentResult | null; failedOnDeparture?: boolean }) {
+  if (failedOnDeparture) {
+    return <NoteCard title="Kết quả tuyển dụng" tone="pink" rotate={-1}>
+      <b>Không đạt.</b> Phiên kết thúc theo quy định phòng nên không có điểm chấm AI cho lượt này.
+    </NoteCard>;
+  }
   if (!result) {
     return (
       <NoteCard title="Kết quả tuyển dụng" tone="yellow" rotate={-1}>
@@ -329,9 +340,9 @@ function ResultCard({ result }: { result: RecruitmentResult | null }) {
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-base font-extrabold">
             Kết quả tuyển dụng
-            <InkBadge tone={passed ? "green" : "red"} dot>
-              {passed ? "Đạt" : "Chưa đạt"}
-            </InkBadge>
+            {passed ? <span className="inline-flex items-center gap-1 rounded-full bg-[#d9f8e4] px-3 py-1 text-lg font-extrabold text-[#14532d] dark:bg-[#143c29] dark:text-[#bbf7d0]">
+              <span aria-hidden="true">✓</span> Trúng tuyển
+            </span> : <InkBadge tone="red">Chưa đạt</InkBadge>}
           </h2>
           <p className="mt-1 text-[0.78rem] text-[var(--ink-soft)]">
             {result.roleCode ? `Vai trò ${result.roleCode}` : "Vai trò ứng tuyển"}
@@ -1220,13 +1231,11 @@ export function InterviewRoom({
   const [pollNonce, setPollNonce] = useState(0);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [meetingOpen, setMeetingOpen] = useState(false);
-  const [framingConfirmedFor, setFramingConfirmedFor] = useState<MediaStream | null>(null);
   useEffect(() => {
     try { setMeetingOpen(sessionStorage.getItem(`vintern:interview-view:${sessionId}`) === 'meeting'); } catch { /* View preference is optional. */ }
   }, [sessionId]);
   const toggleMeeting = () => {
     const next = !meetingOpen; setMeetingOpen(next);
-    setFramingConfirmedFor(null);
     try { sessionStorage.setItem(`vintern:interview-view:${sessionId}`, next ? 'meeting' : 'chat'); } catch { /* SQL remains the state authority. */ }
   };
 
@@ -1250,11 +1259,13 @@ export function InterviewRoom({
   const flowPhase = flow?.phase ?? null;
   const live = status === "in_progress" && flow === null;
   const fullscreen = useInterviewFullscreen(sessionId, live, status === "cancelled");
-  const camera = useRequiredInterviewCamera(live && !fullscreen.locked);
+  const policyEnded = fullscreen.departures?.ended === true;
+  useEffect(() => { if (policyEnded) finishedRef.current(); }, [policyEnded]);
+  const camera = useRequiredInterviewCamera(live && (!fullscreen.locked || fullscreen.permissionExit !== null), fullscreen.beginDevicePermission);
   const video = useInterviewVideo(sessionId, live, camera.stream);
   const cameraLocked = live && !fullscreen.locked && !camera.stream;
-  const framingLocked = Boolean(live && meetingOpen && camera.stream && video.policy?.requireVisibleHands && framingConfirmedFor !== camera.stream);
-  const roomLocked = fullscreen.locked || cameraLocked || framingLocked;
+  const roomLocked = fullscreen.locked || cameraLocked;
+  const meetingSuspended = roomLocked && fullscreen.permissionExit !== 'waiting';
   const flowRunning =
     flow !== null &&
     flow.phase !== "completed" &&
@@ -1711,17 +1722,16 @@ export function InterviewRoom({
     <>
     {fullscreen.locked && <InterviewFullscreenGate {...fullscreen} onExit={onExit} />}
     {cameraLocked && <RequiredCameraGate {...camera} videoPolicy={video.policy} videoError={video.error} reloadPolicy={video.reload} onExit={onExit} />}
-    {!fullscreen.locked && framingLocked && camera.stream && <MeetingFramingGate stream={camera.stream}
-      onConfirm={() => setFramingConfirmedFor(camera.stream)} onBack={toggleMeeting} />}
     <div hidden={roomLocked} inert={roomLocked} className={cn(roomLocked ? "!hidden" : "flex", "flex-col gap-3.5 lg:min-h-[34rem]", !meetingOpen && "lg:h-[calc(100dvh-9.5rem)]")}>
       {/* Thanh tiêu đề phòng */}
-      <header className="flex shrink-0 flex-wrap items-center gap-3">
+      <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-3 bg-[var(--paper)] py-2">
         <InkButton variant="ghost" size="sm" onClick={onExit} aria-label="Về hub phỏng vấn">
           <VArrowLeft size={16} /> Hub
         </InkButton>
         <div className="order-first w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <p className="eyebrow">PHÒNG PHỎNG VẤN TRỰC TUYẾN · LẦN {session.attemptNumber ?? "?"}</p>
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight sm:text-xl">
+            <SystemIcon name="interview" size={21} className="shrink-0 text-[var(--royal)]" />
             Vai trò {session.roleCode ?? "—"}
             <InkBadge tone={meta.tone} dot={live}>
               {meta.label}
@@ -1734,6 +1744,11 @@ export function InterviewRoom({
           </InkButton>
         )}
         {live && <InkButton variant="outline" size="sm" aria-pressed={meetingOpen} onClick={toggleMeeting}>{meetingOpen ? 'Chuyển về chat' : 'Chuyển sang meeting'}</InkButton>}
+        {live && <InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}
+          disabled={!allAnswered || !!currentQ || busyAny}
+          title={!allAnswered || currentQ ? "Trả lời đủ các câu hỏi để nộp bài" : undefined}>
+          <VFlag size={14} /> Nộp bài
+        </InkButton>}
         {live && secondsLeft !== null && (
           <div
             className={cn(
@@ -1751,19 +1766,19 @@ export function InterviewRoom({
       </header>
 
       {!meetingOpen && camera.stream && <InterviewCameraPreview stream={camera.stream} compact />}
-      {meetingOpen && live && video.policy?.requireVisibleHands && <p className="text-xs text-[var(--ink-soft)]">Giữ mặt và cả hai tay trong khung hình khi phỏng vấn.</p>}
       {video.policy?.enabled && camera.stream && <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-soft)]">
         <p role={video.error ? "alert" : "status"}>{video.error ?? (video.recording ? "Đang ghi hình camera" : "Đang lưu đoạn video")}</p>
         {video.error && <button type="button" className="underline" onClick={video.reload}>Thử ghi hình lại</button>}
       </div>}
-      {meetingOpen && live && !framingLocked && <InterviewMeeting key={sessionId} sessionId={sessionId} live={live} disabled={busyAny || roomLocked} suspended={roomLocked} cameraStream={camera.stream}
+      {meetingOpen && live && <InterviewMeeting key={sessionId} sessionId={sessionId} live={live} disabled={busyAny || meetingSuspended} suspended={meetingSuspended} cameraStream={camera.stream}
+        onDevicePermission={fullscreen.beginDevicePermission}
         question={meetingQuestion} messages={messages.map(message => ({ id: message.id, from: message.from === 'me' ? 'me' : 'ai', text: message.text, questionId: message.questionId }))}
         onConfirm={saveMeetingAnswer} onClarify={askClarify} />}
       {meetingOpen && live && <div className="flex flex-wrap items-center gap-3">
         {(needQuestion || aiFailed) && <InkButton variant="royal" size="sm" onClick={askNext} disabled={busyAny}>{aiFailed ? 'Thử tạo lại câu hỏi' : messages.length ? 'Nhận câu hỏi tiếp theo' : 'Nhận câu hỏi đầu tiên'}</InkButton>}
         {busyAny && <p role="status" className="text-sm text-[var(--ink-soft)]">Đang xử lý hội thoại…</p>}
-        {aiFailed && <p role="alert" className="text-sm text-[var(--danger)]">AI chưa tạo được câu hỏi. Câu trả lời trước vẫn được giữ; bạn có thể thử lại.</p>}
-        {allAnswered && !currentQ && <><p className="text-sm">Đã trả lời {answered}/{totalQ} câu. Nộp bài để hệ thống đánh giá.</p><InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}>Nộp bài phỏng vấn</InkButton></>}
+        {aiFailed && <p role="alert" className="text-sm text-[var(--danger)]">Chưa tải được câu hỏi mới. Câu trả lời trước đã được giữ. Bạn có thể thử lại.</p>}
+        {allAnswered && !currentQ && <p className="text-sm">Đã trả lời {answered}/{totalQ} câu. Nộp bài để nhận kết quả.</p>}
       </div>}
 
       {!(meetingOpen && live) && <>
@@ -2015,9 +2030,6 @@ export function InterviewRoom({
                   </b>{" "}
                   câu. Nộp bài để hệ thống đánh giá tự động.
                 </p>
-                <InkButton variant="royal" size="sm" onClick={() => setSubmitOpen(true)}>
-                  <VFlag size={14} /> Nộp bài
-                </InkButton>
               </div>
             )}
 
@@ -2101,24 +2113,11 @@ export function InterviewRoom({
           )}
 
           <div className="mt-3 space-y-2 border-t-2 border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-3">
-            {live && (
-              <>
-                <InkButton
-                  variant="royal"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setSubmitOpen(true)}
-                  disabled={!allAnswered || busyAny}
-                >
-                  <VFlag size={14} /> Nộp bài
-                </InkButton>
-                {!allAnswered && (
+            {live && !allAnswered && (
                   <p className="text-[0.68rem] leading-relaxed text-[var(--ink-faint)]">
                     Còn <b>{Math.max(0, totalQ - answered)}</b> câu chưa trả lời — trả lời đủ mới
                     nộp được.
                   </p>
-                )}
-              </>
             )}
             {review && (
               <InkButton
@@ -2131,8 +2130,7 @@ export function InterviewRoom({
               </InkButton>
             )}
             <p className="flex items-start gap-1.5 text-[0.65rem] leading-relaxed text-[var(--ink-faint)]">
-              <VInfo size={12} className="mt-0.5 shrink-0" /> Nộp bài là không sửa được — máy chủ
-              tự chấm và khóa phiên.
+              <VInfo size={12} className="mt-0.5 shrink-0" /> Sau khi nộp bài, bạn có thể xem lại câu trả lời và kết quả.
             </p>
           </div>
         </aside>
@@ -2205,11 +2203,23 @@ export default function StudentRecruitment() {
 
   const me = meQ.data;
   const roles = rolesQ.data ?? [];
+  const nextEligibleAt = me?.nextEligibleAt;
+  const reloadRecruitment = meQ.reload;
+  useEffect(() => {
+    if (!nextEligibleAt) return;
+    const remaining = Date.parse(nextEligibleAt) - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const timer = setTimeout(reloadRecruitment, Math.min(remaining + 250, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [nextEligibleAt, reloadRecruitment]);
+  const failedOnDeparture = me?.interviewEndReason === 'FULLSCREEN_DEPARTURE_LIMIT' ||
+    (me?.status === 'interview_in_progress' && !!historyQ.data?.some(item => item.status === 'cancelled' &&
+      item.endReason === 'FULLSCREEN_DEPARTURE_LIMIT' && item.id.toLowerCase() === me.currentInterviewSessionId?.toLowerCase()));
 
   /* Vào thẳng phiên đang mở khi có currentInterviewSessionId (chọn theo history). */
   const liveSession = useMemo(
-    () => (historyQ.data ?? []).find((it) => it.status === "in_progress") ?? null,
-    [historyQ.data],
+    () => failedOnDeparture ? null : (historyQ.data ?? []).find((it) => it.status === "in_progress") ?? null,
+    [failedOnDeparture, historyQ.data],
   );
 
   /* Tải lại trang giữa phiên: tự vào lại phiên đang mở / đang chấm (trạng thái từ BE). */
@@ -2217,14 +2227,14 @@ export default function StudentRecruitment() {
   const [latchedId, setLatchedId] = useState<string | null>(null);
   const resumedId = useMemo(() => {
     const current = me?.currentInterviewSessionId;
-    if (!current || current === resumeDismissed) return null;
+    if (failedOnDeparture || !current || current === resumeDismissed) return null;
     const item = (historyQ.data ?? []).find(
       (it) => it.id.toLowerCase() === current.toLowerCase(),
     );
     return item && ["in_progress", "submitted", "evaluating", "evaluation_failed"].includes(item.status)
       ? current
       : null;
-  }, [me?.currentInterviewSessionId, historyQ.data, resumeDismissed]);
+  }, [failedOnDeparture, me?.currentInterviewSessionId, historyQ.data, resumeDismissed]);
   const roomId = activeId ?? latchedId ?? resumedId;
 
   /* Giữ phòng đang mở kể cả khi dữ liệu hub đổi trạng thái (nộp/chấm xong). */
@@ -2273,6 +2283,9 @@ export default function StudentRecruitment() {
           setResumeDismissed(roomId);
           setActiveId(null);
           setLatchedId(null);
+          historyQ.reload();
+          meQ.reload();
+          resultQ.reload();
         }}
         onFinished={() => {
           historyQ.reload();
@@ -2289,6 +2302,7 @@ export default function StudentRecruitment() {
   const phase = typeof schedule?.phase === "string" ? schedule.phase : null;
   const begins = typeof schedule?.startsAt === "string" ? schedule.startsAt : null;
   const deadline = typeof schedule?.deadlineAt === "string" ? schedule.deadlineAt : null;
+  const scheduleFailed = phase === "started" && failedOnDeparture;
   const scheduleLabels: Record<string, string> = { waiting: "Chờ đến giờ", ready: "Có thể vào phỏng vấn", started: "Đã bắt đầu", cancelled: "Lịch đã hủy", no_show: "Đã quá giờ vào phòng" };
   const passed = me?.status === "recruited" || me?.status === "passed";
   const retryWait = me?.nextEligibleAt && countdownVN(me.nextEligibleAt);
@@ -2305,9 +2319,12 @@ export default function StudentRecruitment() {
 
       {managed && <SketchCard hover={false} className="space-y-2 p-5">
         <h2 className="text-lg font-bold">Lịch phỏng vấn</h2>
-        {phase && <InkBadge tone={phase === "ready" ? "green" : "blue"}>{scheduleLabels[phase] ?? phase}</InkBadge>}
+        {phase && <InkBadge tone={scheduleFailed ? "red" : phase === "ready" ? "green" : "blue"}>{scheduleFailed ? "Đã kết thúc — Không đạt" : scheduleLabels[phase] ?? phase}</InkBadge>}
         {begins && <p>Bắt đầu {formatDateTimeVN(begins)}</p>}
-        {deadline && <p>Hạn vào phòng {formatDateTimeVN(deadline)}</p>}
+        {deadline && !scheduleFailed && <p>Hạn vào phòng {formatDateTimeVN(deadline)}</p>}
+        {scheduleFailed && (me?.attemptsRemaining ?? 0) > 0 && <p>{retryWait && nextEligibleAt
+          ? `Có thể phỏng vấn lại từ ${formatDateTimeVN(nextEligibleAt)} khi có lịch hẹn mới.`
+          : "Bạn còn lượt phỏng vấn. Lượt tiếp theo cần lịch hẹn mới từ người phụ trách."}</p>}
         {typeof schedule?.roleName === "string" && <p>Vị trí {schedule.roleName}</p>}
         <InkButton variant="outline" size="sm" onClick={meQ.reload}>Kiểm tra lại lịch</InkButton>
       </SketchCard>}
@@ -2315,17 +2332,17 @@ export default function StudentRecruitment() {
       {meQ.loading && <LoadingPanel rows={2} label="Đang mở hồ sơ ứng tuyển..." />}
       {!meQ.loading && meQ.error && <ErrorPanel message={meQ.error} onRetry={meQ.reload} />}
       {!meQ.loading && !meQ.error && me && (
-        <StatusHero me={me} roles={managed ? [] : roles} onRoleChange={changeRole} roleBusy={roleBusy} />
+        <StatusHero me={me} roles={managed ? [] : roles} onRoleChange={changeRole} roleBusy={roleBusy} failedOnDeparture={failedOnDeparture} />
       )}
 
       {/* CTA vào phiên đang mở / bắt đầu phiên mới */}
-      {!meQ.loading && !meQ.error && me && (
+      {!meQ.loading && !meQ.error && !historyQ.loading && me && (
         <div className="flex flex-wrap items-center gap-3">
           {liveSession ? (
             <InkButton variant="royal" size="lg" onClick={() => setActiveId(liveSession.id)}>
               <VPlay size={17} /> Vào phiên đang mở (lần {liveSession.attemptNumber ?? "?"})
             </InkButton>
-          ) : (
+          ) : scheduleFailed ? null : (
             <InkButton
               variant="royal"
               size="lg"
@@ -2337,9 +2354,9 @@ export default function StudentRecruitment() {
               phỏng vấn mới
             </InkButton>
           )}
-          {me.nextEligibleAt && countdownVN(me.nextEligibleAt) && (
+          {retryWait && (
             <InkBadge tone="amber">
-              <VHourglass size={13} /> chờ {countdownVN(me.nextEligibleAt)} trước khi thi lại
+              <VHourglass size={13} /> chờ {retryWait} trước khi thi lại
             </InkBadge>
           )}
           {passed && (
@@ -2353,10 +2370,10 @@ export default function StudentRecruitment() {
       )}
 
       {/* Kết quả */}
-      {!resultQ.loading && !resultQ.error && (
-        <ResultCard result={resultQ.data ?? null} />
+      {(failedOnDeparture || (!resultQ.loading && !resultQ.error)) && (
+        <ResultCard result={resultQ.data ?? null} failedOnDeparture={failedOnDeparture} />
       )}
-      {!resultQ.loading && resultQ.error && (
+      {!failedOnDeparture && !resultQ.loading && resultQ.error && (
         <NoteCard title="Kết quả tuyển dụng" tone="yellow" rotate={-1}>
           Chưa đọc được kết quả từ máy chủ — thử tải lại trang.
         </NoteCard>

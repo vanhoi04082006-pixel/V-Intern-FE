@@ -40,7 +40,7 @@ const SIDEBAR_ITEMS: { label: string; icon: IconComponent; active: boolean }[] =
   { label: "Nhiệm vụ của tôi", icon: IconListTodo, active: false },
   { label: "Sprint", icon: IconCalendarDays, active: false },
   { label: "Dự án", icon: IconFolderKanban, active: false },
-  { label: "AI Mentor", icon: IconBot, active: false },
+  { label: "Trợ lý học tập", icon: IconBot, active: false },
   { label: "Hiệu suất", icon: IconTrendingUp, active: false },
   { label: "Cài đặt", icon: IconSettings, active: false },
 ];
@@ -51,7 +51,7 @@ const OVERVIEW_ITEMS: {
   icon: IconComponent;
 }[] = [
   {
-    title: "Dự án & Sprint",
+    title: "Dự án và tiến độ",
     text: "Theo dõi mục tiêu và công việc được giao",
     icon: IconFolderKanban,
   },
@@ -61,7 +61,7 @@ const OVERVIEW_ITEMS: {
     icon: IconListTodo,
   },
   {
-    title: "AI Mentor",
+    title: "Trợ lý học tập",
     text: "Nhận hướng dẫn tham khảo khi cần hỗ trợ",
     icon: IconBot,
   },
@@ -117,7 +117,7 @@ function DashboardPolaroid() {
             </span>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-            Đăng nhập để xem dự án, Sprint và nhiệm vụ được phân công.
+            Đăng nhập để xem dự án và công việc được giao.
           </p>
 
           <div className="mt-5 space-y-3">
@@ -296,7 +296,7 @@ export function Hero() {
               </div>
             </div>
 
-            {/* Sticky note "Đánh giá AI" — trôi nhanh hơn trang, kẹp giấy như gắn lên tường */}
+            {/* Sticky note "Nhận góp ý" — trôi nhanh hơn trang, kẹp giấy như gắn lên tường */}
             <Parallax
               speed={0.13}
               className="absolute -top-3 right-0 z-20 hidden w-[228px] sm:-top-6 sm:block md:-right-3 md:-top-24"
@@ -307,7 +307,7 @@ export function Hero() {
                   <Sparkles size={20} animateOnView aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-ink">Đánh giá AI</p>
+                  <p className="text-xs font-extrabold text-ink">Nhận góp ý</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-ink-soft">
                     Gợi ý tham khảo theo công việc
                   </p>

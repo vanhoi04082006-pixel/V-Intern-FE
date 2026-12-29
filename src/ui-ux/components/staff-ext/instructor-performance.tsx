@@ -338,7 +338,7 @@ function InternDetailPanel({ userId }: { userId: string }) {
         ) : recommendations.error ? (
           <SectionError message={recommendations.error} onRetry={recommendations.reload} />
         ) : !recommendations.data || recommendations.data.items.length === 0 ? (
-          <EmptyState icon={VLightbulb} title="Chưa có khuyến nghị" note="Snapshot khuyến nghị sẽ xuất hiện sau khi hệ thống làm mới." />
+          <EmptyState icon={VLightbulb} title="Chưa có khuyến nghị" note="Gợi ý sẽ hiển thị sau khi có kết quả cập nhật." />
         ) : (
           <ul className="space-y-2">
             {recommendations.data.items.map((rec, i) => (
@@ -362,7 +362,7 @@ function InternDetailPanel({ userId }: { userId: string }) {
             {recommendations.data.createdAt && (
               <p className="text-[0.66rem] text-[var(--ink-soft)]">
                 Cập nhật lần cuối {formatDateTimeVN(recommendations.data.createdAt)}
-                {recommendations.data.reused ? " (tái sử dụng snapshot)" : ""}
+                {recommendations.data.reused ? " (dùng kết quả gần nhất)" : ""}
               </p>
             )}
           </ul>

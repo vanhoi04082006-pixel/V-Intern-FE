@@ -91,6 +91,8 @@ const ITEM_STATUS_META: Record<string, { label: string; tone: string }> = {
 const TYPE_CODE_PATTERN = /^[a-z0-9][a-z0-9._-]{2,63}$/;
 const ITEM_CODE_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const ROLE_CODE_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
+const suggestedRoleCode = (name: string) => name.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "")
+  .replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 32);
 
 /* ------------------------------ tiện ích nhỏ ----------------------------- */
 
@@ -153,25 +155,25 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
 
 /* ================================= SCREEN ================================ */
 
-export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?: "catalogs" | "roles" } = {}) {
+export default function AdminCatalogs({ initialTab = "catalogs", rolesOnly = false }: { initialTab?: "catalogs" | "roles"; rolesOnly?: boolean } = {}) {
   const [tab, setTab] = useState(initialTab);
 
   /* ============================ TAB 1: DANH MỤC =========================== */
 
   const [typesVersion, setTypesVersion] = useState(0);
-  const typesQ = useApi(() => listCatalogTypes(1, 100), [typesVersion]);
+  const typesQ = useApi(() => rolesOnly ? Promise.resolve(null) : listCatalogTypes(1, 100), [rolesOnly, typesVersion]);
   const types = typesQ.data?.items ?? [];
 
   const [itemTypeFilter, setItemTypeFilter] = useState<string>("all");
   const [itemsVersion, setItemsVersion] = useState(0);
   const itemsQ = useApi(
     () =>
-      listCatalogItems({
+      rolesOnly ? Promise.resolve(null) : listCatalogItems({
         page: 1,
         pageSize: 100,
         typeCode: itemTypeFilter === "all" ? undefined : itemTypeFilter,
       }),
-    [itemTypeFilter, itemsVersion],
+    [itemTypeFilter, itemsVersion, rolesOnly],
   );
   const items = itemsQ.data?.items ?? [];
 
@@ -324,14 +326,13 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
   const revisions = revisionsQ.data?.items ?? [];
 
   const submitRole = async () => {
-    if (!ROLE_CODE_PATTERN.test(roleForm.code.trim())) {
-      return toast.error("Mã vai trò: bắt đầu bằng chữ thường a-z, theo sau là a-z 0-9 _, dài 2-32 ký tự.");
-    }
     if (roleForm.name.trim().length < 2) return toast.error("Tên vai trò tối thiểu 2 ký tự.");
+    const code = roleForm.code.trim() || suggestedRoleCode(roleForm.name);
+    if (!ROLE_CODE_PATTERN.test(code)) return toast.error("Nhập mã từ 2–32 ký tự, bắt đầu bằng chữ thường, trong Tùy chọn tên và mã.");
     setRoleBusy(true);
     try {
       const created = await createCareerRole({
-        code: roleForm.code.trim(),
+        code,
         name: roleForm.name.trim(),
         ...(roleForm.description.trim() ? { description: roleForm.description.trim() } : {}),
         level: roleForm.level,
@@ -421,8 +422,9 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
   return (
     <div>
       <StaffPageHeader
-        eyebrow="Quản trị · danh mục"
-        title="Danh mục & Vai trò nghề nghiệp"
+        eyebrow="Quản trị · tuyển dụng"
+        title={rolesOnly ? "Vai trò nghề nghiệp" : "Danh mục & Vai trò nghề nghiệp"}
+        sub={rolesOnly ? "Đặt tên vị trí, mô tả công việc và chọn kỹ năng cần có trước khi công bố." : undefined}
         icon={VStampTool}
         actions={
           tab === "catalogs" ? (
@@ -477,7 +479,7 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
       />
 
       {/* Tab switch */}
-      <SketchCard hover={false} className="mb-4 p-4">
+      {!rolesOnly && <SketchCard hover={false} className="mb-4 p-4">
         <ChipGroup
           ariaLabel="Chọn phân mục danh mục"
           options={[
@@ -487,7 +489,7 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
           value={tab}
           onChange={setTab}
         />
-      </SketchCard>
+      </SketchCard>}
 
       {/* ============================ TAB 1: DANH MỤC ======================== */}
       {tab === "catalogs" && (
@@ -1113,19 +1115,6 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <FieldLabel htmlFor="role-code">Mã vai trò</FieldLabel>
-              <SketchInput
-                id="role-code"
-                value={roleForm.code}
-                onChange={(e) => setRoleForm((f) => ({ ...f, code: e.target.value }))}
-                placeholder="vd: data_analyst"
-                className="font-mono"
-              />
-              <p className="mt-1 text-[0.68rem] text-[var(--ink-soft)]">
-                Bắt đầu bằng chữ thường, a-z 0-9 _, dài 2-32 ký tự.
-              </p>
-            </div>
-            <div>
               <FieldLabel htmlFor="role-name">Tên vai trò</FieldLabel>
               <SketchInput
                 id="role-name"
@@ -1173,7 +1162,7 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
             </fieldset>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <FieldLabel htmlFor="role-req">Kỹ năng bắt buộc (phẩy)</FieldLabel>
+                <FieldLabel htmlFor="role-req">Kỹ năng cần có</FieldLabel>
                 <SketchTextarea
                   id="role-req"
                   rows={2}
@@ -1184,7 +1173,7 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="role-opt">Kỹ năng thêm (phẩy)</FieldLabel>
+                <FieldLabel htmlFor="role-opt">Kỹ năng có thì tốt</FieldLabel>
                 <SketchTextarea
                   id="role-opt"
                   rows={2}
@@ -1196,8 +1185,18 @@ export default function AdminCatalogs({ initialTab = "catalogs" }: { initialTab?
               </div>
             </div>
             <p className="text-[0.68rem] text-[var(--ink-soft)]">
-              Tối đa 30 kỹ năng mỗi loại, mỗi kỹ năng 1-80 ký tự.
+              Tách từng kỹ năng bằng dấu phẩy. Ví dụ SQL, Python.
             </p>
+            <details className="rounded-lg border border-current/20 p-3">
+              <summary className="focus-ink cursor-pointer font-semibold">Tùy chọn tên và mã</summary>
+              <div className="mt-2">
+                <FieldLabel htmlFor="role-code">Mã vai trò</FieldLabel>
+                <SketchInput id="role-code" value={roleForm.code} maxLength={32}
+                  onChange={event => setRoleForm(current => ({ ...current, code: event.target.value }))}
+                  placeholder={suggestedRoleCode(roleForm.name) || "Ví dụ: data_analyst"} />
+                <p className="mt-1 text-xs text-[var(--ink-soft)]">Để trống để hệ thống tự tạo mã từ tên vai trò.</p>
+              </div>
+            </details>
           </div>
           <DialogFooter>
             <InkButton variant="ghost" size="sm" onClick={() => setRoleFormOpen(false)}>

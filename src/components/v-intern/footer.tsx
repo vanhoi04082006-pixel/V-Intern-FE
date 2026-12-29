@@ -34,7 +34,7 @@ const LINK_COLUMNS: FooterColumn[] = [
       { label: "Nền tảng V-Intern", href: "#platform" },
       { label: "Phỏng vấn AI", href: "#ai-interview" },
       { label: "Dự án thực tế", href: "#workflow" },
-      { label: "AI Mentor & Đánh giá", href: "#how-it-works" },
+      { label: "Hỗ trợ học tập và góp ý", href: "#how-it-works" },
       { label: "Chứng nhận", href: "#workflow" },
       { label: "Bảng giá", href: null },
     ],

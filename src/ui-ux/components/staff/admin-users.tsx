@@ -115,9 +115,9 @@ function BusySpinner() {
   );
 }
 
-export default function AdminUsers() {
+export default function AdminUsers({ initialRole = "all" }: { initialRole?: "all" | Role } = {}) {
   const canEdit = useApp((s) => s.user?.permissions?.includes("users.update") ?? false);
-  const [roleFilter, setRoleFilter] = useState<"all" | Role>("all");
+  const [roleFilter, setRoleFilter] = useState<"all" | Role>(initialRole);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AdminUserRow["status"]>("all");
@@ -744,8 +744,8 @@ export default function AdminUsers() {
         setEdit(null);
         setEditError(null);
       }}>
-        <DialogContent showCloseButton={!editBusy} className="max-h-[85dvh] overflow-y-auto rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] shadow-ink-4 sm:max-w-md">
-          <DialogHeader>
+        <DialogContent showCloseButton={!editBusy} className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-[14px_18px_15px_17px] border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-4 shadow-ink-4 sm:max-w-lg sm:p-6">
+          <DialogHeader className="pr-7 text-left">
             <DialogTitle className="font-extrabold text-[var(--ink)]">{edit ? "Chỉnh sửa hồ sơ" : "Hồ sơ người dùng"}</DialogTitle>
             <DialogDescription className="text-[var(--ink-soft)]">{edit ? "Cập nhật họ tên và tên đăng nhập." : "Thông tin tài khoản lấy từ máy chủ."}</DialogDescription>
           </DialogHeader>
@@ -783,8 +783,8 @@ export default function AdminUsers() {
                   {initialsOf(profileDetail.name)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-extrabold text-[var(--ink)]">{profileDetail.name}</p>
-                  <p className="truncate font-mono text-xs text-[var(--ink-soft)]">
+                    <p className="wrap-anywhere font-extrabold text-[var(--ink)]">{profileDetail.name}</p>
+                    <p className="wrap-anywhere text-xs text-[var(--ink-soft)]">
                     {profileDetail.email}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -818,7 +818,7 @@ export default function AdminUsers() {
               </div>
 
               <dl className="divide-y-2 divide-dashed divide-[color-mix(in_srgb,var(--ink)_18%,transparent)] rounded-[12px] border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5">
-                <div className="flex items-center justify-between gap-3 py-2.5">
+                <div className="grid gap-1 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-3">
                   <dt className="text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
                     Trạng thái
                   </dt>
@@ -826,11 +826,11 @@ export default function AdminUsers() {
                     {STATUS_LABELS[profileDetail.status]}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
+                <div className="grid gap-1 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-3">
                   <dt className="text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">
                     Tên đăng nhập
                   </dt>
-                  <dd className="truncate font-mono text-sm font-semibold text-[var(--ink)]">
+                  <dd className="wrap-anywhere font-mono text-sm font-semibold text-[var(--ink)] sm:text-right">
                     {profileDetail.username || "—"}
                   </dd>
                 </div>
@@ -854,7 +854,7 @@ export default function AdminUsers() {
                 </div>
               </dl>
 
-              <DialogFooter>
+              <DialogFooter className="flex-wrap">
                 {canEdit && profileDetail.status !== "deleted" && <InkButton type="button" variant="outline" size="sm" onClick={() => setEdit({ displayName: profileDetail.name, username: profileDetail.username })}>Chỉnh sửa hồ sơ</InkButton>}
                 {profileDetail.status !== "deleted" && <InkButton
                   variant={profileDetail.status === "locked" ? "outline" : "royal"}

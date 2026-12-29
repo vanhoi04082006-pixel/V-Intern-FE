@@ -1,5 +1,7 @@
 "use client";
 
+import { SystemPageIcon } from "@/ui-ux/components/icons/system-icons";
+
 /* =====================================================================
  * STUDENT SPRINT — "Sprint Board": kanban cá nhân 4 cột kéo–thả bằng
  * @dnd-kit/core, có nút mũi tên thay thế cho bàn phím + bảng tóm tắt.
@@ -150,7 +152,8 @@ export default function StudentSprint() {
   return (
     <div className="space-y-5">
       <ActionError message={action.error} />
-      <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <header className="nb-rise flex items-start gap-3.5">
+        <SystemPageIcon name="sprints" />
         <div className="min-w-0">
           <Eyebrow>SPRINT BOARD · BÀN CÁ NHÂN 4 CỘT</Eyebrow>
           <h1 className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-2xl font-extrabold leading-tight text-[var(--ink)]">
@@ -459,7 +462,7 @@ function SummaryPanel({ tasks, done, total, sprintName }: { tasks: Task[]; done:
       </section>
 
       <section
-        aria-label="Mẹo từ AI Mentor"
+        aria-label="Gợi ý học tập"
         className="sketch-card flex items-start gap-3 border-[var(--royal)] p-5"
       >
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px_11px_9px_11px] border-2 border-[var(--ink)] bg-[var(--royal)] text-white dark:text-[#101018]">

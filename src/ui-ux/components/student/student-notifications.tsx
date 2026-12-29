@@ -58,6 +58,7 @@ function NotifRow({
   const outcome = notificationOutcome(n.type);
   const tone = outcome === 'needs_changes' ? 'red' : outcome === 'approved' ? 'green' : notifToneFor(n.category);
   const unread = !read;
+  const isRework = outcome === "needs_changes";
   const linked = !!route;
   const invitation = githubInvitationHref(n.linkUrl);
   return (
@@ -73,11 +74,12 @@ function NotifRow({
         role={linked ? "link" : undefined}
         tabIndex={linked ? 0 : undefined}
         aria-label={linked ? `${n.title} — mở trang liên quan` : undefined}
+        style={isRework ? { borderInlineStart: "4px solid var(--danger)" } : undefined}
         className={cn(
           "sketch-border-thin rounded-[10px] p-3.5 pl-4 pr-12 shadow-ink-2 transition-all duration-150 hover:-translate-y-0.5",
           linked &&
             "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-          outcome === 'needs_changes' ? 'border-l-4 border-l-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_7%,var(--paper-raised))]' : unread
+          isRework ? "bg-[color-mix(in_srgb,var(--danger)_7%,var(--paper-raised))]" : unread
             ? "border-l-4 border-l-[var(--royal)] bg-[var(--blue-mist)]/60"
             : "bg-[var(--paper-raised)] opacity-75",
         )}

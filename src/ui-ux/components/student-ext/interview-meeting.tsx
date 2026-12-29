@@ -18,6 +18,7 @@ export interface MeetingQuestion { id: string; kind: MeetingQuestionKind; text: 
 interface Props {
   cameraStream?: MediaStream | null;
   suspended?: boolean;
+  onDevicePermission?: () => () => void;
   speechMode?: 'browser' | 'server'; messages?: MeetingMessage[];
   sessionId: string; live: boolean; disabled: boolean; question: MeetingQuestion | null;
   onConfirm(turn: MeetingDraft, text: string): Promise<boolean>;
@@ -29,7 +30,7 @@ const statusText = (status: MeetingSnapshot['effectiveStatus']) => status === 'a
   : status === 'paused' ? 'Meeting tạm dừng' : status === 'not_joined' || status === 'left' ? 'Chưa tham gia meeting' : 'Phiên phỏng vấn đã đóng';
 
 /** Same SQL interview and timer as chat. Opening this view never enables a device. */
-export function InterviewMeeting({ sessionId, live, disabled, suspended = false, question, onConfirm, onClarify, speechMode = 'browser', messages = [], cameraStream }: Props) {
+export function InterviewMeeting({ sessionId, live, disabled, suspended = false, question, onConfirm, onClarify, speechMode = 'browser', messages = [], cameraStream, onDevicePermission }: Props) {
   const [snapshot, setSnapshot] = useState<MeetingSnapshot | null>(null), [capabilities, setCapabilities] = useState<SpeechCapabilities | null>(null);
   const [edit, setEdit] = useState<{ key: string; text: string } | null>(null);
   const [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
@@ -38,7 +39,6 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
   const [audioStarted, setAudioStarted] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const spokenQuestion = useRef<string | null>(null);
-  const sendOnMicStop = useRef<string | null>(null);
   const key = draftKey(sessionId, question);
   const room = snapshot?.meeting;
   const turn = snapshot?.currentTurn;
@@ -46,7 +46,8 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
     && turn.generation === room.turnGeneration && turn.questionId.toLowerCase() === question.id.toLowerCase()
     && turn.kind === question.kind ? turn : null;
   const editKey = `${key}:${room?.version ?? 0}:${savedDraft?.id ?? ''}`;
-  const text = edit?.key === editKey ? edit.text : savedDraft?.transcript ?? '';
+  const currentEdit = edit?.key === editKey ? edit : null;
+  const text = currentEdit?.text ?? savedDraft?.transcript ?? '';
   const setText = (text: string) => setEdit({ key: editKey, text });
   const mounted = useRef(false), inFlight = useRef(false);
   const requestSequence = useRef(0);
@@ -97,15 +98,10 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
   const serverMedia = useMeetingMedia({ sessionId, active: speechMode === 'server' && active && policyKnown && !disabled, question,
     roomVersion: snapshot?.meeting?.version ?? 0, generation: snapshot?.meeting?.turnGeneration ?? 0,
     canTranscribe: capabilities?.stt.available === true, canSpeak: capabilities?.tts.available === true, refresh,
-    onError: e => setError(errorMessage(e)) });
+    onDevicePermission, onError: e => setError(errorMessage(e)) });
   const browserMedia = useBrowserMeetingMedia({ sessionId, active: speechMode === 'browser' && active && policyKnown && !disabled && !busy,
-    question, roomVersion: room?.version ?? 0, onError: setSpeechError,
-    onTranscript: value => {
-      setText(value);
-      const shouldSend = sendOnMicStop.current === editKey;
-      sendOnMicStop.current = null;
-      if (shouldSend) void run(() => sendAnswer(value));
-    } });
+    question, roomVersion: room?.version ?? 0, onDevicePermission, onError: setSpeechError,
+    onTranscript: setText });
   const media = serverMedia;
   const readIdentity = question ? `${key}:${room?.version ?? 0}:${question.clarification ?? question.text}` : '';
   const { canSpeak, canRecognize, voices, listen, record } = browserMedia;
@@ -132,7 +128,6 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
   const command = (action: 'join' | 'pause' | 'resume' | 'leave') => run(async () => {
     if (!snapshot) return;
     if (action === 'pause' || action === 'leave') {
-      sendOnMicStop.current = null;
       media.cancel();
       browserMedia.cancel();
       if (action === 'leave') { setAudioStarted(false); setConsent(false); }
@@ -151,10 +146,11 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
   };
   const confirm = () => run(() => sendAnswer(text));
   const blocked = busy || disabled;
+  const editingBlocked = blocked || browserMedia.phase !== 'idle';
   const visibleError = error ?? connectionError;
   return <section aria-label="Phòng meeting phỏng vấn" className="space-y-4 rounded-2xl border-2 border-[var(--ink)] bg-[var(--paper-raised)] p-4 shadow-ink-2 sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-extrabold">Meeting với người phỏng vấn AI</h2><p role="status" className="text-sm text-[var(--ink-soft)]">{snapshot ? statusText(snapshot.effectiveStatus) : 'Đang tải trạng thái meeting…'}</p></div>
+      <div><h2 className="text-lg font-extrabold">Phòng phỏng vấn trực tuyến</h2><p role="status" className="text-sm text-[var(--ink-soft)]">{snapshot ? statusText(snapshot.effectiveStatus) : 'Đang mở phòng phỏng vấn…'}</p></div>
       {snapshot?.meeting && snapshot.meeting.status !== 'left' && <div className="flex flex-wrap gap-2">
         <InkButton size="sm" variant="outline" disabled={blocked || !live} onClick={() => { void command(snapshot.meeting?.status === 'paused' ? 'resume' : 'pause'); }}>{snapshot.meeting.status === 'paused' ? 'Tiếp tục meeting' : 'Tạm dừng meeting'}</InkButton>
         <InkButton size="sm" variant="ghost" disabled={busy} onClick={() => { void command('leave'); }}>Rời meeting</InkButton>
@@ -167,7 +163,7 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
     {snapshot?.enabled === false && <p className="rounded-xl border border-[var(--ink)] p-3 text-sm">Meeting chưa được bật trên hệ thống. Bạn có thể tiếp tục phỏng vấn bằng chat.</p>}
     {snapshot?.enabled && !policyKnown && <p role="alert">Chính sách meeting đã thay đổi. Hãy tiếp tục bằng văn bản hoặc liên hệ quản trị viên.</p>}
     {snapshot?.enabled && policyKnown && (!snapshot.meeting || snapshot.meeting.status === 'left') && <div className="space-y-3 rounded-xl border border-[var(--ink)] bg-[var(--paper)] p-3 text-sm">
-      {speechMode === 'browser' ? <p>AI tự đọc câu hỏi. Bật mic khi bạn sẵn sàng trả lời. Trình duyệt có thể xử lý âm thanh trực tuyến.</p>
+      {speechMode === 'browser' ? <p>Câu hỏi sẽ được đọc thành tiếng. Bật mic khi bạn sẵn sàng trả lời. Trình duyệt có thể xử lý âm thanh trực tuyến.</p>
         : <><p>Giọng nói được gửi đến dịch vụ nhận dạng do hệ thống cấu hình để tạo bản chép lời. Máy chủ không lưu bản âm thanh.</p>
           <p>Microphone chỉ bật khi bạn bấm Thu âm. Câu trả lời được gửi sau khi bạn xác nhận.</p></>}
       <label className="flex items-start gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý chính sách xử lý âm thanh của meeting.</label>
@@ -178,7 +174,7 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
       {cameraStream ? <InterviewCameraPreview stream={cameraStream} /> : cameraStream === undefined &&
         <MeetingCamera stage active={active && policyKnown && !suspended} onError={e => setError(errorMessage(e))} />}
       <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-xl border border-[var(--ink)] bg-[var(--paper-raised)] p-3 shadow-ink-2">
-        <VBot size={22} /><span className="text-xs font-bold">{browserMedia.phase === 'playing' ? 'AI đang nói' : 'Người phỏng vấn AI'}</span>
+        <VBot size={22} /><span className="text-xs font-bold">{browserMedia.phase === 'playing' ? 'Đang đọc câu hỏi' : 'Người phỏng vấn ảo'}</span>
       </div>
     </div> : <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
       <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-xl border border-[var(--ink)] bg-[var(--paper)] p-5 text-center">
@@ -197,34 +193,32 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
       </div>}
       {active && audioStarted && !speechError && (browserMedia.phase !== 'idle' || busy) &&
         <p role="status" className="text-xs text-[var(--ink-soft)]">{busy ? 'Đang gửi câu trả lời…' :
-          browserMedia.phase === 'playing' ? 'AI đang nói…' : browserMedia.phase === 'permission' ? 'Đang mở mic…' :
+          browserMedia.phase === 'playing' ? 'Đang đọc câu hỏi…' : browserMedia.phase === 'permission' ? 'Đang mở mic…' :
             browserMedia.phase === 'recording' ? 'Đang nghe bạn…' : 'Đang chuyển thành chữ…'}</p>}
       {active && policyKnown && question && audioStarted && canRecognize && !savedDraft &&
         <InkButton size="sm" variant="outline" disabled={blocked || (browserMedia.phase !== 'idle' && browserMedia.phase !== 'recording') || !!text.trim()}
           onClick={() => {
-            if (browserMedia.phase === 'recording') {
-              sendOnMicStop.current = editKey;
-              browserMedia.finish();
-            } else {
-              sendOnMicStop.current = null;
+            if (browserMedia.phase === 'recording') browserMedia.finish();
+            else {
               setSpeechError(null);
               record(true, 'vi-VN', true);
             }
-          }}>{browserMedia.phase === 'recording' ? 'Dừng mic và gửi' : speechError ? 'Thử lại mic' : 'Bật mic'}</InkButton>}
-      {active && policyKnown && question && (text.trim() || speechError || error || savedDraft || (audioStarted && !canRecognize)) && <form className="space-y-2" onSubmit={event => {
-        event.preventDefault(); void confirm();
+          }}>{browserMedia.phase === 'recording' ? 'Dừng mic' : speechError ? 'Thử lại mic' : 'Bật mic'}</InkButton>}
+      {active && policyKnown && question && (currentEdit || speechError || error || savedDraft || (audioStarted && !canRecognize)) && <form className="space-y-2" onSubmit={event => {
+        event.preventDefault();
+        if (!editingBlocked) void confirm();
       }}>
         {speechError && <p role="status" className="text-xs text-[var(--ink-soft)]">{!canRecognize ? 'Trình duyệt chưa hỗ trợ mic. Hãy nhập câu trả lời.' : 'Giọng nói bị gián đoạn. Bạn có thể nhập câu trả lời.'}</p>}
-        <label className="sr-only" htmlFor="meeting-fallback">Nhập câu trả lời</label>
+        <label className="block text-sm font-medium" htmlFor="meeting-fallback">Kiểm tra và chỉnh sửa câu trả lời</label>
         <div className="flex flex-col items-stretch gap-2">
           <textarea id="meeting-fallback" rows={5} maxLength={5000} placeholder="Nhập câu trả lời…" value={text}
-            disabled={blocked} onChange={event => setText(event.target.value)} className="min-h-32 w-full resize-y rounded-lg border bg-[var(--paper-raised)] p-3 text-base" />
-          <InkButton type="submit" size="sm" className="self-end" disabled={blocked || !text.trim()}>Gửi</InkButton>
+            disabled={editingBlocked} onChange={event => setText(event.target.value)} className="min-h-32 w-full resize-y rounded-lg border bg-[var(--paper-raised)] p-3 text-base" />
+          <InkButton type="submit" size="sm" className="self-end" disabled={editingBlocked || !text.trim()}>Gửi câu trả lời</InkButton>
         </div>
       </form>}
     </> : <>
     {question?.clarification && <section aria-label="Phần làm rõ câu hỏi" className="rounded-xl border border-[var(--ink)] bg-[var(--paper)] p-3 text-sm">
-      <p className="font-semibold">AI làm rõ câu hỏi</p>
+      <p className="font-semibold">Giải thích câu hỏi</p>
       <p className="mt-1 whitespace-pre-wrap">{question.clarification}</p>
     </section>}
     {active && policyKnown && question?.kind === 'main' && !question.clarification && onClarify &&
@@ -238,7 +232,7 @@ export function InterviewMeeting({ sessionId, live, disabled, suspended = false,
     </div>
     {media.phase !== 'idle' && <p role="status" className="text-sm text-[var(--royal)]">{media.phase === 'permission' ? 'Đang xin quyền microphone…'
       : media.phase === 'recording' ? `Đang thu âm: ${media.recordedSeconds}/180 giây` : media.phase === 'transcribing' ? 'Đang chép lời — chưa gửi câu trả lời…'
-      : media.phase === 'loading_audio' ? 'Đang chuẩn bị giọng đọc…' : media.phase === 'playing' ? 'AI đang đọc câu hỏi' : 'Trình duyệt yêu cầu bạn bấm để phát âm thanh.'}</p>}
+      : media.phase === 'loading_audio' ? 'Đang chuẩn bị giọng đọc…' : media.phase === 'playing' ? 'Đang đọc câu hỏi' : 'Trình duyệt yêu cầu bạn bấm để phát âm thanh.'}</p>}
     {active && capabilities?.stt.available && <p className="text-xs text-[var(--ink-soft)]">Tối đa 180 giây mỗi lượt thu; hết giới hạn sẽ tự dừng và chép lời. Hãy kiểm tra nội dung trước khi xác nhận gửi.</p>}
     {active && !capabilities && <p role="status" className="text-sm text-[var(--ink-soft)]">Đang kiểm tra dịch vụ giọng nói. Bạn có thể nhập câu trả lời ngay.</p>}
     {active && capabilities && (!capabilities.stt.available || !capabilities.tts.available) && <p className="text-sm text-[var(--ink-soft)]">

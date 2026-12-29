@@ -57,7 +57,8 @@ describe("Admin root route", () => {
   it("renders exact backend aggregates from GET /dashboard/admin", async () => {
     render(<AdminOverview />);
     expect(await screen.findAllByText("17")).not.toHaveLength(0);
-    for (const value of ["4", "9", "2", "5"]) expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+    for (const value of ["4", "9", "2"]) expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Chạy AI hôm nay")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Trang quản trị" })).toBeInTheDocument();
     expect(dashboard.getAdminDashboard).toHaveBeenCalledWith(expect.any(AbortSignal));
     expect(screen.queryByText("1.266")).not.toBeInTheDocument();
@@ -89,7 +90,7 @@ describe("Admin root route", () => {
   it("keeps a genuine empty database at zero", async () => {
     dashboard.getAdminDashboard.mockResolvedValue(emptySnapshot());
     render(<AdminOverview />);
-    await waitFor(() => expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(5));
+    await waitFor(() => expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(4));
     expect(screen.queryByText("1.096")).not.toBeInTheDocument();
     expect(screen.queryByText("Tài khoản chờ duyệt")).not.toBeInTheDocument();
   });

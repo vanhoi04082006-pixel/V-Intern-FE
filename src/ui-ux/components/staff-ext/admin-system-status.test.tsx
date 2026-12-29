@@ -78,7 +78,7 @@ it.each([
 });
 
 it('distinguishes OAuth configuration from the admin connection and shared account', async () => {
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   expect(await screen.findByText('Chưa liên kết')).toBeVisible();
   expect(screen.getByText('Chưa chọn tài khoản')).toBeVisible();
   await userEvent.setup().click(screen.getByRole('button', { name: 'Quản lý kết nối GitHub' }));
@@ -87,14 +87,14 @@ it('distinguishes OAuth configuration from the admin connection and shared accou
 
 it('shows a failed account lookup as unknown instead of claiming disconnected or healthy', async () => {
   api.getGithubStatus.mockRejectedValue(new Error('QA unavailable'));
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   expect(await screen.findByText(/Không tải được trạng thái liên kết GitHub/)).toBeVisible();
   expect(screen.queryByText('Chưa liên kết')).not.toBeInTheDocument();
 });
 
 it('shows the retry in progress and then the recovered GitHub state', async () => {
   api.getGithubStatus.mockRejectedValueOnce(new Error('QA unavailable'));
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   await screen.findByText(/Không tải được trạng thái liên kết GitHub/);
   let resolve!: (value: object) => void;
   api.getGithubStatus.mockImplementationOnce(() => new Promise<object>(done => { resolve = done; }));
@@ -105,7 +105,7 @@ it('shows the retry in progress and then the recovered GitHub state', async () =
 });
 
 it('does not claim webhook delivery or expose an untranslated runner probe status', async () => {
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   await screen.findByText('Tích hợp bên ngoài');
   expect(screen.queryByText('Nhận sự kiện đẩy từ GitHub.')).not.toBeInTheDocument();
   expect(screen.queryByText(/not_probed/)).not.toBeInTheDocument();
@@ -114,29 +114,30 @@ it('does not claim webhook delivery or expose an untranslated runner probe statu
 
 it('shows the verified runner connection instead of hardcoding not checked', async () => {
   status.integrations.runner.connectivity='reachable';
-  render(<AdminSystem />);
-  const card=within(await screen.findByRole('region',{name:'Runner chấm bài'}));
+  render(<AdminSystem initialTab="infra" />);
+  const card=within(await screen.findByRole('region',{name:'Máy chấm bài'}));
   expect(card.getByText('Kết nối và xác thực thành công')).toBeVisible();
   expect(card.queryByText('Chưa kiểm tra kết nối')).not.toBeInTheDocument();
   expect(card.getByText(/Kết quả chấm được xác minh riêng/)).toBeVisible();
 });
 
 it.each([
-  ['unreachable','Không kết nối được runner'],
-  ['authentication_failed','Lỗi xác thực runner'],
-  ['invalid_configuration','Địa chỉ runner không hợp lệ'],
+  ['unreachable','Không kết nối được máy chấm'],
+  ['authentication_failed','Lỗi xác thực máy chấm'],
+  ['invalid_configuration','Địa chỉ máy chấm không hợp lệ'],
 ])('shows a verified connection failure without claiming ready: %s', async (connectivity,label) => {
   status.integrations.runner.connectivity=connectivity;
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   expect(await screen.findByText(label)).toBeVisible();
   expect(screen.queryByText('Kết nối và xác thực thành công')).not.toBeInTheDocument();
 });
 
 it('explains that a missing webhook disables automatic events rather than direct grading', async () => {
   status.integrations.webhook.configured=false;
-  render(<AdminSystem />);
-  const card=within(await screen.findByRole('region',{name:'Webhook'}));
+  render(<AdminSystem initialTab="infra" />);
+  const card=within(await screen.findByRole('region',{name:'Nhận cập nhật từ GitHub'}));
   expect(card.getByText('Chưa thiết lập')).toBeVisible();
+  expect(card.getByRole('button',{name:'Cập nhật trạng thái'})).toBeVisible();
   expect(card.getByText(/Vẫn có thể nộp URL GitHub và yêu cầu đánh giá trực tiếp/)).toBeVisible();
 });
 
@@ -145,12 +146,12 @@ it.each([
   { sealedSuites: 2, suiteConfigValid: false, label: 'Lỗi cấu hình chấm' },
 ])('does not mark runner credentials alone ready: $label', async ({ sealedSuites, suiteConfigValid, label }) => {
   Object.assign(status.integrations.runner, { sealedSuites, suiteConfigValid });
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   expect(await screen.findByText(label)).toBeVisible();
 });
 
 it('refreshes the personal and shared GitHub state with the system reload', async () => {
-  render(<AdminSystem />);
+  render(<AdminSystem initialTab="infra" />);
   await screen.findByText('Chưa liên kết');
   api.getGithubStatus.mockResolvedValue({ configured: true, connected: true, reconnectRequired: false, canCreatePublicRepo: true, login: 'qa-owner' });
   api.getRepositoryAccount.mockResolvedValue({ configured: true, connected: true, ready: true, login: 'qa-owner' });

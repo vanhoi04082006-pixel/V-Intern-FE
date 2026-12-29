@@ -119,7 +119,7 @@ it('shows a real paused room and keeps media and confirmation disabled until an 
   expect(screen.queryByRole('button', { name: 'Xác nhận và gửi câu trả lời' })).not.toBeInTheDocument(); expect(getUserMedia).not.toHaveBeenCalled();
 });
 it('requests clarification from the meeting and shows the saved explanation above the answer', async () => {
-  const onClarify = vi.fn(async (_request: string) => true);
+  const onClarify = vi.fn<(request: string) => Promise<boolean>>(async () => true);
   const question = { id: qid, kind: 'main' as const, text: 'Mô tả transaction trong SQL.' };
   const { rerender } = render(<InterviewMeeting sessionId={id} live question={question} disabled={false} onConfirm={confirm} onClarify={onClarify} />);
   const ask = await screen.findByRole('button', { name: 'Xin làm rõ câu hỏi' });

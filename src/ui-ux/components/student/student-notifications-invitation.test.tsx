@@ -15,7 +15,7 @@ it('keeps an AI rejection red even after the notification has been read', async 
   render(<StudentNotifications />);
   const badge = await screen.findByText('Cần sửa và nộp lại');
   expect(badge.closest('[data-outcome]')).toHaveClass('text-[var(--danger)]');
-  expect(badge.closest('article')).toHaveClass('border-l-[var(--danger)]');
+  expect(badge.closest('article')?.style.borderInlineStart).toBe('4px solid var(--danger)');
   expect(screen.getByText(/Sửa quyền truy cập/)).toHaveClass('whitespace-pre-wrap');
 });
 it.each([undefined, null, '', 'https://evil.test/github/invitation?session=34172ab8-2c10-4bfe-b221-0b566cefe8b1', '//evil.test', 'javascript:alert(1)', '/github/invitation?session=bad', '/github/invitation?session=34172ab8-2c10-4bfe-b221-0b566cefe8b1&next=https://evil.test'])('does not turn an unsafe notification target into a link (%s)', value => {

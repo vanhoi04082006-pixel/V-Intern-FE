@@ -24,6 +24,7 @@ export interface AssignmentResource {
 }
 export interface InternWorkspace {
   hasAssignmentHistory?: boolean;
+  orientationPending?: boolean;
   status: (typeof WORKSPACE_STATUSES)[number];
   assignment: {
     id: string;
@@ -77,6 +78,7 @@ export function parseWorkspace(value: unknown): InternWorkspace {
   const result: InternWorkspace = {
     status: p.oneOf(v.status, WORKSPACE_STATUSES),
     hasAssignmentHistory: v.hasAssignmentHistory === undefined ? false : p.boolean(v.hasAssignmentHistory),
+    ...(v.orientationPending === undefined ? {} : { orientationPending: p.boolean(v.orientationPending) }),
     assignment: p.nullable(v.assignment, (x) => {
       const a = p.record(x);
       return {

@@ -11,6 +11,7 @@ import { downloadRoundApplicationCv, getRoundApplication, saveBlobAs } from '@/u
 import { getRecruitmentCandidate, recruitmentResultFromRaw, searchRecruitmentCandidates } from '@/ui-ux/lib/api/recruitment-interview';
 import { useApp } from '@/ui-ux/lib/store';
 import { InterviewVideoReview } from './interview-video-review';
+import { StaffPageHeader } from '@/ui-ux/components/staff/staff-kit';
 
 const profileLabels: Record<string, string> = {
   not_started: 'Chưa bắt đầu', role_selected: 'Đã chọn vai trò', interview_in_progress: 'Đang phỏng vấn',
@@ -30,7 +31,7 @@ export function RecruitmentCandidateList() {
   const result = useResource(useCallback(signal => searchRecruitmentCandidates(page, pageSize, search, signal), [page, search]));
   return <div className="space-y-4">
     {canManageRounds && <a className="text-sm underline" href={`/#/${role}/recruitment`}>Vòng tuyển dụng</a>}
-    <h1 className="text-2xl font-extrabold">Hồ sơ phỏng vấn</h1>
+    <StaffPageHeader eyebrow="Tuyển dụng" title="Hồ sơ phỏng vấn" sub="Tìm ứng viên để xem hồ sơ, hội thoại, bản ghi và kết quả phỏng vấn." />
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(input.trim()); }}>
       <label className="grid gap-1 text-sm">Tên hoặc email ứng viên
         <input value={input} maxLength={100} onChange={event => setInput(event.target.value)} type="search"
@@ -70,7 +71,7 @@ export function RecruitmentCandidateRecord({ id }: { id: string }) {
 
   return <div className="space-y-4">
     <a className="text-sm underline" href={`/#/${role}/recruitment/candidates`}>Danh sách hồ sơ phỏng vấn</a>
-    <h1 className="text-2xl font-extrabold">Hồ sơ ứng viên</h1>
+    <StaffPageHeader eyebrow="Tuyển dụng" title="Hồ sơ ứng viên" />
     {state.error ? <ErrorState title="Không tải được hồ sơ ứng viên" error={state.error} onRetry={state.reload} /> :
       !candidate ? <LoadingState /> : <>
         <SketchCard hover={false} className="space-y-2 p-4">
@@ -138,7 +139,7 @@ export function RecruitmentApplicationRecord({ roundId, id, canReviewInterviews 
 
   return <div className="space-y-4">
     <a className="text-sm underline" href={`/#/${role}/recruitment/round/${encodeURIComponent(roundId)}`}>Về chi tiết đợt tuyển</a>
-    <h1 className="text-2xl font-extrabold">Hồ sơ ứng viên</h1>
+    <StaffPageHeader eyebrow="Tuyển dụng" title="Hồ sơ ứng viên" />
     {state.error ? <ErrorState title="Không tải được hồ sơ ứng viên" error={state.error} onRetry={state.reload} /> :
       !app ? <LoadingState /> : <>
         <SketchCard hover={false} className="space-y-3 p-4">

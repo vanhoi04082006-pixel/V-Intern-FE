@@ -12,15 +12,15 @@ beforeEach(() => {
   api.getDomainWorkerHistory.mockResolvedValue({ total: 0, page: 1, pageSize: 10, items: [] });
 });
 it('shows measured availability, unknown counters and unsupported queues, and pages/searches through the Backend', async () => {
-  render(<DomainWorkerOperations />); expect(await screen.findByText('Chưa đo tick đang chạy')).toBeInTheDocument(); expect(screen.getByText('Giới hạn toàn hệ thống: Chưa đặt')).toBeInTheDocument();
-  expect(screen.getByText('Chưa tích hợp điều khiển queue')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Tạm dừng queue mail' })).not.toBeInTheDocument();
+  render(<DomainWorkerOperations />); expect(await screen.findByText('Chưa có số liệu')).toBeInTheDocument(); expect(screen.getByText('Giới hạn toàn hệ thống: Chưa đặt')).toBeInTheDocument();
+  expect(screen.getByText('Điều khiển trên máy chủ')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Tạm dừng hàng đợi · Gửi email' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Trang worker tiếp' })); await waitFor(() => expect(api.getDomainWorkers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal)));
   fireEvent.change(screen.getByLabelText('Tìm worker / process ID'), { target: { value: id } }); fireEvent.click(screen.getByRole('button', { name: 'Lọc worker' }));
   await waitFor(() => expect(api.getDomainWorkers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, search: id }), expect.any(AbortSignal)));
 });
 it('requires explicit confirmation and reuses the same command identity after an unknown HTTP outcome', async () => {
   api.changeDomainWorkers.mockRejectedValueOnce(new Error('Kết nối bị ngắt')).mockResolvedValueOnce({ queue: 'cv', version: 3 });
-  render(<DomainWorkerOperations />); fireEvent.click(await screen.findByRole('button', { name: 'Tạm dừng queue cv' })); expect(api.changeDomainWorkers).not.toHaveBeenCalled();
+  render(<DomainWorkerOperations />); fireEvent.click(await screen.findByRole('button', { name: 'Tạm dừng hàng đợi · Xử lý CV' })); expect(api.changeDomainWorkers).not.toHaveBeenCalled();
   const region = screen.getByRole('region', { name: 'Xác nhận điều khiển worker' }); fireEvent.click(within(region).getByRole('button', { name: 'Xác nhận điều khiển' }));
   expect(await within(region).findByRole('alert')).toHaveTextContent('Kết nối bị ngắt'); const first = api.changeDomainWorkers.mock.calls[0][0];
   expect(first).toEqual({ queue: 'cv', action: 'pause', version: 2, requestId: expect.any(String) });
@@ -35,7 +35,7 @@ it('uses the selected worker version and a bounded nullable global limit', async
 });
 it('shows mail controls only from actual Backend capability and never fabricates a global mail concurrency override',async()=>{
   const result=data();result.queues[1].managed=true;api.getDomainWorkers.mockResolvedValue(result);api.changeDomainWorkers.mockResolvedValue({queue:'mail',version:1});
-  render(<DomainWorkerOperations/>);fireEvent.click(await screen.findByRole('button',{name:'Tạm dừng queue mail'}));expect(api.changeDomainWorkers).not.toHaveBeenCalled();
+  render(<DomainWorkerOperations/>);fireEvent.click(await screen.findByRole('button',{name:'Tạm dừng hàng đợi · Gửi email'}));expect(api.changeDomainWorkers).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Xác nhận điều khiển'}));await waitFor(()=>expect(api.changeDomainWorkers).toHaveBeenCalledWith({action:'pause',queue:'mail',version:0,requestId:expect.any(String)}));
   expect(screen.getAllByRole('spinbutton')).toHaveLength(1); // Only CV implements the global lease limit.
 });

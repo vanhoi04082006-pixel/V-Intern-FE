@@ -7,6 +7,7 @@ import type { MeetingQuestion } from './interview-meeting';
 interface Options {
   sessionId: string; active: boolean; question: MeetingQuestion | null; roomVersion: number; generation: number;
   canTranscribe: boolean; canSpeak: boolean; refresh(signal?: AbortSignal): Promise<MeetingSnapshot>; onError(error: unknown): void;
+  onDevicePermission?: () => () => void;
 }
 type Phase = 'idle' | 'permission' | 'recording' | 'transcribing' | 'loading_audio' | 'playing' | 'playback_blocked';
 const mediaKey = (o: Options) => `${o.sessionId}:${o.question?.id ?? ''}:${o.question?.kind ?? ''}:${o.roomVersion}:${o.active}`;
@@ -54,6 +55,7 @@ export function useMeetingMedia(options: Options) {
     const o = latest.current;
     if (occupied.current || !o.active || !o.question || !o.canTranscribe) return;
     occupied.current = true; const c = new AbortController(); controller.current = c; setRecordedSeconds(0); setPhase('permission');
+    const finishPermission = o.onDevicePermission?.();
     try {
       const handle = await startAnswerCapture({ signal: c.signal,
         onSamples: samples => { if (own(c)) setRecordedSeconds(Math.floor(samples / 16000)); },
@@ -61,6 +63,7 @@ export function useMeetingMedia(options: Options) {
       if (!own(c)) { handle.cancel(); return; }
       capture.current = handle; setPhase('recording');
     } catch (e) { error(c, e); }
+    finally { finishPermission?.(); }
   };
   const playDownloaded = async () => {
     const p = playback.current, c = controller.current;

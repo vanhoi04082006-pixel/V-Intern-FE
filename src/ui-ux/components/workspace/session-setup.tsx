@@ -19,10 +19,10 @@ const transitions: Record<string, string> = {
   active: "Bắt đầu phiên", ending: "Chuyển sang tổng kết", completed: "Hoàn thành phiên", cancelled: "Hủy phiên",
 };
 
-export function SessionSetup({ id, role, permissions }: { id: string; role: "admin" | "instructor"; permissions: string[] }) {
+export function SessionSetup({ id, role, permissions, section }: { id: string; role: "admin" | "instructor"; permissions: string[]; section?: "overview" | "people" | "sprints" }) {
   const detail = useApi(() => getSessionDetail(id), [id]);
   const [page, setPage] = useState(1);
-  const sprints = useApi(() => listSprints({ sessionId: id, page, pageSize: 10 }), [id, page]);
+  const sprints = useApi(() => !section || section === "sprints" ? listSprints({ sessionId: id, page, pageSize: 10 }) : Promise.resolve(null), [id, page, section]);
   const [target, setTarget] = useState("");
   const [planOpen, setPlanOpen] = useState(false);
   const [sprintOpen, setSprintOpen] = useState(false);
@@ -31,15 +31,15 @@ export function SessionSetup({ id, role, permissions }: { id: string; role: "adm
   const projectId = data?.overview.project?.id;
   const available = data && permissions.includes("sessions.manage") ? sessionTransitions(data.status) : [];
   return <div className="space-y-5">
-    <StaffPageHeader eyebrow={data?.code ?? "Tổ chức thực tập"} title={data?.name ?? "Thiết lập phiên"} sub={data && (statuses[data.status] ?? data.status)}
-      actions={<InkLink href={`/${role}/sessions`}>Danh sách phiên</InkLink>} />
+    {!section && <StaffPageHeader eyebrow={data?.code ?? "Tổ chức thực tập"} title={data?.name ?? "Thiết lập phiên"} sub={data && (statuses[data.status] ?? data.status)}
+      actions={<InkLink href={`/${role}/sessions`}>Danh sách phiên</InkLink>} />}
     {detail.loading ? <PencilLines rows={3} /> : detail.error ? <SectionError message={detail.error} onRetry={detail.reload} /> : data && <>
-      <SketchCard hover={false} className="space-y-3 p-5">
+      {(!section || section === "overview") && <SketchCard hover={false} className="space-y-3 p-5">
         <h2 className="font-extrabold">{data.overview.project?.name ?? "Chưa gắn dự án"}</h2>
         {data.description && <p className="whitespace-pre-wrap">{data.description}</p>}
         <p>{data.overview.memberCount} thành viên · {data.overview.taskDone}/{data.overview.taskTotal} nhiệm vụ hoàn thành</p>
         <div className="flex flex-wrap gap-2">
-          <InkLink href={`/#/${role}/manage-session/${id}`}>Thành viên, mốc & GitHub</InkLink>
+          {!section && <InkLink href={`/#/${role}/manage-session/${id}`}>Thành viên, mốc & GitHub</InkLink>}
           {available.map(status => <InkButton key={status} variant="outline" disabled={action.busy} onClick={() => setTarget(status)}>{transitions[status]}</InkButton>)}
         </div>
         {target && <div className="flex flex-wrap items-center gap-2">
@@ -48,12 +48,13 @@ export function SessionSetup({ id, role, permissions }: { id: string; role: "adm
           <InkButton variant="ghost" disabled={action.busy} onClick={() => setTarget("")}>Quay lại</InkButton>
         </div>}
         <ActionError message={action.error} />
-      </SketchCard>
-      {projectId && permissions.includes("assignments.view") && <SessionAssignments id={id} projectId={projectId} requireRole={data.projectSnapshot !== null} active={data.status === "upcoming" || data.status === "active"} members={data.members} permissions={permissions} reload={detail.reload} />}
-      <SketchCard hover={false} className="space-y-3 p-5">
+      </SketchCard>}
+      {(!section || section === "people") && projectId && permissions.includes("assignments.view") && <SessionAssignments id={id} projectId={projectId} requireRole={data.projectSnapshot !== null} active={data.status === "upcoming" || data.status === "active"} members={data.members} permissions={permissions} reload={detail.reload} />}
+      {(!section || section === "sprints") && <SketchCard hover={false} className="space-y-3 p-5">
         <h2 className="text-lg font-extrabold">Sprint trong phiên</h2>
         {sprints.loading ? <PencilLines rows={2} /> : sprints.error ? <SectionError message={sprints.error} onRetry={sprints.reload} />
-          : sprints.data?.items.length ? <ul className="space-y-2">{sprints.data.items.map(sprint => <li key={sprint.id}><InkLink href={`/${role}/sprints/${sprint.id}`}>{sprint.code} · {sprint.name}</InkLink></li>)}</ul> : <p>Chưa có sprint.</p>}
+          : sprints.data?.items.length ? <ul className="space-y-2">{sprints.data.items.map(sprint => <li key={sprint.id}><InkLink href={`/#/${role}/sprints/board/${id}/${sprint.id}`}>{sprint.code} · {sprint.name}</InkLink></li>)}</ul> : <p>Chưa có sprint.</p>}
+        <InkLink href={`/#/${role}/sprints/board/${id}`}>Mở bảng sprint</InkLink>
         {(sprints.data?.totalPages ?? 0) > 1 && <div className="flex items-center gap-2">
           <InkButton variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</InkButton><span>Trang {page}</span>
           <InkButton variant="outline" disabled={page >= (sprints.data?.totalPages ?? 1)} onClick={() => setPage(page + 1)}>Sau</InkButton>
@@ -63,8 +64,8 @@ export function SessionSetup({ id, role, permissions }: { id: string; role: "adm
           <InkButton variant="royal" onClick={() => setPlanOpen(!planOpen)}>{planOpen ? "Đóng lập kế hoạch" : "Lập kế hoạch tự động cho phiên"}</InkButton>
         </div>}
         {projectId && sprintOpen && <NewSessionSprint id={id} projectId={projectId} onCreated={() => { setSprintOpen(false); sprints.reload(); detail.reload(); }} />}
-      </SketchCard>
-      {projectId && planOpen && available.length > 0 && <InstructorAiPlan initialProjectId={projectId} initialSessionId={id} onConfirmed={() => { detail.reload(); sprints.reload(); }} />}
+      </SketchCard>}
+      {projectId && planOpen && permissions.includes("sprints.manage") && (data.status === "upcoming" || data.status === "active") && <InstructorAiPlan initialProjectId={projectId} initialSessionId={id} onConfirmed={() => { detail.reload(); sprints.reload(); }} />}
     </>}
   </div>;
 }
@@ -95,7 +96,7 @@ function SessionAssignments({ id, projectId, requireRole, active, members, permi
   id: string; projectId: string; requireRole: boolean; active: boolean; members: { userId: string; displayName: string }[]; permissions: string[]; reload: () => void;
 }) {
   const slots = useApi(() => getProjectSlots(projectId), [projectId]);
-  const assignments = useApi(() => listSessionAssignments(id), [id]);
+  const assignments = useApi(() => listSessionAssignments(id, undefined, undefined, true), [id]);
   const [role, setRole] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -106,13 +107,23 @@ function SessionAssignments({ id, projectId, requireRole, active, members, permi
   const candidates = useApi(() => canAssign && roleSelected ? searchCandidates({ page, pageSize: 10, search: query, role: role || undefined, eligibility: "available" }) : Promise.resolve(null), [page, query, role, canAssign, roleSelected]);
   const action = useLiveAction(() => { assignments.reload(); slots.reload(); candidates.reload(); reload(); });
   const [confirmation, setConfirmation] = useState<{ id: string; label: string; operation: "assign" | "cancel" | "complete" }>();
+  const namedHolders = new Set(slots.data?.flatMap(slot => slot.members.map(member => member.userId.toLowerCase())));
+  const activeAssignments = (assignments.data ?? []).filter(item => item.status === "active");
+  const unplaced = activeAssignments.filter(item => !namedHolders.has(item.internId.toLowerCase()));
   return <SketchCard hover={false} className="space-y-4 p-5">
-    <h2 className="text-lg font-extrabold">Đội hình và phân công</h2>
+    <h2 className="text-lg font-extrabold">Phân công sinh viên</h2>
+    {assignments.data && <p className="text-sm">Đang được phân công trong phiên <strong>{activeAssignments.length} sinh viên</strong>.</p>}
+    <p className="text-sm text-[var(--ink-soft)]">Chỉ phân công đang hiệu lực được tính vào số vị trí đã có người. Lịch sử hoàn thành và hủy có ở bên dưới.</p>
+    {slots.data?.length && unplaced.length > 0 ? <p className="text-sm">Có {unplaced.length} sinh viên đã được giao dự án nhưng chưa được tính vào vị trí cụ thể bên dưới.</p> : null}
     {slots.loading ? <PencilLines rows={1} /> : slots.error ? <SectionError message={slots.error} onRetry={slots.reload} /> :
-      <div className="flex flex-wrap gap-2">{slots.data?.map(slot => <InkBadge key={slot.roleCode} tone="blue">{slot.roleCode} · {slot.filledCount}/{slot.requiredCount}</InkBadge>)}</div>}
+      <div className="flex flex-wrap gap-2">{slots.data?.map(slot => <InkBadge key={slot.roleCode} tone="blue">{slot.roleCode} · {slot.filledCount}/{slot.requiredCount} vị trí của dự án đã có người</InkBadge>)}</div>}
     {assignments.error ? <SectionError message={assignments.error} onRetry={assignments.reload} /> : assignments.data?.map(item => <div key={item.id} className="flex flex-wrap items-center gap-2">
-      <strong className="mr-auto">{members.find(member => member.userId === item.internId)?.displayName ?? item.internId}</strong>
-      {permissions.includes("assignments.manage") && <>
+      <strong className="mr-auto">{item.internDisplayName ?? members.find(member =>
+        member.userId.toLowerCase() === item.internId.toLowerCase())?.displayName ?? "Sinh viên"}</strong>
+      <InkBadge tone={item.status === "cancelled" ? "neutral" : "green"}>
+        {item.status === "completed" ? "Đã hoàn thành" : item.status === "cancelled" ? "Đã hủy phân công" : "Đang phân công"}
+      </InkBadge>
+      {item.status === "active" && permissions.includes("assignments.manage") && <>
         <InkButton variant="outline" size="sm" disabled={action.busy} onClick={() => setConfirmation({ id: item.id, label: "Hủy phân công", operation: "cancel" })}>Hủy phân công</InkButton>
         <InkButton variant="outline" size="sm" disabled={action.busy} onClick={() => setConfirmation({ id: item.id, label: "Hoàn tất phân công", operation: "complete" })}>Hoàn tất phân công</InkButton>
       </>}

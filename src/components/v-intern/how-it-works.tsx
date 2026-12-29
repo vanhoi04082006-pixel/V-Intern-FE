@@ -17,36 +17,36 @@ const TICKETS: {
 }[] = [
   {
     no: "01",
-    title: "Tuyển dụng AI",
-    desc: "AI phỏng vấn, chấm điểm và gợi ý vai trò phù hợp",
+    title: "Tìm vị trí phù hợp",
+    desc: "Phỏng vấn trực tuyến và xem vị trí phù hợp với khả năng của bạn",
     tape: "blue",
     rotate: -1.5,
   },
   {
     no: "02",
-    title: "Môi trường làm việc ảo",
-    desc: "Lớp học dạng công ty thật: phiên, sprint, GitHub",
+    title: "Làm việc theo nhóm",
+    desc: "Nhận dự án, chia việc theo từng đợt và làm bài cùng nhóm",
     tape: "warm",
     rotate: 1.2,
   },
   {
     no: "03",
-    title: "Nhiệm vụ thực tế",
-    desc: "Task có story point, deadline và PR review",
+    title: "Làm bài theo dự án",
+    desc: "Xem yêu cầu, theo dõi hạn nộp và nhận góp ý về bài làm",
     tape: "candy",
     rotate: -1,
   },
   {
     no: "04",
-    title: "Đánh giá AI",
-    desc: "AI chấm nháp, giảng viên chốt điểm chính thức",
+    title: "Nhận góp ý và điểm",
+    desc: "Xem phần cần sửa sau khi nộp bài. Giảng viên duyệt và xác nhận điểm chính thức.",
     tape: "mint",
     rotate: 1.4,
   },
   {
     no: "05",
     title: "Hiệu suất",
-    desc: "KPI, lương ảo và chứng nhận cuối kỳ",
+    desc: "Theo dõi mục tiêu, thu nhập ảo và chứng nhận cuối kỳ",
     tape: "gold",
     rotate: -1.2,
   },
@@ -76,7 +76,7 @@ export function HowItWorks() {
             Cách V-Intern <span className="hw-marker">hoạt động</span>
           </h2>
           <p className="mt-4 text-base leading-relaxed text-[var(--ink-soft)]">
-            Từ phỏng vấn AI đến chứng nhận hoàn thành — mỗi bước đều là một
+            Từ buổi phỏng vấn đến chứng nhận hoàn thành, mỗi bước đều là một
             trang trong cuốn sổ hành trình của bạn.
           </p>
         </FadeIn>
@@ -140,7 +140,7 @@ export function HowItWorks() {
                 className="absolute -left-16 top-16 hidden w-14 -scale-x-100 text-[var(--royal)]/60 md:block"
               />
               <NoteCard title="Mẹo nhỏ" tone="mint" rotate={2} tapeVariant="mint">
-                Không cần CV đẹp — hãy kể cho AI nghe bạn đã <b>tự học được gì</b>,
+                Khi phỏng vấn, hãy kể về những điều bạn đã <b>tự học được gì</b>,
                 <b>làm được gì</b>. Sự thật thú vị hơn trang trí.
               </NoteCard>
             </div>

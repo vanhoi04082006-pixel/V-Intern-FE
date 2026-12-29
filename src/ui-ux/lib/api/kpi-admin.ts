@@ -183,9 +183,12 @@ export interface CreateKpiPeriodInput {
   name: string;
   startDate: string;
   endDate: string;
+  targetPolicy?: KpiTargetPolicy;
 }
 
-/** POST /kpi-periods — ruleVersion ghim kpi-v1. */
+export type KpiTargetPolicy = Record<"technical" | "soft_skills" | "english", { target: number; weight: number }> &
+  { bonusRate: number; penaltyRate: number };
+
 export async function createKpiPeriod(input: CreateKpiPeriodInput): Promise<KpiPeriod> {
   return request("/kpi-periods", parseKpiPeriod, { method: "POST", body: input });
 }

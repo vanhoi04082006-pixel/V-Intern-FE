@@ -1,4 +1,6 @@
 "use client";
+
+import { SystemPageIcon } from "@/ui-ux/components/icons/system-icons";
 import Image from "next/image";
 
 /* =====================================================================
@@ -106,12 +108,15 @@ function ActiveView({ data }: { data: InternOverview }) {
   return (
     <div className="space-y-5">
       <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <Eyebrow>TRANG TỔNG QUAN · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })}</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
-            {timeGreetingVN()}, {firstName}!
-          </h1>
-          <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
+        <div className="flex min-w-0 items-start gap-3.5">
+          <SystemPageIcon name="overview" />
+          <div className="min-w-0">
+            <Eyebrow>TRANG TỔNG QUAN · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })}</Eyebrow>
+            <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
+              {timeGreetingVN()}, {firstName}!
+            </h1>
+            <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-4 pb-1">
           {allDone && (
@@ -528,12 +533,15 @@ function WaitingView({ data }: { data: InternOverview }) {
 
   return (
     <div className="space-y-5">
-      <header className="nb-rise">
-        <Eyebrow>TRANG TỔNG QUAN · {eyebrow}</Eyebrow>
-        <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
-          {timeGreetingVN()}, {firstName}!
-        </h1>
-        <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
+      <header className="nb-rise flex items-start gap-3.5">
+        <SystemPageIcon name="overview" />
+        <div className="min-w-0">
+          <Eyebrow>TRANG TỔNG QUAN · {eyebrow}</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
+            {timeGreetingVN()}, {firstName}!
+          </h1>
+          <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
+        </div>
       </header>
 
       <div className="nb-rise">
@@ -703,12 +711,15 @@ function FinishedView({ data }: { data: InternOverview }) {
   return (
     <div className="space-y-5">
       <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <Eyebrow>TỔNG QUAN · KỲ THỰC TẬP ĐÃ KHÉP LẠI</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
-            {timeGreetingVN()}, {firstName}!
-          </h1>
-          <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--success)]" />
+        <div className="flex min-w-0 items-start gap-3.5">
+          <SystemPageIcon name="overview" />
+          <div className="min-w-0">
+            <Eyebrow>TỔNG QUAN · KỲ THỰC TẬP ĐÃ KHÉP LẠI</Eyebrow>
+            <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
+              {timeGreetingVN()}, {firstName}!
+            </h1>
+            <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--success)]" />
+          </div>
         </div>
         <span className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-[10px_12px_10px_12px] border-2 border-[var(--ink)] bg-[var(--note-mint)] text-[var(--note-mint-ink)] badge-glow" style={{ ["--glow-tone" as string]: "var(--success)" }}>

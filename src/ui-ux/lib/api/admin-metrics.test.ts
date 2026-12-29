@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getAdminDashboardView } from './admin';
 
-const dashboard = { metrics: { userCount: 4, internCount: 2, instructorCount: 1, activeSessions: 0, aiRunsToday: 0 }, roles: [], users: [], activity: [], statuses: [], generatedAt: '2026-11-30T01:00:00Z' };
+const dashboard = { metrics: { userCount: 4, internCount: 2, instructorCount: 1, activeSessions: 0, activeProjects: 2, openRounds: 0, cvApplications: 7, aiRunsToday: 0 }, roles: [], users: [], activity: [], statuses: [], generatedAt: '2026-11-30T01:00:00Z' };
 let failingPath: string | undefined;
 let malformedPath: string | undefined;
 beforeEach(() => {
@@ -35,5 +35,5 @@ it('does not infer a collection total from a single paginated result', async () 
 });
 
 it('preserves a real zero returned by a healthy count endpoint', async () => {
-  expect((await getAdminDashboardView()).stats).toMatchObject({ questions: 0, templates: 0, certificatesIssued: 0 });
+  expect((await getAdminDashboardView()).stats).toMatchObject({ questions: 0, templates: 0, certificatesIssued: 0, activeProjects: 2, openRounds: 0, cvApplications: 7 });
 });

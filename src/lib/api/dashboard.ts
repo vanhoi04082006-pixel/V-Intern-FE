@@ -3,7 +3,7 @@ import * as p from "./parse";
 
 export const getAdminDashboard = (signal?: AbortSignal) => request('/dashboard/admin',value => {
   const v=p.record(value),m=p.record(v.metrics);
-  return { metrics: { userCount:p.number(m.userCount),instructorCount:p.number(m.instructorCount),internCount:p.number(m.internCount),activeSessions:p.number(m.activeSessions),aiRunsToday:p.number(m.aiRunsToday) },
+  return { metrics: { userCount:p.number(m.userCount),instructorCount:p.number(m.instructorCount),internCount:p.number(m.internCount),activeSessions:p.number(m.activeSessions) },
     users:p.array(v.users,v=>{const r=p.record(v);return{id:p.string(r.id),displayName:p.string(r.displayName),email:p.string(r.email),status:p.string(r.status),lastLoginAt:p.nullable(r.lastLoginAt,p.string)};}),
     roles:p.array(v.roles,v=>{const r=p.record(v);return{id:p.string(r.id),code:p.string(r.code),name:p.string(r.name),permissionCount:p.number(r.permissionCount)};}),
     activity:p.array(v.activity,v=>{const r=p.record(v);return{id:p.string(r.id),summary:p.nullable(r.summary,p.string),action:p.string(r.action),createdAt:p.string(r.createdAt),displayName:p.nullable(r.displayName,p.string)};}),

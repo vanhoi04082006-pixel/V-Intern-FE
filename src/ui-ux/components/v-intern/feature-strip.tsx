@@ -21,7 +21,7 @@ const FEATURES: { icon: IconComponent; title: string; subtitle: string }[] = [
   },
   {
     icon: IconBot,
-    title: "AI Mentor & Đánh giá",
+    title: "Hỗ trợ học tập và góp ý",
     subtitle: "Hỗ trợ 24/7",
   },
   {

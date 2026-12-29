@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ApplyPortal from './apply-portal';
 import { ApiError } from '@/ui-ux/lib/api/api-client';
 
@@ -51,4 +51,35 @@ it('shows that a waitlisted CV is waiting for a slot when it has no suggested ro
   render(<ApplyPortal />);
   expect(await screen.findByText('Hồ sơ đang chờ khung phỏng vấn phù hợp')).toBeInTheDocument();
   expect(screen.queryByText('Chưa có vị trí phù hợp')).not.toBeInTheDocument();
+});
+
+it('shows the real analysis state and presents saved timeline messages without internal event keys', async () => {
+  api.getMyApplication.mockResolvedValue({
+    id: 'app', fullName: 'QA Candidate', roundName: 'QA Round', status: 'analyzing',
+    matchedRole: null, booking: null, timeline: [{ kind: 'verified', message: 'Email đã xác minh. CV đang chờ phân tích.', createdAt: '2026-12-21T04:00:00Z' }],
+  });
+  render(<ApplyPortal />);
+  expect(await screen.findByText('Đang phân tích CV…')).toBeVisible();
+  expect(screen.getByText('Email đã xác minh. CV đang chờ phân tích.')).toBeVisible();
+  expect(screen.queryByText(/· verified/)).not.toBeInTheDocument();
+});
+
+it('refreshes an in-progress CV and stops polling when the status reaches a result', async () => {
+  const app = { id: 'app', fullName: 'QA Candidate', roundName: 'QA Round', matchedRole: null, booking: null, timeline: [] };
+  api.getMyApplication.mockResolvedValueOnce({ ...app, status: 'analyzing' })
+    .mockResolvedValue({ ...app, status: 'failed' });
+  vi.useFakeTimers();
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  try {
+    render(<ApplyPortal />);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText('Đang phân tích CV…')).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(screen.getByText('Cần người phụ trách kiểm tra')).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(12000); });
+    expect(api.getMyApplication).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
 });

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { SketchCard, MarginNote } from "@/ui-ux/components/notebook/ui";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { VAlert, VRefresh } from "@/ui-ux/components/icons/v-icons";
+import { SystemPageIcon, systemIconForRoute } from "@/ui-ux/components/icons/system-icons";
+import { useWorkspaceRoute } from "@/ui-ux/components/shell/workspace-route";
 import { CountUpNumber } from "./student-shared";
 
 /* =====================================================================
@@ -28,14 +30,18 @@ export function PageHeading({
   /** Ghi chú lề viết tay (tự động thêm dấu ✎ ở cuối). */
   margin?: string;
 }) {
+  const workspace = useWorkspaceRoute();
   return (
-    <header className="nb-rise mb-6">
-      <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-      {sub && (
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">{sub}</p>
-      )}
-      {margin && <MarginNote className="mt-2.5">{margin}</MarginNote>}
+    <header className="nb-rise mb-6 flex items-start gap-3.5">
+      {workspace && <SystemPageIcon name={systemIconForRoute(workspace.route, workspace.role)} />}
+      <div className="min-w-0">
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+        {sub && (
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">{sub}</p>
+        )}
+        {margin && <MarginNote className="mt-2.5">{margin}</MarginNote>}
+      </div>
     </header>
   );
 }

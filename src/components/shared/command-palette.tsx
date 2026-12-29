@@ -68,7 +68,6 @@ import {
   VSearch,
   VServer,
   VSettings,
-  VShield,
   VShapes,
   VSparkles,
   VTrend,
@@ -188,7 +187,7 @@ const SECTIONS: Record<PaletteRole, PaletteSection[]> = {
       heading: "Dự án & đánh giá",
       commands: [
         nav("projects", "Thư viện dự án", VFolderKanban, "/instructor/projects", "thư viện dự án project"),
-        nav("evaluations", "Đánh giá AI", VClipboardCheck, "/instructor/evaluations", "đánh giá evaluation ai"),
+        nav("evaluations", "Đánh giá sinh viên", VClipboardCheck, "/instructor/evaluations", "đánh giá evaluation ai"),
         nav("performance", "Hiệu suất thành viên", VTrend, "/instructor/performance", "hiệu suất performance thành viên"),
       ],
     },
@@ -217,8 +216,6 @@ const SECTIONS: Record<PaletteRole, PaletteSection[]> = {
       commands: [
         nav("overview", "Tổng quan", VHome, "/admin", "tổng quan home dashboard"),
         nav("users", "Người dùng", VUsers, "/admin/users", "người dùng user"),
-        nav("roles", "Vai trò & quyền", VShield, "/admin/roles", "vai trò quyền role permission"),
-        nav("groups", "Nhóm người dùng", VUsers, "/admin/groups", "nhóm group"),
       ],
     },
     {

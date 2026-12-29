@@ -4,6 +4,7 @@ import { downloadStarter, type LearningPackage } from "@/lib/api/template-materi
 import type { TemplateDefinition } from "@/ui-ux/lib/api/projects";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { SketchCard } from "@/ui-ux/components/notebook/ui";
+import { taskTeamStarter } from "./task-team-starter";
 
 function Items({ label, items }: { label: string; items: string[] }) {
   if (!items.length) return null;
@@ -34,10 +35,38 @@ export function LearningFiles({ material, code }: { material: LearningPackage; c
 
 export function TemplateGuide({ definition, code }: { definition: TemplateDefinition; code: string }) {
   const d = definition;
+  const fullstack = d.roleDetails.some(role => role.code === "frontend") && d.roleDetails.some(role => role.code === "backend");
+  const absent = [
+    !d.documentation?.trim() && "hướng dẫn cài, chạy và kiểm thử",
+    !d.sprints.some(sprint => sprint.tasks.length > 0) && "nhiệm vụ có thể giao",
+    !d.scenarios.length && "kịch bản chạy thử",
+    (!d.dod.length && !d.qualityGates.length) && "tiêu chí bàn giao",
+    (fullstack && !d.architecture?.apiSuggestions.length) && "hợp đồng giao diện–máy chủ",
+  ].filter(Boolean);
+  const bullets = (items: string[]) => items.map(item => `- ${item}`).join("\n");
+  const text = [
+    `# ${d.name || code}`, d.description, "## Phạm vi", bullets(d.scopeIn.length ? d.scopeIn : d.functionalRequirements),
+    "## Cài đặt, chạy và kiểm thử", d.documentation,
+    "## Thiết kế và hợp đồng", d.architecture?.overview ?? "", bullets(d.architecture?.apiSuggestions ?? []),
+    "## Quy trình GitHub", fullstack ? "Dùng một kho chung. Giao diện và máy chủ làm ở thư mục riêng. Chốt hợp đồng API trước khi chia việc." : "Dùng kho được giao trong phiên thực tập.",
+    "Tạo một nhánh và PR cho từng việc, nộp PR khi còn mở. Nếu xung đột, cập nhật nhánh đích, giải quyết cùng người liên quan và chạy lại kiểm thử.",
+    "## Kiểm thử và bàn giao", bullets(d.scenarios), bullets(d.dod), bullets(d.deliverables), bullets(d.artifacts),
+  ].filter(Boolean).join("\n\n");
+  const material = d.learningPackage ?? (fullstack && code === "LEARN-TASKS-V1" ? taskTeamStarter(text) : null);
+  function downloadGuide() {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `README-${code.replace(/[^a-z0-9_-]/gi, "-")}.md`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
   const taskNames = new Map(d.sprints.flatMap(sprint => sprint.tasks.flatMap(task => task.key ? [[task.key, task.title] as const] : [])));
   return <div className="space-y-4 text-sm">
     <SketchCard hover={false} className="space-y-3 p-4">
-      <h3 className="text-lg font-extrabold">Tổng quan và phạm vi</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-extrabold">Tổng quan và phạm vi</h3>
+        <InkButton variant="outline" size="sm" onClick={downloadGuide}>Tải tài liệu dự án</InkButton>
+      </div>
+      {absent.length > 0 && <p className="rounded-lg border border-[var(--warning)] p-2"><strong>Cần bổ sung:</strong> {absent.join(", ")}.</p>}
       {d.description && <p className="whitespace-pre-wrap">{d.description}</p>}
       {d.business && d.business !== d.description && <p className="whitespace-pre-wrap">{d.business}</p>}
       {d.estimatedDurationDays !== null && <p>Thời lượng ước tính {d.estimatedDurationDays} ngày</p>}
@@ -99,13 +128,16 @@ export function TemplateGuide({ definition, code }: { definition: TemplateDefini
       <Items label="Điều kiện chất lượng" items={d.qualityGates} />
       <Items label="Nội dung bàn giao" items={d.deliverables} />
       <Items label="Bằng chứng cần nộp" items={d.artifacts} />
+      <p>{fullstack
+        ? "Dùng một kho chung. Chốt hợp đồng API trước khi làm song song. Trước bàn giao, chạy giao diện với API và cơ sở dữ liệu của sản phẩm."
+        : "Chạy bản đã ghép từ thư mục mới theo hướng dẫn và lưu kết quả của luồng chính lẫn trường hợp lỗi."}</p>
       {d.documentation && <details className="rounded-lg border border-dashed border-[var(--ink)] p-2">
         <summary className="focus-ink cursor-pointer font-bold">Đọc hướng dẫn đầy đủ</summary>
         <div className="mt-2 whitespace-pre-wrap break-words">{d.documentation}</div>
       </details>}
     </SketchCard>
     <SketchCard hover={false} className="space-y-3 p-4">
-      {d.learningPackage ? <LearningFiles material={d.learningPackage} code={code} /> : <p>Mẫu này có đề bài và kế hoạch. Gói mã khởi tạo chưa được đính kèm.</p>}
+      {material ? <LearningFiles material={material} code={code} /> : <p>Mẫu này có đề bài và kế hoạch. Gói mã khởi tạo chưa được đính kèm.</p>}
     </SketchCard>
   </div>;
 }

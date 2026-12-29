@@ -24,7 +24,7 @@ it("uses Vietnam wall time and derives the end date across midnight", async () =
   fireEvent.change(screen.getByLabelText("Thời lượng"), { target: { value: "90" } });
   expect(screen.getByRole("status")).toHaveTextContent("Kết thúc lúc");
   expect(screen.getByRole("status")).toHaveTextContent("01:00");
-  fireEvent.click(screen.getByRole("button", { name: "Thêm khung giờ", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Thêm khung giờ$/ }));
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
   expect(api.createInterviewSlot).toHaveBeenCalledExactlyOnceWith("round-one", {
     roleCode: "frontend",
@@ -40,7 +40,7 @@ it("keeps the form open and explains a slot before the round opens", async () =>
   await screen.findByRole("option", { name: "Frontend" });
   fireEvent.change(screen.getByLabelText("Ngày phỏng vấn"), { target: { value: "2030-01-01" } });
   fireEvent.change(screen.getByLabelText("Giờ bắt đầu"), { target: { value: "06:30" } });
-  fireEvent.click(screen.getByRole("button", { name: "Thêm khung giờ", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Thêm khung giờ$/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Chọn giờ phỏng vấn sau giờ bắt đầu nhận hồ sơ");
   expect(api.createInterviewSlot).not.toHaveBeenCalled();
 });
@@ -52,11 +52,11 @@ it("honors the advanced timezone and rejects a nonexistent daylight-saving time"
   fireEvent.change(screen.getByLabelText("Múi giờ (IANA)"), { target: { value: "America/New_York" } });
   fireEvent.change(screen.getByLabelText("Ngày phỏng vấn"), { target: { value: "2030-03-10" } });
   fireEvent.change(screen.getByLabelText("Giờ bắt đầu"), { target: { value: "02:30" } });
-  fireEvent.click(screen.getByRole("button", { name: "Thêm khung giờ", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Thêm khung giờ$/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Kiểm tra ngày, giờ bắt đầu và múi giờ");
   expect(api.createInterviewSlot).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Giờ bắt đầu"), { target: { value: "03:30" } });
-  fireEvent.click(screen.getByRole("button", { name: "Thêm khung giờ", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Thêm khung giờ$/ }));
   await waitFor(() => expect(api.createInterviewSlot).toHaveBeenCalledExactlyOnceWith("round-one", expect.objectContaining({
     timezone: "America/New_York", startsAt: "2030-03-10T07:30:00.000Z", endsAt: "2030-03-10T08:30:00.000Z",
   })));

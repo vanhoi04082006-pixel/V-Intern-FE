@@ -113,6 +113,11 @@ export interface SessionWorkTask {
   sprintName: string | null;
   submissionStatus: string | null;
   submissionId: string | null;
+  submittedAt: string | null;
+  aiStatus: string | null;
+  aiScore: number | null;
+  headSha: string | null;
+  prUrl: string | null;
   instructorScore: number | null;
   blocked: boolean;
 }
@@ -298,6 +303,11 @@ function parseWorkTask(value: unknown): SessionWorkTask {
     sprintName: nullable(sprint.name, string),
     submissionStatus: nullable(submission.status, string),
     submissionId: nullable(submission.id, string),
+    submittedAt: nullable(submission.submittedAt, string),
+    aiStatus: nullable(submission.aiStatus, string),
+    aiScore: nullable(submission.aiScore, number),
+    headSha: nullable(submission.headSha, string),
+    prUrl: nullable(submission.prUrl, string),
     instructorScore: nullable(submission.instructorScore, number),
     blocked: delivery.blocked === true,
   };
@@ -445,11 +455,14 @@ export async function listSessionTimeline(id: string): Promise<SessionTimelineIt
 }
 
 export async function listSessionWork(id: string): Promise<SessionWorkTask[]> {
-  const body = await request(
-    `/sessions/${encodeURIComponent(id)}/work?page=1&pageSize=50`,
-    (v) => parsePage(v, parseWorkTask),
-  );
+  const body = await getSessionWorkPage(id, 1);
   return body.items;
+}
+
+export function getSessionWorkPage(id: string, page: number, filters: { sprintId?: string; status?: string; assigneeId?: string } = {}) {
+  const query = new URLSearchParams({ page: String(page), pageSize: "50" });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  return request(`/sessions/${encodeURIComponent(id)}/work?${query}`, v => parsePage(v, parseWorkTask));
 }
 
 /* --------------------------- members & instructors ---------------------- */
