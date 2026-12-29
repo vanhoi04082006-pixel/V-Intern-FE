@@ -30,7 +30,7 @@ const parseDelivery = (value: unknown) => {
     pullRequests: array(data.pullRequests, row => {
       const item = record(row);
       return { taskId: string(item.taskId), code: string(item.code), title: string(item.title),
-        assignee: nullable(item.assignee, string), state: string(item.state), checks: nullable(item.checks, string), url: nullable(item.url, string) };
+        assignee: nullable(item.assignee, string), state: string(item.state), checks: nullable(item.checks, string), conflicts: item.conflicts === true, url: nullable(item.url, string) };
     }),
     receipt: nullable(data.receipt, parseReceipt),
     grading: { configured: grading.runnerConfigured === true,
@@ -70,7 +70,10 @@ export function SessionDelivery({ id, canManage }: { id: string; canManage: bool
             <td><a className="underline" href={`/instructor/tasks/${encodeURIComponent(item.taskId)}`}>{item.code} · {item.title}</a></td>
             <td>{item.assignee ?? "Chưa phân công"}</td>
             <td>{item.url && /^https:\/\/github\.com\//.test(item.url) ? <a className="underline" href={item.url} target="_blank" rel="noreferrer">Mở PR</a> : "—"}</td>
-            <td><InkBadge tone={item.state === "conflict" ? "red" : item.state === "merged" ? "green" : "neutral"}>{stateLabel[item.state] ?? "Chưa xác minh"}</InkBadge></td>
+            <td><div className="flex flex-wrap gap-1">
+              <InkBadge tone={item.state === "conflict" ? "red" : item.state === "merged" ? "green" : "neutral"}>{stateLabel[item.state] ?? "Chưa xác minh"}</InkBadge>
+              {item.conflicts && item.state !== "conflict" && <InkBadge tone="red">{stateLabel.conflict}</InkBadge>}
+            </div></td>
             <td className={item.checks === "failed" ? "font-bold text-[var(--danger)]" : ""}>{item.state === "open" ? checkLabel[item.checks ?? "unavailable"] : "—"}</td>
           </tr>)}</tbody>
         </table></div>
