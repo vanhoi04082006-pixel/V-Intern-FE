@@ -54,11 +54,6 @@ function parseStatus(value: unknown): TaskStatus {
     : "todo";
 }
 
-/** Hạn chót dự phòng 30 ngày — chỉ dùng khi BE không trả dueDate (tránh NaN). */
-function fallbackDue(): string {
-  return new Date(Date.now() + 30 * 86_400_000).toISOString();
-}
-
 function parsePreviewTask(value: unknown): Task {
   const v = record(value);
   const status = parseStatus(v.status);
@@ -72,7 +67,8 @@ function parsePreviewTask(value: unknown): Task {
     sprint: pickStr(v.sprintName, v.sprint) ?? (sprintRec ? pickStr(sprintRec.name, sprintRec.code) : null) ?? "Sprint",
     points: pickNum(v.storyPoints, v.points) ?? 0,
     progress: pickNum(v.progress) ?? (status === "done" ? 100 : 0),
-    dueDate: pickStr(v.dueDate, v.dueAt) ?? fallbackDue(),
+    dueDate: pickStr(v.dueDate, v.dueAt) ?? "",
+    updatedAt: pickStr(v.updatedAt) ?? undefined,
     description: pickStr(v.description) ?? "",
     acceptance: Array.isArray(v.acceptance)
       ? v.acceptance.filter((x): x is string => typeof x === "string")
@@ -84,11 +80,14 @@ function parsePreviewTask(value: unknown): Task {
 /* ----------------------------- /tasks ----------------------------- */
 
 export async function listMyTasks(sprintId?: string): Promise<Task[]> {
-  const params = new URLSearchParams({ mine: "true", page: "1", pageSize: "50", ...(sprintId && { sprintId }) });
-  const body = await request(`/tasks?${params}`, (value) =>
-    parsePage(value, parsePreviewTask),
-  );
-  return body.items;
+  const params = new URLSearchParams({ mine: "true", pageSize: "50", ...(sprintId && { sprintId }) });
+  const tasks: Task[] = [];
+  for (let page = 1; ; page++) {
+    params.set("page", String(page));
+    const result = await request(`/tasks?${params}`, value => parsePage(value, parsePreviewTask));
+    tasks.push(...result.items);
+    if (!sprintId || page >= result.totalPages) return tasks;
+  }
 }
 
 export async function updateMyTask(
@@ -203,6 +202,7 @@ interface WorkspaceView {
   hasAssignment: boolean;
   taskSummary: { total: number; todo: number; doing: number; review: number; done: number };
   focusedTask: Task | null;
+  placement: Placement | null;
   recruitment: { status: string; selectedRole: string | null; recruitedAt: string | null } | null;
 }
 
@@ -211,18 +211,33 @@ async function getWorkspace(): Promise<WorkspaceView | null> {
     return await request("/intern/me/workspace", (value) => {
       const v = record(value);
       const summary = isRec(v.taskSummary) ? v.taskSummary : {};
+      const total = pickNum(summary.total) ?? 0;
+      const done = pickNum(summary.done) ?? 0;
+      const assignment = isRec(v.assignment) ? v.assignment : null;
+      const project = isRec(assignment?.project) ? assignment.project : null;
+      const session = isRec(assignment?.session) ? assignment.session : null;
+      const sprint = isRec(v.currentSprint) ? v.currentSprint : null;
+      const sprintStatus = pickStr(sprint?.status);
+      const sprintEnd = pickStr(sprint?.endDate);
       return {
         status: pickStr(v.status) ?? "",
         hasAssignmentHistory: v.hasAssignmentHistory === true,
         hasAssignment: v.assignment != null,
         taskSummary: {
-          total: pickNum(summary.total) ?? 0,
+          total,
           todo: pickNum(summary.todo) ?? 0,
           doing: pickNum(summary.doing) ?? 0,
           review: pickNum(summary.review) ?? 0,
-          done: pickNum(summary.done) ?? 0,
+          done,
         },
         focusedTask: v.focusedTask == null ? null : parsePreviewTask(v.focusedTask),
+        placement: project && session ? {
+          project: pickStr(project.name) ?? "Dự án thực tập", projectCode: pickStr(project.code) ?? "—",
+          session: pickStr(session.name) ?? "Phiên thực tập", sprint: pickStr(sprint?.name) ?? "",
+          sprintStatus: sprintStatus ? SPRINT_STATUS_VN[sprintStatus] ?? sprintStatus : "",
+          progressPct: total ? Math.round(done / total * 100) : 0,
+          weekLabel: sprintEnd && Number.isFinite(Date.parse(sprintEnd)) ? `Hạn ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(sprintEnd))}` : "",
+        } : null,
         recruitment: isRec(v.recruitment)
           ? {
               status: pickStr(v.recruitment.status) ?? "",
@@ -244,7 +259,7 @@ export async function getInternOverview(userName: string): Promise<InternOvervie
     getWorkspace(),
     listMyTasks(),
   ]);
-  const placement = workspace?.hasAssignment ? await getPlacement() : null;
+  const placement = workspace?.placement ?? (workspace?.hasAssignment ? await getPlacement() : null);
 
   /* Trạng thái intern: có assignment → active; hết mà từng có → finished;
    * còn lại (đang tuyển dụng/in_progress…) → waiting. */
@@ -270,9 +285,10 @@ export async function getInternOverview(userName: string): Promise<InternOvervie
       return rank[a.status] - rank[b.status] || b.points - a.points;
     })
     .slice(0, 3);
-  const focusedTask = workspace?.focusedTask ?? tasks.find((t) => t.status === "doing") ?? null;
+  const focused = workspace?.focusedTask;
+  const focusedTask = tasks.find(t => t.id.toLowerCase() === focused?.id.toLowerCase()) ?? focused ?? tasks.find(t => t.status === "doing") ?? null;
   const recentActivity = tasks
-    .flatMap((t) => t.history.slice(-1).map((h) => ({ at: h.at, label: h.label, kind: "Nhiệm vụ" })))
+    .flatMap(t => t.updatedAt ? [{ at: t.updatedAt, label: `Cập nhật ${t.title}`, kind: "Nhiệm vụ" }] : [])
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 5);
   const hour = new Date().getHours();

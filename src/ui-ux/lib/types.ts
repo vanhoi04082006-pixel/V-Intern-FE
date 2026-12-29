@@ -42,6 +42,7 @@ export interface Task {
   points: number;
   progress: number;
   dueDate: string;
+  updatedAt?: string;
   description: string;
   acceptance: string[];
   history: { at: string; label: string }[];

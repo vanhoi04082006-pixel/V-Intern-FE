@@ -27,9 +27,9 @@ function gradingStatus(task: Task) {
   }
 }
 
-export function TaskList({ role, grading = false, sprintId }: { role: "intern" | "instructor" | "admin"; grading?: boolean; sprintId?: string }) {
+export function TaskList({ role, grading = false, sprintId, initialStatus = "" }: { role: "intern" | "instructor" | "admin"; grading?: boolean; sprintId?: string; initialStatus?: TaskStatus | "" }) {
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState<TaskStatus | "">("");
+  const [filter, setFilter] = useState<TaskStatus | "">(initialStatus);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("ready");
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -53,7 +53,7 @@ export function TaskList({ role, grading = false, sprintId }: { role: "intern" |
 
   const rows = tasks.data?.items ?? [];
   return <div className="space-y-5">
-    <StaffPageHeader eyebrow={role === "intern" ? "Không gian làm việc" : "Theo dõi thực tập"} title={role === "admin" ? "Nhiệm vụ và bài nộp" : grading ? "Chấm bài" : "Công việc"} sub={grading ? "Đối chiếu bài nộp, kết quả kiểm thử và lưu điểm chính thức cho sinh viên." : undefined} />
+    <StaffPageHeader eyebrow={role === "intern" ? "Dự án và công việc" : "Theo dõi thực tập"} title={role === "admin" ? "Nhiệm vụ và bài nộp" : grading ? "Chấm bài" : role === "intern" ? "Công việc của tôi" : "Công việc"} sub={grading ? "Đối chiếu bài nộp, kết quả kiểm thử và lưu điểm chính thức cho sinh viên." : role === "intern" ? "Mở nhiệm vụ để xem yêu cầu, nộp bài và đọc phản hồi." : undefined} />
     {grading && <ChipGroup ariaLabel="Lọc giai đoạn chấm bài" options={reviewFilters} value={reviewFilter} onChange={value => { setReviewFilter(value); setFilter(""); setPage(1); }} />}
     <form data-slot="collection-toolbar" className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setQuery(draft.trim()); setPage(1); }}>
       <label className="flex min-w-48 flex-1 flex-col gap-2 text-sm font-semibold">Tìm công việc<SketchInput value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Tên hoặc mã nhiệm vụ" /></label>
@@ -68,7 +68,7 @@ export function TaskList({ role, grading = false, sprintId }: { role: "intern" |
           <option value="">Tất cả sinh viên</option>{members.data?.map(member => <option key={member.userId} value={member.userId}>{member.displayName}</option>)}
         </select></label>
       </>}
-      {(!grading || reviewFilter === "all") && <label className="flex flex-col gap-2 text-sm font-semibold">Trạng thái công việc<select className={selectStyle} value={filter} onChange={(e) => { setFilter(e.target.value as TaskStatus | ""); setPage(1); }}>
+      {(!grading || reviewFilter === "all") && <label className="flex flex-col gap-2 text-sm font-semibold">Trạng thái công việc<select aria-label="Trạng thái công việc" className={selectStyle} value={filter} onChange={(e) => { setFilter(e.target.value as TaskStatus | ""); setPage(1); }}>
         <option value="">Tất cả</option>{taskStatuses.map(status => <option key={status} value={status}>{statusLabels[status]}</option>)}
       </select></label>}
       <InkButton type="submit" variant="royal" size="md">Tìm</InkButton>

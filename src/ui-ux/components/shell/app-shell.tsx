@@ -55,7 +55,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/ui-ux/components/ui/dialog";
-import { ADMIN_SECTIONS, NAV_CONFIG, adminSection, canNavigate, routeLabel, useApp } from "@/ui-ux/lib/store";
+import { ADMIN_SECTIONS, NAV_CONFIG, adminSection, canNavigate, routeLabel, studentSection, useApp } from "@/ui-ux/lib/store";
+import { taskStatuses } from "@/lib/api/work";
 import type { InternState, Role, SessionUser } from "@/ui-ux/lib/types";
 
 import StudentOverview from "@/ui-ux/components/student/student-overview";
@@ -150,7 +151,7 @@ const INTERN_STATE_META: Record<InternState, { label: string; tone: string }> = 
 };
 
 /* Các route khóa với sinh viên "chờ phân công". */
-const WAITING_BLOCKED_KEYS = ["work", "sprint", "mentor", "evaluations", "kpi", "certificates"];
+const WAITING_BLOCKED_KEYS = ["work", "sprint", "mentor", "evaluations", "kpi", "salary", "certificates"];
 
 function isRouteAvailable(user: SessionUser, key: string): boolean {
   return !(user.role === "intern" && user.internState === "waiting" && WAITING_BLOCKED_KEYS.includes(key));
@@ -175,6 +176,7 @@ interface BreadcrumbMeta {
 
 function resolveBreadcrumb(role: Role, route: string): BreadcrumbMeta {
   const [section, id, ...segments] = route.split("/");
+  if (role === "intern" && section === "work" && id === "filter") return { isDetail: false, currentLabel: routeLabel(role, section) };
   if (section === "recruitment" && role !== "intern" && id) {
     const currentLabel = id === "round" ? "Chi tiết đợt tuyển" : id === "candidates" ? "Hồ sơ phỏng vấn" : "Hồ sơ ứng viên";
     const parentRoute = id === "application" && segments[0] ? `recruitment/round/${segments[0]}`
@@ -364,7 +366,10 @@ function SidebarContent({
   const route = useApp((s) => s.route);
   const navigate = useApp((s) => s.navigate);
   const { unreadCount } = useShellNotif();
-  const groups = NAV_CONFIG[user.role].groups;
+  const groups: typeof NAV_CONFIG.intern.groups = user.role === "intern" ? [
+    { label: "Hành trình", items: [{ key: "overview", label: "Tổng quan" }, { key: "recruitment", label: "Phỏng vấn trực tuyến" }, { key: "project", label: "Dự án và công việc" }, { key: "performance", label: "Kết quả thực tập" }, { key: "mentor", label: "Trợ lý học tập" }] },
+    { label: "Tài khoản", items: [{ key: "notifications", label: "Thông báo" }, { key: "profile", label: "Hồ sơ" }] },
+  ] : NAV_CONFIG[user.role].groups;
   const roleIcon = ROLE_ICON[user.role];
   const stateMeta =
     user.role === "intern" && user.internState ? INTERN_STATE_META[user.internState] : null;
@@ -468,6 +473,7 @@ function SidebarContent({
                   const section = route.split("/")[0];
                   const active =
                     section === item.key ||
+                    (user.role === "intern" && studentSection(route)?.key === item.key) ||
                     (user.role === "instructor" && item.key === "sessions" && ["operations", "manage-session", "setup"].includes(section)) ||
                     (user.role === "instructor" && section === "templates" && item.key === "projects") ||
                     (user.role === "admin" && (adminSection(route)?.items[0].key === item.key ||
@@ -1154,6 +1160,12 @@ function WorkspacePage({ user, route, orientationChecked = false }: { user: Sess
   const denied = <EmptyState title="Bạn chưa có quyền mở trang này" note="Kiểm tra vai trò đang đăng nhập hoặc liên hệ quản trị viên." />;
   const missing = <EmptyState title="Không tìm thấy trang" note="Hãy mở mục tương ứng từ menu." />;
   if (section === "forbidden") return denied;
+  if (role === "intern" && section === "work" && id === "filter") {
+    const status = rest.length === 1 ? taskStatuses.find(value => value === rest[0]) : undefined;
+    if (!status) return missing;
+    if (!isRouteAvailable(user, section)) return denied;
+    return <StudentOrientation showLink><TaskList role={role} initialStatus={status} /></StudentOrientation>;
+  }
   if (section === "overview" && id === "sprint" && role === "instructor" && rest.length === 2) {
     return canNavigate(role, section) ? <InstructorOverview initialSessionId={rest[0]} initialSprintId={rest[1]} /> : missing;
   }
@@ -1267,6 +1279,20 @@ function AdminSectionNavigation({ route, onNavigate }: { route: string; onNaviga
   </nav>;
 }
 
+function StudentSectionNavigation({ route, user }: { route: string; user: SessionUser }) {
+  const group = studentSection(route);
+  if (!group) return null;
+  const current = route.split("/")[0];
+  return <nav aria-label={group.label} className="student-section-nav">
+    <ul>{group.items.map(item => {
+      const active = current === item.key || (current === "salary" && item.key === "kpi");
+      return <li key={item.key}>{isRouteAvailable(user, item.key) ? <a href={workspaceHref("intern", item.key)} aria-current={active ? "page" : undefined} className="focus-ink">
+        <SystemIcon name={systemIconForRoute(item.key, "intern")} size={17} />{item.label}
+      </a> : <span aria-disabled="true" title="Mở khi có phân công">{item.label}</span>}</li>;
+    })}</ul>
+  </nav>;
+}
+
 export default function AppShell() {
   const user = useApp((s) => s.user);
   const route = useApp((s) => s.route);
@@ -1342,6 +1368,7 @@ export default function AppShell() {
                     của motion.div cha (chuyển trang vẫn fade mượt). */}
                 {user.role === "admin" && !route.includes("/") && <AdminSectionNavigation route={route}
                   onNavigate={target => navigate(target, workspaceHref(user.role, target))} />}
+                {user.role === "intern" && <StudentSectionNavigation route={route} user={user} />}
                 <WorkspaceRouteContext.Provider value={{ role: user.role, route }}>
                   <WorkspacePage user={user} route={route} />
                 </WorkspaceRouteContext.Provider>

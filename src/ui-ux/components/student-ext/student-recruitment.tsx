@@ -2313,8 +2313,9 @@ export default function StudentRecruitment() {
   return (
     <div className="space-y-5">
       <PageHeading
-        eyebrow="TUYỂN DỤNG · PHỎNG VẤN TRỰC TUYẾN"
+        eyebrow="Tuyển dụng"
         title="Phỏng vấn trực tuyến"
+        sub="Xem lịch, vào phòng đúng giờ và theo dõi kết quả từng lượt."
       />
 
       {managed && <SketchCard hover={false} className="space-y-2 p-5">

@@ -30,31 +30,34 @@ export function StudentProject() {
       throw error;
     }
   }, [assignment?.project.id]);
+  const definition = learning.data?.definition ? parseTemplateDefinition(learning.data.definition) : null;
   return <div className="space-y-4">
-    <StaffPageHeader eyebrow="Không gian làm việc" title="Dự án thực tập" />
+    <StaffPageHeader eyebrow="Dự án và công việc" title={project.data?.name ?? "Dự án thực tập"} sub={assignment ? `Phiên ${assignment.session.name}` : "Xem đề bài, tài liệu và tiến độ của dự án được giao."}
+      actions={project.data && <InkLink href="/intern/work">Mở công việc</InkLink>} />
     {workspace.loading || project.loading ? <PencilLines rows={3} />
       : workspace.error ? <SectionError message={workspace.error} onRetry={workspace.reload} />
         : project.error ? <SectionError message={project.error} onRetry={project.reload} />
-          : !assignment || !project.data ? <EmptyState title="Chưa có dự án đang thực tập" />
-            : <SketchCard hover={false} className="space-y-4 p-5">
-              <p className="font-mono text-xs">{project.data.code}</p>
-              <h2 className="text-xl font-extrabold">{project.data.name}</h2>
-              <p className="whitespace-pre-wrap">{project.data.description}</p>
-              <p>Phiên <strong>{assignment.session.name}</strong> · Phân công ngày {formatDateVN(assignment.assignedAt)}</p>
-              <p>{workspace.data?.taskSummary.done}/{workspace.data?.taskSummary.total} nhiệm vụ hoàn thành</p>
-              <div className="flex flex-wrap gap-2">{project.data.technologies.map(tech => <InkBadge key={tech} tone="blue">{tech}</InkBadge>)}</div>
-              {learning.error && <SectionError message={learning.error} onRetry={learning.reload} />}
-              {learning.data?.learningPackage && <LearningFiles material={learning.data.learningPackage} code={learning.data.templateCode} />}
-              {learning.data?.definition && (() => {
-                const definition = parseTemplateDefinition(learning.data.definition);
-                if (!definition) return null;
-                return <>
-                  <p className="border-t border-dashed pt-3 text-xs font-bold uppercase tracking-wider text-[var(--ink-soft)]">Đề bài dự án và quy chuẩn</p>
-                  <TemplateGuide definition={definition} code={learning.data.templateCode} />
-                </>;
-              })()}
-              <div className="flex flex-wrap gap-2"><InkLink href="/intern/work">Công việc</InkLink><InkLink href="/intern/sprint">Sprint Board</InkLink><InkLink href="/intern/github">Kho mã GitHub</InkLink></div>
-            </SketchCard>}
+          : !assignment || !project.data ? <EmptyState title="Chưa được phân công dự án" note="Khi có dự án, đề bài và công việc của bạn sẽ xuất hiện ở đây." />
+            : <>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <SketchCard hover={false} className="space-y-3 p-5">
+                  <h2 className="text-lg font-extrabold">Mục tiêu dự án</h2>
+                  <p className="whitespace-pre-wrap break-words text-sm">{project.data.description}</p>
+                  <div className="flex flex-wrap gap-2">{project.data.technologies.map(tech => <InkBadge key={tech} tone="blue">{tech}</InkBadge>)}</div>
+                </SketchCard>
+                <SketchCard hover={false} className="space-y-3 p-5">
+                  <h2 className="text-lg font-extrabold">Phân công của tôi</h2>
+                  <p className="text-sm">{project.data.code} · Nhận ngày {formatDateVN(assignment.assignedAt)}</p>
+                  {workspace.data && <p className="font-bold">{workspace.data.taskSummary.done}/{workspace.data.taskSummary.total} nhiệm vụ hoàn thành</p>}
+                  <div className="flex flex-wrap gap-2"><InkLink href="/intern/sprint">Bảng công việc</InkLink><InkLink href="/intern/github">Kho mã GitHub</InkLink></div>
+                </SketchCard>
+              </div>
+              {learning.loading ? <PencilLines rows={2} /> : learning.error ? <SectionError message={learning.error} onRetry={learning.reload} /> : learning.data && <section aria-labelledby="student-project-guide" className="space-y-3">
+                <h2 id="student-project-guide" className="text-lg font-extrabold">Đề bài và cách bàn giao</h2>
+                {definition ? <TemplateGuide definition={definition} code={learning.data.templateCode} learningPackage={learning.data.learningPackage} />
+                  : learning.data.learningPackage && <LearningFiles material={learning.data.learningPackage} code={learning.data.templateCode} />}
+              </section>}
+            </>}
   </div>;
 }
 
@@ -62,12 +65,14 @@ export function StudentParticipation() {
   const [page, setPage] = useState(1);
   const report = useApi(() => ownParticipation(page), [page]);
   return <div className="space-y-4">
-    <StaffPageHeader eyebrow="Không gian làm việc" title="Thời hạn & kỷ luật" />
+    <StaffPageHeader eyebrow="Dự án và công việc" title="Hạn nộp và phân công" sub="Xem bài nộp muộn, điểm trừ và lịch sử thay đổi phân công của bạn." />
     {report.loading ? <PencilLines rows={3} /> : report.error ? <SectionError message={report.error} onRetry={report.reload} />
       : report.data && <>
-        <SketchCard hover={false} className="flex flex-wrap gap-4 p-4">
-          <span>{report.data.summary.total} sự kiện</span><span>{report.data.summary.active} đang áp dụng</span><span>{report.data.summary.registeredPenalty} điểm phạt ghi nhận</span>
-        </SketchCard>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[["Sự kiện hạn nộp", report.data.summary.total], ["Đang áp dụng", report.data.summary.active], ["Điểm trừ đã ghi nhận", report.data.summary.registeredPenalty]].map(([label, value]) => <div className="sketch-card p-4" key={label}>
+            <dt className="text-sm font-semibold">{label}</dt><dd className="text-xl font-extrabold tabular-nums">{value}</dd>
+          </div>)}
+        </dl>
         {!report.data.items.length && <EmptyState title="Chưa có sự kiện về hạn nộp" />}
         {report.data.items.map(item => <SketchCard key={item.id} hover={false} className="space-y-2 p-4">
           <h2 className="font-extrabold">{item.taskCode} · {item.taskTitle}</h2>

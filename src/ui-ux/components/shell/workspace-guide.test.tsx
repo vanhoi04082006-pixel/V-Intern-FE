@@ -90,9 +90,9 @@ it("explains the student step even when the corresponding workspace page is lock
     await user.click(screen.getByRole("button", { name: "Tiếp theo" }));
   }
   const dialog = screen.getByRole("dialog", { name: "Xem việc cần làm trong đợt" });
-  expect(dialog).toHaveTextContent("Sprint Board");
+  expect(dialog).toHaveTextContent("Bảng công việc");
   expect(dialog).toHaveTextContent("Mục này sẽ mở sau khi bạn được phân công dự án.");
-  expect(within(dialog).queryByRole("button", { name: "Mở Sprint Board" })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Mở Bảng công việc" })).not.toBeInTheDocument();
   expect(onNavigate).not.toHaveBeenCalled();
 });
 

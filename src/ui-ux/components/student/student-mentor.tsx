@@ -27,7 +27,7 @@ import {
   SketchCard,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
-import { SquiggleUnderline, CrossDoodle } from "@/ui-ux/components/notebook/doodles";
+import { CrossDoodle } from "@/ui-ux/components/notebook/doodles";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { VArrowLeft, VBot, VPlus, VSend, VSparkles } from "@/ui-ux/components/icons/v-icons";
 import { ErrorNote, LoadingBlocks, shortTimeVN } from "./student-shared";
@@ -165,12 +165,12 @@ export default function StudentMentor() {
 
   return (
     <div className="space-y-4">
-      <header className="nb-rise flex items-start gap-3.5">
+      <header data-slot="student-page-header" className="nb-rise flex items-start gap-3.5">
         <SystemPageIcon name="mentor" />
         <div className="min-w-0">
-          <Eyebrow>TRỢ LÝ ẢO · HỖ TRỢ TRỰC TUYẾN 24/7</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">Trợ lý ảo</h1>
-          <SquiggleUnderline className="mt-1 h-2.5 w-36 text-[var(--royal)]" />
+          <Eyebrow>Hỗ trợ thực tập</Eyebrow>
+          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">Trợ lý học tập</h1>
+          <p className="mt-2 text-sm text-[var(--ink-soft)]">Hỏi về nhiệm vụ, cách kiểm thử hoặc lỗi bạn đang gặp.</p>
         </div>
       </header>
 

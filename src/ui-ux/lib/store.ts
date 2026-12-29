@@ -42,6 +42,23 @@ export function adminSection(route: string) {
   return ADMIN_SECTIONS.find(entry => entry.items.some(item => item.key === group));
 }
 
+export const STUDENT_SECTIONS = [
+  { key: "project", label: "Dự án và công việc", items: [
+    { key: "project", label: "Dự án" }, { key: "work", label: "Việc của tôi" },
+    { key: "sprint", label: "Bảng công việc" }, { key: "participation", label: "Hạn nộp và phân công" },
+    { key: "github", label: "Kho mã GitHub" },
+  ] },
+  { key: "performance", label: "Kết quả thực tập", items: [
+    { key: "performance", label: "Năng lực và gợi ý" }, { key: "evaluations", label: "Đánh giá" },
+    { key: "kpi", label: "KPI và lương ảo" }, { key: "certificates", label: "Chứng nhận" },
+  ] },
+] as const;
+
+export function studentSection(route: string) {
+  const section = route.split("/")[0];
+  return STUDENT_SECTIONS.find(entry => entry.items.some(item => item.key === (section === "salary" ? "kpi" : section)));
+}
+
 export const NAV_CONFIG: Record<
   Role,
   { groups: { label: string; items: { key: string; label: string; badge?: string }[] }[] }
@@ -53,9 +70,9 @@ export const NAV_CONFIG: Record<
         items: [
           { key: "overview", label: "Tổng quan" },
           { key: "work", label: "Công việc của tôi" },
-          { key: "sprint", label: "Sprint Board" },
-          { key: "project", label: "Dự án thực tập" },
-          { key: "participation", label: "Thời hạn & kỷ luật" },
+          { key: "sprint", label: "Bảng công việc" },
+          { key: "project", label: "Dự án và công việc" },
+          { key: "participation", label: "Hạn nộp và phân công" },
           { key: "mentor", label: "Trợ lý ảo" },
           { key: "github", label: "GitHub" },
         ],
@@ -70,7 +87,7 @@ export const NAV_CONFIG: Record<
           { key: "evaluations", label: "Đánh giá" },
           { key: "kpi", label: "KPI & Lương ảo" },
           { key: "certificates", label: "Chứng nhận" },
-          { key: "performance", label: "Năng lực & Khuyến nghị" },
+          { key: "performance", label: "Năng lực và gợi ý" },
         ],
       },
       {

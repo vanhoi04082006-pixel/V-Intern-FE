@@ -70,6 +70,8 @@ const PRIORITY_META: Record<string, { label: string; tone: string }> = {
 
 type PlanScope = { initialProjectId?: string; initialSessionId?: string; onConfirmed?: () => void };
 
+const commonProjectPaths = /(?:\b(?:package\.json|package-lock\.json|README\.md|tsconfig\.json)\b|(?:docs|apps|integration|migrations)\/[a-z0-9_.\/-]+)/gi;
+
 export default function InstructorAiPlan(scope: PlanScope = {}) {
   return (
     <div className="w-full space-y-6">
@@ -103,11 +105,22 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
   const [planId, setPlanId] = useState<string>();
   const [pendingPlanId, setPendingPlanId] = useState<string>();
   const [sprintNames, setSprintNames] = useState<Record<number, string>>({});
-  const [taskEdits, setTaskEdits] = useState<Record<string, { assigneeId?: string | null; dueDate?: string | null }>>({});
+  const [taskEdits, setTaskEdits] = useState<Record<string, { assigneeId?: string; dueDate?: string; description?: string; expectedOutput?: string }>>({});
   const members = useApi(() => sessionId ? listSessionMembers(sessionId) : Promise.resolve([]), [sessionId]);
   const taskTitles = new Map(draft?.sprints.flatMap(sprint =>
     sprint.tasks.flatMap(task => task.key ? [[task.key, task.title] as const] : []),
   ));
+  const unfinishedEdits = Object.values(taskEdits).some(edit =>
+    (edit.description !== undefined && !edit.description.trim()) || (edit.expectedOutput !== undefined && !edit.expectedOutput.trim()),
+  );
+  const tasksByPath = new Map<string, string[]>();
+  draft?.sprints.forEach((sprint, sprintIndex) => sprint.tasks.forEach((task, taskIndex) => {
+    const edit = taskEdits[`${sprintIndex}/${taskIndex}`];
+    const scope = `${edit?.description ?? task.description ?? ""} ${edit?.expectedOutput ?? task.expectedOutput ?? ""}`;
+    const paths = new Set(scope.match(commonProjectPaths)?.map(path => path.replace(/\.+$/, "").toLowerCase()));
+    paths.forEach(path => tasksByPath.set(path, [...(tasksByPath.get(path) ?? []), task.title]));
+  }));
+  const possiblySharedPaths = [...tasksByPath].filter(([, tasks]) => tasks.length > 1);
 
   const scopeMissing = !initialProjectId && projects.data?.items.length === 0
     || Boolean(projectId && !initialSessionId && sessions.data?.items.length === 0);
@@ -350,11 +363,12 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
               <InkButton variant="ghost" size="sm" disabled={busy !== null} onClick={() => setDraft(null)}>
                 Bỏ nháp
               </InkButton>
-              <InkButton variant="royal" size="sm" disabled={busy !== null || Object.values(sprintNames).some(name => !name.trim())} onClick={() => setConfirmOpen(true)}>
+              <InkButton variant="royal" size="sm" disabled={busy !== null || unfinishedEdits || Object.values(sprintNames).some(name => !name.trim())} onClick={() => setConfirmOpen(true)}>
                 <VCheck size={14} /> {busy === "confirm" ? "Đang áp dụng…" : "Xác nhận áp dụng"}
               </InkButton>
             </span>
           </div>
+          {unfinishedEdits && <p role="status" className="rounded-lg border border-[var(--warning)] p-2 text-sm">Điền phạm vi và đầu ra ở các nhiệm vụ vừa chỉnh trước khi áp dụng.</p>}
 
           {draft.warnings.length > 0 && (
             <div className="space-y-1.5 rounded-[10px] border-2 border-dashed border-[var(--warning)] p-3">
@@ -368,6 +382,11 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
               </ul>
             </div>
           )}
+          {possiblySharedPaths.length > 0 && <details className="rounded-lg border border-[var(--warning)] p-3 text-sm">
+            <summary className="focus-ink cursor-pointer font-bold">Các phần nhiều nhiệm vụ cùng nhắc đến</summary>
+            <p className="mt-2">Nếu các việc cùng sửa một tệp, hãy chốt người phụ trách và thứ tự ghép PR.</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4">{possiblySharedPaths.map(([path, tasks]) => <li key={path}><strong>{path}</strong> · {tasks.join(", ")}</li>)}</ul>
+          </details>}
 
           <div className="space-y-3">
             {draft.sprints.map((sprint, i) => (
@@ -419,6 +438,21 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
                           </label>
                         </div>
                         {task.expectedOutput && <p className="mt-1 whitespace-pre-wrap break-words text-[0.72rem]"><strong>Đầu ra: </strong>{task.expectedOutput}</p>}
+                        <details className="mt-2 text-sm">
+                          <summary className="focus-ink cursor-pointer font-bold">Điều chỉnh phạm vi và đầu ra</summary>
+                          <div className="mt-2 grid gap-2">
+                            <label className="grid gap-1 font-semibold">Phạm vi nhiệm vụ
+                              <textarea className="focus-ink min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper-raised)] p-2" rows={3} maxLength={2000} disabled={Boolean(busy)}
+                                value={taskEdits[`${i}/${j}`]?.description ?? task.description ?? ""}
+                                onChange={event => { const description = event.target.value; setTaskEdits(current => ({ ...current, [`${i}/${j}`]: { ...current[`${i}/${j}`], description } })); }} />
+                            </label>
+                            <label className="grid gap-1 font-semibold">Đầu ra cần bàn giao
+                              <textarea className="focus-ink min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper-raised)] p-2" rows={2} maxLength={2000} disabled={Boolean(busy)}
+                                value={taskEdits[`${i}/${j}`]?.expectedOutput ?? task.expectedOutput ?? ""}
+                                onChange={event => { const expectedOutput = event.target.value; setTaskEdits(current => ({ ...current, [`${i}/${j}`]: { ...current[`${i}/${j}`], expectedOutput } })); }} />
+                            </label>
+                          </div>
+                        </details>
                         {task.documentation && (
                           <details className="mt-2 min-w-0 text-[0.74rem]">
                             <summary className="focus-ink cursor-pointer font-bold">Hướng dẫn thực hiện nhiệm vụ</summary>
@@ -466,8 +500,7 @@ function SprintAssistant({ initialProjectId, initialSessionId, onConfirmed }: Pl
           <DialogHeader>
             <DialogTitle>Chốt kế hoạch từ nháp AI?</DialogTitle>
             <DialogDescription>
-              Hệ thống kiểm tra lại tính hợp lệ của nháp (phân công, ngày tháng) trước khi tạo sprint + nhiệm vụ thật.
-              Hành động được ghi nhật ký và idempotent theo mã yêu cầu.
+              Hệ thống kiểm tra phân công, ngày và các việc phụ thuộc trước khi tạo nhiệm vụ cho sinh viên.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">

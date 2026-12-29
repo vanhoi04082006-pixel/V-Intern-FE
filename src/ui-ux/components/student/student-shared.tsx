@@ -46,6 +46,7 @@ export type DueTone = "neutral" | "amber" | "red" | "green";
 /** Nhãn đếm ngược hạn nộp + tông màu chữ. */
 export function dueInfo(iso: string): { text: string; tone: DueTone } {
   const days = daysUntil(iso);
+  if (!Number.isFinite(days)) return { text: "Chưa đặt hạn nộp", tone: "neutral" };
   if (days < 0) return { text: `quá hạn ${-days} ngày`, tone: "red" };
   if (days === 0) return { text: "đến hạn hôm nay", tone: "amber" };
   return { text: `còn ${days} ngày`, tone: days <= 2 ? "amber" : "neutral" };

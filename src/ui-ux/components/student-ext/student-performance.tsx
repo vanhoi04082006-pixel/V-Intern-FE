@@ -25,7 +25,6 @@ import { useApi } from "@/ui-ux/lib/use-api";
 import {
   InkBadge,
   MarginNote,
-  NoteCard,
   SketchCard,
   formatDateTimeVN,
 } from "@/ui-ux/components/notebook/ui";
@@ -472,8 +471,9 @@ export default function StudentPerformance() {
   return (
     <div className="space-y-5">
       <PageHeading
-        eyebrow="NĂNG LỰC & KẾT QUẢ"
-        title="Năng lực & Khuyến nghị"
+        eyebrow="Kết quả thực tập"
+        title="Năng lực và gợi ý"
+        sub="Xem tiến độ, năng lực đã ghi nhận và gợi ý để cải thiện công việc."
       />
 
       {perfQ.loading && <LoadingPanel rows={2} label="Đang cộng chỉ số..." />}
@@ -496,10 +496,6 @@ export default function StudentPerformance() {
       {!partQ.loading && partQ.error && <ErrorPanel message={partQ.error} onRetry={partQ.reload} />}
       {!partQ.loading && !partQ.error && partQ.data && <ParticipationSection data={partQ.data} />}
 
-      <NoteCard title="Sổ tay nhỏ" tone="yellow" rotate={-0.9}>
-        Chỉ số cập nhật theo thời gian thực từ máy chủ — muốn cải thiện nhanh, hãy kéo nhiệm vụ{" "}
-        <b>Đang làm</b> sang <b>Chờ duyệt</b> đúng hạn và giữ story point đã cam kết.
-      </NoteCard>
     </div>
   );
 }

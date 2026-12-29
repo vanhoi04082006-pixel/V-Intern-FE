@@ -120,6 +120,8 @@ export function CreateTemplateWizard({ userId, onClose, onCreated }: { userId: s
   function save() {
     try { localStorage.setItem(key, JSON.stringify(draft)); setNotice("Đã lưu nháp trên trình duyệt này."); } catch { setError("Trình duyệt chưa lưu được bản nháp."); }
   }
+  const preview = step === steps.length - 1 ? definition(draft) : null;
+  const previewProblems = preview ? steps.slice(0, -1).flatMap((_, index) => problems(draft, index)) : [];
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
       <DialogHeader><DialogTitle>Tạo mẫu dự án</DialogTitle><DialogDescription>Bước {step + 1}/{steps.length} · {steps[step]}</DialogDescription></DialogHeader>
@@ -155,11 +157,20 @@ export function CreateTemplateWizard({ userId, onClose, onCreated }: { userId: s
           <p className="text-sm text-[var(--ink-soft)]">Khi tạo mẫu, hệ thống thêm một việc tích hợp, kiểm thử và bàn giao.</p>
         </>}
         {step === 4 && <>{text("checks", "Kiểm thử bắt buộc, mỗi dòng một mục", "Tạo việc thành công; tải lại vẫn thấy việc đã lưu.\nTiêu đề rỗng hiển thị đúng lỗi.")}{text("handover", "Bằng chứng bàn giao", "README, commit bàn giao, dữ liệu demo và kết quả kiểm thử.")}</>}
-        {step === 5 && <section className="sketch-border-thin space-y-3 p-4">
-          <h3 className="font-extrabold">{draft.name || "Mẫu chưa đặt tên"}</h3><p>{draft.purpose}</p><p>{draft.scenario}</p>
+        {preview && <section className="sketch-border-thin space-y-4 p-4" aria-label="Đề bài sinh viên sẽ nhận">
+          <div><p className="text-xs font-bold text-[var(--royal-deep)]">Đề bài sinh viên sẽ nhận</p>
+            <h3 className="mt-1 text-lg font-extrabold">{draft.name || "Mẫu chưa đặt tên"}</h3><p>{draft.purpose}</p><p className="mt-1 text-sm">{draft.scenario}</p></div>
+          <h4 className="font-bold">Chức năng cần hoàn thành</h4>
           <ul className="list-disc space-y-1 pl-5">{lines(draft.features).map(feature => <li key={feature}>{feature} · {taskByFeature(draft, feature).length} việc</li>)}</ul>
-          <p className="whitespace-pre-wrap text-sm">{definition(draft).documentation}</p>
-          {steps.slice(0, -1).flatMap((_, index) => problems(draft, index)).map(message => <p key={message} className="text-sm text-[var(--danger)]">{message}</p>)}
+          <h4 className="font-bold">Phân công và bàn giao</h4>
+          <ul className="grid gap-2 text-sm">{preview.sprints[0].tasks.map(task => <li key={task.key} className="rounded-lg border border-[var(--ink-faint)] p-3">
+            <p className="font-bold">{task.title || "Việc chưa đặt tên"}</p>
+            <p>{roleLabel[task.role]}{task.expectedOutput && ` · ${task.expectedOutput}`}</p>
+            {task.dod.length > 0 && <ul className="mt-1 list-disc pl-4">{task.dod.map(check => <li key={check}>{check}</li>)}</ul>}
+          </li>)}</ul>
+          <details className="rounded-lg border border-[var(--ink-faint)] p-3"><summary className="cursor-pointer font-bold">Cài đặt, chạy và kiểm thử</summary>
+            <p className="mt-2 whitespace-pre-wrap text-sm">{preview.documentation}</p></details>
+          {previewProblems.map(message => <p key={message} className="text-sm text-[var(--danger)]">{message}</p>)}
         </section>}
       </div>
       {error && <p role="alert" className="text-sm font-semibold text-[var(--danger)]">{error}</p>}

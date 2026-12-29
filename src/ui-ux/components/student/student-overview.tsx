@@ -1,6 +1,6 @@
 "use client";
 
-import { SystemPageIcon } from "@/ui-ux/components/icons/system-icons";
+import { SystemIcon, SystemPageIcon, type SystemIconName } from "@/ui-ux/components/icons/system-icons";
 import Image from "next/image";
 
 /* =====================================================================
@@ -11,7 +11,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { getTask, updateOwnTask } from "@/lib/api/work";
 import { getKpis, getSalary } from "@/lib/api/outcomes";
-import { ActionError, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
+import { ActionError, InkLink, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import { useApp } from "@/ui-ux/lib/store";
 import { listMyCertificates } from "@/ui-ux/lib/api/outcomes";
 import { getInternOverview } from "@/ui-ux/lib/api/work";
@@ -44,16 +44,12 @@ import {
   VAward,
   VBot,
   VChartColumn,
-  VCheckCheck,
   VChevronRight,
-  VCircleDot,
   VClock,
   VCertificate,
   VHourglass,
-  VInbox,
   VKanban,
   VTerminal,
-  VTimer,
   VTrophy,
   VWallet,
 } from "@/ui-ux/components/icons/v-icons";
@@ -107,18 +103,19 @@ function ActiveView({ data }: { data: InternOverview }) {
 
   return (
     <div className="space-y-5">
-      <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <header data-slot="student-page-header" className="nb-rise flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-start gap-3.5">
           <SystemPageIcon name="overview" />
           <div className="min-w-0">
-            <Eyebrow>TRANG TỔNG QUAN · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })}</Eyebrow>
+            <Eyebrow>{new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })}</Eyebrow>
             <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">
               {timeGreetingVN()}, {firstName}!
             </h1>
-            <SquiggleUnderline className="mt-1 h-2.5 w-44 text-[var(--royal)]" />
+            <p className="mt-2 text-sm text-[var(--ink-soft)]">{data.placement?.session ?? "Theo dõi công việc và tiến độ thực tập của bạn."}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4 pb-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <InkLink href="/intern/work">Mở công việc của tôi</InkLink>
           {allDone && (
             <StampMoc tone="blue" rotate={-8} className="shrink-0">
               Đã hoàn tất
@@ -140,38 +137,19 @@ function ActiveView({ data }: { data: InternOverview }) {
         {data.focusedTask ? (
           <FocusedTaskCard key={data.focusedTask.id} task={data.focusedTask} />
         ) : (
-          <NoteCard title="Chưa có task đang dở" tone="pink" rotate={-1}>
-            Khi bạn bấm &quot;Chuyển sang Đang làm&quot; ở một nhiệm vụ nào đó, nó sẽ hiện ngay tại đây để bạn
-            đọc lại và viết tiếp.
-          </NoteCard>
+          <section className="sketch-card space-y-2 p-5">
+            <h2 className="text-lg font-bold">Việc đang làm</h2>
+            <p className="text-sm text-[var(--ink-soft)]">Chưa có việc đang làm. Mở một nhiệm vụ và chọn Bắt đầu công việc.</p>
+          </section>
         )}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_330px]">
-        <section aria-labelledby="activity-title" className="sketch-card p-5">
+      <section aria-labelledby="activity-title" className="sketch-card p-5">
           <h2 id="activity-title" className="text-lg font-bold">
             Hoạt động gần đây
           </h2>
-          <p className="mb-3 text-[0.78rem] text-[var(--ink-soft)]">
-            Nhật ký hệ thống ghi lại từng nét mực bạn để lại trong sổ.
-          </p>
           <ActivityList items={data.recentActivity} />
-        </section>
-        <div className="space-y-4">
-          <NoteCard title="Nhắc nhỏ" tone="yellow" tapeVariant="candy" rotate={1}>
-            Nộp sớm một bài đúng hạn vẫn hơn ba bài trễ hạn. <b>Đánh giá tự động chỉ để tham khảo</b> —
-            giảng viên mới là người chốt điểm chính thức!
-          </NoteCard>
-          {allDone && (
-            <SketchCard hover={false} className="p-4 text-center">
-              <CheckDoodle className="mx-auto h-8 w-8 text-[var(--success)]" />
-              <p className="mt-2 font-hand text-lg leading-snug">
-                Ngọn cờ sprint đã cắm xong — nghỉ tay một chút rồi sang Sprint Board chốt sổ nhé!
-              </p>
-            </SketchCard>
-          )}
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -190,7 +168,7 @@ function PlacementCard({ placement }: { placement: NonNullable<InternOverview["p
       <Tape variant="blue" rotate={2} className="tape-gold -top-3 right-8 !h-5 !w-24" />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <Eyebrow>DỰ ÁN ĐANG GẮN</Eyebrow>
+          <Eyebrow>Dự án thực tập</Eyebrow>
           <h2 className="mt-1 text-xl font-extrabold leading-snug text-[var(--ink)]">{placement.project}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <CodeChip code={placement.projectCode} />
@@ -200,20 +178,20 @@ function PlacementCard({ placement }: { placement: NonNullable<InternOverview["p
                 <span className="ws-dot-live" aria-hidden="true" />
                 {placement.sprint} · Đang diễn ra
               </span>
-            ) : (
+            ) : placement.sprint && (
               <InkBadge tone={sprintTone} dot>
                 {placement.sprint} · {placement.sprintStatus}
               </InkBadge>
             )}
           </div>
         </div>
-        <MarginNote className="hidden max-w-52 lg:block">đồng hồ sprint đang chạy đều tay</MarginNote>
+        <InkLink href="/intern/project">Xem đề bài</InkLink>
       </div>
       <div className="mt-5">
         <div className="flex items-center justify-between gap-3 text-[0.72rem] font-bold uppercase tracking-wide">
-          <span className="text-[var(--ink-soft)]">Tiến độ phiên thực tập</span>
+          <span className="text-[var(--ink-soft)]">Tiến độ nhiệm vụ của bạn</span>
           <span className="tabular text-[var(--royal)]">
-            <CountUpNumber value={placement.progressPct} suffix="%" /> · {placement.weekLabel}
+            <CountUpNumber value={placement.progressPct} suffix="%" />{placement.weekLabel && ` · ${placement.weekLabel}`}
           </span>
         </div>
         <div
@@ -222,7 +200,7 @@ function PlacementCard({ placement }: { placement: NonNullable<InternOverview["p
           aria-valuenow={placement.progressPct}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Tiến độ phiên thực tập"
+          aria-label="Tiến độ nhiệm vụ của bạn"
         >
           <div
             className="bar-grow h-full rounded-full bg-[var(--royal)]"
@@ -238,55 +216,20 @@ function PlacementCard({ placement }: { placement: NonNullable<InternOverview["p
 
 function MetricTiles({ summary }: { summary: InternOverview["taskSummary"] }) {
   const tiles = [
-    { key: "total", label: "Tất cả", icon: VInbox, value: summary.total, accent: false },
-    { key: "todo", label: "Cần bắt đầu", icon: VCircleDot, value: summary.todo, accent: false },
-    { key: "doing", label: "Đang thực hiện", icon: VTimer, value: summary.doing, accent: false },
-    { key: "review", label: "Chờ phản hồi", icon: VHourglass, value: summary.review, accent: false },
-    { key: "done", label: "Đã hoàn thành", icon: VCheckCheck, value: summary.done, accent: true },
-  ] as const;
-  const total = Math.max(1, summary.total);
+    ["total", "Tất cả nhiệm vụ", "tasks"], ["todo", "Cần bắt đầu", "planning"],
+    ["doing", "Đang làm", "sprints"], ["review", "Chờ phản hồi", "deadline"],
+    ["done", "Đã hoàn thành", "certificate"],
+  ] as const satisfies readonly (readonly [keyof typeof summary, string, SystemIconName])[];
 
   return (
-    <div className="nb-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="list" aria-label="Số liệu nhiệm vụ">
-      {tiles.map((t) => {
-        const Icon = t.icon;
-        const share = Math.round((t.value / total) * 100);
-        return (
-          <div
-            key={t.key}
-            role="listitem"
-            className={cn("sketch-card sketch-card-hover p-4", t.accent && summary.done > 0 && "border-[var(--success)]")}
-          >
-            <span
-              className={cn(
-                "grid h-9 w-9 place-items-center rounded-[8px_10px_8px_10px] border-2 border-[var(--ink)]",
-                t.accent ? "bg-[var(--note-mint)] text-[var(--note-mint-ink)]" : "bg-[var(--blue-mist)] text-[var(--royal)]",
-              )}
-            >
-              <Icon size={17} />
-            </span>
-            <p
-              className={cn(
-                "mt-2.5 text-2xl font-extrabold leading-none",
-                t.accent && summary.done > 0 && "text-[var(--success)]",
-              )}
-            >
-              <CountUpNumber value={t.value} />
-            </p>
-            <p className="mt-1 text-[0.7rem] font-semibold text-[var(--ink-soft)]">{t.label}</p>
-            <div
-              className="mt-2.5 h-1.5 overflow-hidden rounded-full border border-[color-mix(in_srgb,var(--ink)_45%,transparent)] bg-[var(--paper)]"
-              aria-hidden="true"
-            >
-              <div
-                className={cn("bar-grow h-full rounded-full", t.accent ? "bg-[var(--success)]" : "bg-[var(--royal)]")}
-                style={{ width: `${share}%` }}
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <ul className="student-dashboard-metrics" aria-label="Số liệu nhiệm vụ">
+      {tiles.map(([key, label, icon]) => <li key={key}>
+        <a href={key === "total" ? "/intern/work" : `/#/intern/work/filter/${key}`} className="sketch-card sketch-card-hover student-metric focus-ink" data-task-state={key}>
+          <span className="student-metric-icon"><SystemIcon name={icon} size={19} /></span>
+          <strong className="text-2xl tabular-nums">{summary[key]}</strong><span className="text-sm font-semibold">{label}</span>
+        </a>
+      </li>)}
+    </ul>
   );
 }
 
@@ -370,7 +313,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
       label: "Hạn nộp",
       node: (
         <span className={cn("tabular inline-flex items-center gap-1 text-[0.8rem] font-semibold", DUE_TONE_TEXT[due.tone])}>
-          <VClock size={13} /> {formatDateVN(task.dueDate)} · {due.text}
+          <VClock size={13} /> {task.dueDate && `${formatDateVN(task.dueDate)} · `}{due.text}
         </span>
       ),
     },
@@ -392,7 +335,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
           <div className="flex flex-wrap items-center gap-2">
             <CodeChip code={task.code} />
             <InkBadge tone={TASK_STATUS_META[task.status].tone} dot>
-              {TASK_STATUS_META[task.status].label}
+              {task.status === "review" ? "Chờ phản hồi" : TASK_STATUS_META[task.status].label}
             </InkBadge>
             <button
               type="button"
@@ -450,7 +393,7 @@ function FocusedTaskCard({ task }: { task: Task }) {
               <VBot size={16} /> Hỏi Mentor về task này
             </InkButton>
             <InkButton variant="outline" size="sm" onClick={() => navigate("sprint")}>
-              <VKanban size={16} /> Mở Sprint Board
+              <VKanban size={16} /> Mở bảng công việc
             </InkButton>
           </div>
         </div>
@@ -533,7 +476,7 @@ function WaitingView({ data }: { data: InternOverview }) {
 
   return (
     <div className="space-y-5">
-      <header className="nb-rise flex items-start gap-3.5">
+      <header data-slot="student-page-header" className="nb-rise flex items-start gap-3.5">
         <SystemPageIcon name="overview" />
         <div className="min-w-0">
           <Eyebrow>TRANG TỔNG QUAN · {eyebrow}</Eyebrow>
@@ -710,7 +653,7 @@ function FinishedView({ data }: { data: InternOverview }) {
 
   return (
     <div className="space-y-5">
-      <header className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <header data-slot="student-page-header" className="nb-rise flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-start gap-3.5">
           <SystemPageIcon name="overview" />
           <div className="min-w-0">

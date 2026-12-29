@@ -34,14 +34,14 @@ export const workspaceGuideSteps: Record<Role, readonly GuideStep[]> = {
       title: "Hoàn thành nội quy và nhận dự án",
       instructions: [
         "Nếu trang dự án yêu cầu hoàn thành nội quy, chọn Làm bài trắc nghiệm và nộp bài.",
-        "Khi đã được phân công, mở lại Dự án thực tập để xem mục tiêu, thông tin nhóm và công việc của dự án.",
+        "Khi đã được phân công, mở Dự án và công việc để xem mục tiêu, đề bài và tài liệu bàn giao.",
       ],
     },
     {
       route: "sprint",
       title: "Xem việc cần làm trong đợt",
       instructions: [
-        "Mở Sprint Board để xem công việc theo từng đợt và theo dõi hạn nộp.",
+        "Trong Dự án và công việc, mở Bảng công việc rồi chọn đợt để xem nhiệm vụ và hạn nộp.",
         "Mở một công việc để đọc yêu cầu và tiêu chí hoàn thành trước khi bắt đầu.",
       ],
     },
@@ -49,7 +49,7 @@ export const workspaceGuideSteps: Record<Role, readonly GuideStep[]> = {
       route: "mentor",
       title: "Hỏi khi gặp vướng mắc",
       instructions: [
-        "Trong Trợ lý ảo, nêu việc đang làm, lỗi đang gặp và cách bạn đã thử.",
+        "Mở Trợ lý học tập, nêu việc đang làm, lỗi đang gặp và cách bạn đã thử.",
         "Đối chiếu hướng dẫn với yêu cầu của công việc và kiểm tra lại trên bài làm của bạn.",
       ],
     },
@@ -57,7 +57,7 @@ export const workspaceGuideSteps: Record<Role, readonly GuideStep[]> = {
       route: "work",
       title: "Nộp bài và theo dõi góp ý",
       instructions: [
-        "Liên kết GitHub trong mục GitHub. Sau đó mở công việc, nhập đường dẫn Pull Request và tóm tắt phần đã làm.",
+        "Mở Kho mã GitHub trong Dự án và công việc để liên kết tài khoản. Vào Việc của tôi, mở nhiệm vụ rồi nhập đường dẫn Pull Request và tóm tắt phần đã làm.",
         "Nếu được yêu cầu sửa, đọc góp ý, cập nhật bài rồi nộp lại. Bài chấm sơ bộ đạt sẽ chờ giảng viên duyệt điểm chính thức.",
       ],
     },
@@ -65,7 +65,7 @@ export const workspaceGuideSteps: Record<Role, readonly GuideStep[]> = {
       route: "kpi",
       title: "Xem kết quả thực tập",
       instructions: [
-        "Mở Đánh giá để đọc nhận xét. Trong KPI & Lương ảo, chuyển giữa hai thẻ để xem điểm và sổ giao dịch.",
+        "Trong Kết quả thực tập, mở Đánh giá để đọc nhận xét hoặc mở KPI và lương ảo để xem điểm và sổ giao dịch.",
         "Mở Chứng nhận sau khi nhà trường cấp để xem hoặc tải chứng nhận của bạn.",
       ],
     },

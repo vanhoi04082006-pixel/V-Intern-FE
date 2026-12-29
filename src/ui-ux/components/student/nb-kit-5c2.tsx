@@ -32,7 +32,7 @@ export function PageHeading({
 }) {
   const workspace = useWorkspaceRoute();
   return (
-    <header className="nb-rise mb-6 flex items-start gap-3.5">
+    <header data-slot="student-page-header" className="nb-rise mb-6 flex items-start gap-3.5">
       {workspace && <SystemPageIcon name={systemIconForRoute(workspace.route, workspace.role)} />}
       <div className="min-w-0">
         <p className="eyebrow">{eyebrow}</p>

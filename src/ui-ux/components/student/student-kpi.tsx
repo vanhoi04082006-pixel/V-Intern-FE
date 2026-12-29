@@ -89,8 +89,8 @@ export default function StudentKpi({ initialTab = "kpi" }: { initialTab?: Tab } 
   const [tab, setTab] = useState<Tab>(initialTab);
   const records = useApi(getKpis, []);
   return <div className="space-y-4">
-    <StaffPageHeader eyebrow="Năng lực & kết quả" title="KPI & Lương ảo" />
-    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="KPI và lương ảo">
+    <StaffPageHeader eyebrow="Kết quả thực tập" title="KPI và lương ảo" sub="Xem mục tiêu theo từng kỳ và các khoản thưởng, trừ đã ghi nhận." />
+    <div data-slot="collection-toolbar" className="flex flex-wrap items-center gap-2" role="tablist" aria-label="KPI và lương ảo">
       {([["kpi", "KPI"], ["salary", "Lương ảo"]] as const).map(([id, label]) =>
         <InkButton key={id} id={`tab-${id}`} role="tab" aria-selected={tab === id} aria-controls={`panel-${id}`}
           variant={tab === id ? "royal" : "outline"} onClick={() => setTab(id)}>{label}</InkButton>,

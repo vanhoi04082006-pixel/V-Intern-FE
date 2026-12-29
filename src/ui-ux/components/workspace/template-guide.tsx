@@ -5,6 +5,7 @@ import type { TemplateDefinition } from "@/ui-ux/lib/api/projects";
 import { InkButton } from "@/ui-ux/components/notebook/reveal";
 import { SketchCard } from "@/ui-ux/components/notebook/ui";
 import { taskTeamStarter } from "./task-team-starter";
+import { templateDeliveryKit } from "./template-delivery-kit";
 
 function Items({ label, items }: { label: string; items: string[] }) {
   if (!items.length) return null;
@@ -14,12 +15,12 @@ function Items({ label, items }: { label: string; items: string[] }) {
   </div>;
 }
 
-export function LearningFiles({ material, code }: { material: LearningPackage; code: string }) {
+export function LearningFiles({ material, code, guideOnly = false }: { material: LearningPackage; code: string; guideOnly?: boolean }) {
   const files = [...material.starterFiles, ...(material.sampleData ?? [])];
   return <section aria-label="Tài liệu khởi động" className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-lg font-extrabold">Tài liệu khởi động</h3>
-      <InkButton variant="royal" size="sm" onClick={() => downloadStarter(material, code)}>Tải bộ khởi tạo ZIP</InkButton>
+      <h3 className="text-lg font-extrabold">{guideOnly ? "Hợp đồng mẫu và dữ liệu thử" : "Tài liệu khởi động"}</h3>
+      <InkButton variant="royal" size="sm" onClick={() => downloadStarter(material, code)}>{guideOnly ? "Tải tài liệu và dữ liệu thử (ZIP)" : "Tải bộ khởi tạo ZIP"}</InkButton>
     </div>
     <Items label="Kiến thức và công cụ cần có" items={material.prerequisites} />
     <p className="whitespace-pre-wrap"><strong>Cài đặt</strong> · {material.setup}</p>
@@ -33,7 +34,7 @@ export function LearningFiles({ material, code }: { material: LearningPackage; c
   </section>;
 }
 
-export function TemplateGuide({ definition, code }: { definition: TemplateDefinition; code: string }) {
+export function TemplateGuide({ definition, code, learningPackage }: { definition: TemplateDefinition; code: string; learningPackage?: LearningPackage | null }) {
   const d = definition;
   const fullstack = d.roleDetails.some(role => role.code === "frontend") && d.roleDetails.some(role => role.code === "backend");
   const absent = [
@@ -52,7 +53,8 @@ export function TemplateGuide({ definition, code }: { definition: TemplateDefini
     "Tạo một nhánh và PR cho từng việc, nộp PR khi còn mở. Nếu xung đột, cập nhật nhánh đích, giải quyết cùng người liên quan và chạy lại kiểm thử.",
     "## Kiểm thử và bàn giao", bullets(d.scenarios), bullets(d.dod), bullets(d.deliverables), bullets(d.artifacts),
   ].filter(Boolean).join("\n\n");
-  const material = d.learningPackage ?? (fullstack && code === "LEARN-TASKS-V1" ? taskTeamStarter(text) : null);
+  const material = learningPackage ?? d.learningPackage ?? (fullstack && code === "LEARN-TASKS-V1" ? taskTeamStarter(text) : null);
+  const deliveryKit = material ? null : templateDeliveryKit(code, d.name || code);
   function downloadGuide() {
     const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
     const link = document.createElement("a");
@@ -137,7 +139,8 @@ export function TemplateGuide({ definition, code }: { definition: TemplateDefini
       </details>}
     </SketchCard>
     <SketchCard hover={false} className="space-y-3 p-4">
-      {material ? <LearningFiles material={material} code={code} /> : <p>Mẫu này có đề bài và kế hoạch. Gói mã khởi tạo chưa được đính kèm.</p>}
+      {material ? <LearningFiles material={material} code={code} /> : deliveryKit ? <LearningFiles material={deliveryKit} code={code} guideOnly />
+        : <p className="text-sm text-[var(--ink-soft)]">Cần bổ sung gói khởi tạo hoặc dữ liệu thử cho mẫu này.</p>}
     </SketchCard>
   </div>;
 }

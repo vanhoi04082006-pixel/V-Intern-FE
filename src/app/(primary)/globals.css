@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../../styles/admin-workspace.css";
 @import "../../styles/instructor-workspace.css";
+@import "../../styles/student-workspace.css";
 
 @custom-variant dark (&:is(.dark *));
 
