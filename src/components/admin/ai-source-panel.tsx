@@ -17,7 +17,7 @@ const labels = {
   shopaikey: "ShopAIKey",
   mock: "Nguồn kiểm thử",
 } as const;
-type Source = "deployment" | "ollama" | "gemini" | "openai" | "compatible";
+type Source = "deployment" | "ollama" | "shopaikey" | "gemini" | "openai" | "compatible";
 type SourceView = {
   configured: { version: number; provider: Source; model?: string; connection?: string; savedKeys: string[] } | null;
   activeProvider: keyof typeof labels | null;
@@ -32,6 +32,7 @@ const inputClass = "min-h-11 w-full min-w-0 rounded-lg border border-[var(--ink)
 const instructions: Record<Source, readonly string[]> = {
   deployment: ["Dùng cấu hình đã được người vận hành chuẩn bị, ví dụ ShopAIKey.", "Nếu tên dịch vụ đang chạy đã đúng, bạn có thể tiếp tục sử dụng ngay."],
   ollama: ["Nhập địa chỉ và tên mô hình đã cài trên máy chủ Ollama.", "Kiểm tra mô hình và lưu cấu hình Ollama trước khi chọn Lưu dịch vụ AI."],
+  shopaikey: ["Nhập khóa truy cập từ ShopAIKey. V-INTERN dùng các mô hình đã thiết lập cho từng chức năng.", "Chọn Lưu dịch vụ AI rồi khởi động lại dịch vụ để áp dụng."],
   gemini: ["Sao chép mã mô hình và khóa API của dự án từ Google AI Studio.", "Nhập thông tin hoặc để trống khóa nếu máy chủ đã có khóa Gemini, rồi chọn Lưu dịch vụ AI."],
   openai: ["Dùng khóa API của dự án trên OpenAI Platform và mã mô hình GPT được cấp quyền.", "Chọn mô hình hỗ trợ đọc PDF nếu cần chấm bố cục CV. Sau đó chọn Lưu dịch vụ AI."],
   compatible: ["Chọn một kết nối HTTPS đã được người vận hành cho phép.", "Nhập mã mô hình và khóa do dịch vụ cấp, rồi chọn Lưu dịch vụ AI."],
@@ -55,10 +56,11 @@ function SourceForm({ initial, editable }: { initial: SourceView; editable: bool
   const [apiKey, setApiKey] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const cloud = selection === "gemini" || selection === "openai" || selection === "compatible";
+  const needsModel = selection === "gemini" || selection === "openai" || selection === "compatible";
+  const cloud = needsModel || selection === "shopaikey";
   const pending = view.configured && view.configured.version !== view.activeVersion;
   const savedKey = view.configured?.savedKeys.includes(selection === "compatible" ? `compatible:${connection}` : selection);
-  const standardChoices: Source[] = view.cloudAllowed ? ["deployment", "ollama", "gemini", "openai", "compatible"] : ["deployment", "ollama"];
+  const standardChoices: Source[] = view.cloudAllowed ? ["deployment", "ollama", "shopaikey", "gemini", "openai", "compatible"] : ["deployment", "ollama"];
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -67,7 +69,7 @@ function SourceForm({ initial, editable }: { initial: SourceView; editable: bool
     try {
       setView(await request("/admin/ai-configuration/source", read, { method: "PUT", body: {
         version: view.configured?.version ?? 0, provider: selection,
-        ...(cloud && { model: model.trim() }),
+        ...(needsModel && { model: model.trim() }),
         ...(selection === "compatible" && { connection }),
         ...(cloud && apiKey && { apiKey: apiKey.trim() }),
       } }));
@@ -107,9 +109,9 @@ function SourceForm({ initial, editable }: { initial: SourceView; editable: bool
         </select>
       </label>}
       {cloud && <>
-        <label className="grid gap-1 text-sm font-semibold">Mã mô hình
+        {needsModel && <label className="grid gap-1 text-sm font-semibold">Mã mô hình
           <input maxLength={100} className={inputClass} value={model} onChange={event => setModel(event.target.value)} required />
-        </label>
+        </label>}
         <label className="grid gap-1 text-sm font-semibold">Khóa truy cập
           <input type="password" autoComplete="new-password" className={inputClass} maxLength={512}
             placeholder={savedKey ? "Để trống để dùng khóa đã lưu" : "Nhập khóa hoặc dùng khóa máy chủ đã có"}
