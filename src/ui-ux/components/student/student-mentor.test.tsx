@@ -33,6 +33,7 @@ async function sendQuestion() {
   render(<StudentMentor />);
   const composer = await screen.findByRole("textbox", { name: "Nhập câu hỏi cho trợ lý ảo" });
   const send = screen.getByRole("button", { name: "Gửi tin nhắn cho trợ lý ảo" });
+  await waitFor(() => expect(composer).toBeEnabled());
   fireEvent.change(composer, { target: { value: question } });
   fireEvent.click(send);
   await waitFor(() => expect(sendMentorMessage).toHaveBeenCalledWith(conversation.id, question));

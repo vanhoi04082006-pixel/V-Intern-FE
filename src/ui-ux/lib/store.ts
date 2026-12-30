@@ -44,8 +44,8 @@ export function adminSection(route: string) {
 
 export const STUDENT_SECTIONS = [
   { key: "project", label: "Dự án và công việc", items: [
-    { key: "project", label: "Dự án" }, { key: "work", label: "Việc của tôi" },
-    { key: "sprint", label: "Bảng công việc" }, { key: "participation", label: "Hạn nộp và phân công" },
+    { key: "project", label: "Dự án" }, { key: "work", label: "Công việc của tôi" },
+    { key: "participation", label: "Hạn nộp và phân công" },
     { key: "github", label: "Kho mã GitHub" },
   ] },
   { key: "performance", label: "Kết quả thực tập", items: [
@@ -55,8 +55,9 @@ export const STUDENT_SECTIONS = [
 ] as const;
 
 export function studentSection(route: string) {
-  const section = route.split("/")[0];
-  return STUDENT_SECTIONS.find(entry => entry.items.some(item => item.key === (section === "salary" ? "kpi" : section)));
+  const current = route.split("/")[0];
+  const section = current === "sprint" ? "work" : current === "salary" ? "kpi" : current;
+  return STUDENT_SECTIONS.find(entry => entry.items.some(item => item.key === section));
 }
 
 export const NAV_CONFIG: Record<
@@ -73,7 +74,7 @@ export const NAV_CONFIG: Record<
           { key: "sprint", label: "Bảng công việc" },
           { key: "project", label: "Dự án và công việc" },
           { key: "participation", label: "Hạn nộp và phân công" },
-          { key: "mentor", label: "Trợ lý ảo" },
+          { key: "mentor", label: "Trợ lý học tập" },
           { key: "github", label: "GitHub" },
         ],
       },

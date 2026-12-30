@@ -58,6 +58,14 @@ describe("Nest work boundary", () => {
     expect(parseTask({ ...task, review }).review).toEqual(review);
     expect(parseTask(task).review).toBeUndefined();
   });
+  it('preserves dependency blockers and assignment editability without accepting malformed workflow data', () => {
+    const workflow = { editable: true, blockedBy: ['VIN-100', 'VIN-101'] };
+    expect(parseTask({ ...task, workflow }).workflow).toEqual(workflow);
+    expect(parseTask({ ...task, workflow: { editable: false, blockedBy: [] } }).workflow?.editable).toBe(false);
+    expect(parseTask(task).workflow).toBeUndefined();
+    expect(() => parseTask({ ...task, workflow: { ...workflow, editable: 'true' } })).toThrow();
+    expect(() => parseTask({ ...task, workflow: { ...workflow, blockedBy: [1] } })).toThrow();
+  });
   it("rejects legacy/invalid task status", () =>
     expect(() => parseTask({ ...task, status: "in_progress" })).toThrow());
   it('preserves repository state on task cards and rejects unknown provider states', () => {

@@ -47,7 +47,6 @@ import {
   VChevronRight,
   VClock,
   VCertificate,
-  VHourglass,
   VKanban,
   VTerminal,
   VTrophy,

@@ -23,9 +23,14 @@ export function useLiveAction(reload?: () => void) {
       const details = failure instanceof ApiError && failure.code === "VALIDATION_ERROR" && Array.isArray(failure.details)
         ? failure.details.filter((detail): detail is string => typeof detail === "string").slice(0, 8).map(detail => detail.slice(0, 240))
         : [];
-      setError(failure instanceof Error
+      const blocked = failure instanceof ApiError && failure.code === "TASK_DEPENDENCIES_PENDING" && typeof failure.details === "object" && failure.details !== null && "blockedBy" in failure.details
+        && Array.isArray(failure.details.blockedBy) ? failure.details.blockedBy.filter((code): code is string => typeof code === "string").join(", ") : "";
+      const message = failure instanceof Error
         ? [failure.message, ...details].join(" · ")
-        : "Không thực hiện được thao tác. Vui lòng thử lại.");
+        : "Không thực hiện được thao tác. Vui lòng thử lại.";
+      const feedback = blocked ? `${message} Đang chờ ${blocked}.` : message;
+      setError(feedback);
+      toast.error(feedback);
     } finally {
       pending.current = false;
       setBusy(false);

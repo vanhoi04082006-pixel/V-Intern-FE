@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Content as DrawerContent } from "@radix-ui/react-dialog";
 import { VX } from "@/ui-ux/components/icons/v-icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Stagger, StaggerItem } from "@/ui-ux/components/notebook/reveal";
 import { InkBadge } from "@/ui-ux/components/notebook/ui";
 import {
@@ -451,7 +451,7 @@ function SidebarContent({
 
       {/* Điều hướng nhóm — stagger entrance (tôn trọng reduced-motion) */}
       <nav
-        className={cn("flex-1 overflow-y-auto py-4 [scrollbar-width:thin]", collapsed ? "px-2" : "px-3")}
+        className={cn(user.role === "intern" ? "min-h-0 overflow-y-auto py-3 [scrollbar-width:thin]" : "flex-1 overflow-y-auto py-4 [scrollbar-width:thin]", collapsed ? "px-2" : "px-3")}
         aria-label="Điều hướng chính"
         data-guide="menu"
       >
@@ -1164,7 +1164,7 @@ function WorkspacePage({ user, route, orientationChecked = false }: { user: Sess
     const status = rest.length === 1 ? taskStatuses.find(value => value === rest[0]) : undefined;
     if (!status) return missing;
     if (!isRouteAvailable(user, section)) return denied;
-    return <StudentOrientation showLink><TaskList role={role} initialStatus={status} /></StudentOrientation>;
+    return <StudentOrientation showLink><StudentSprint initialStatus={status} /></StudentOrientation>;
   }
   if (section === "overview" && id === "sprint" && role === "instructor" && rest.length === 2) {
     return canNavigate(role, section) ? <InstructorOverview initialSessionId={rest[0]} initialSprintId={rest[1]} /> : missing;
@@ -1194,7 +1194,7 @@ function WorkspacePage({ user, route, orientationChecked = false }: { user: Sess
   if (role === "intern") {
     switch (section) {
       case "overview": return !id ? <StudentOverview /> : missing;
-      case "work": return id ? <TaskDetail id={id} role={role} canReview={false} /> : <TaskList role={role} />;
+      case "work": return id ? <TaskDetail id={id} role={role} canReview={false} /> : <StudentSprint />;
       case "sprint": return !id ? <StudentSprint /> : missing;
       case "project": return !id ? <StudentProject /> : missing;
       case "participation": return !id ? <StudentParticipation /> : missing;
@@ -1282,7 +1282,7 @@ function AdminSectionNavigation({ route, onNavigate }: { route: string; onNaviga
 function StudentSectionNavigation({ route, user }: { route: string; user: SessionUser }) {
   const group = studentSection(route);
   if (!group) return null;
-  const current = route.split("/")[0];
+  const current = route.split("/")[0] === "sprint" ? "work" : route.split("/")[0];
   return <nav aria-label={group.label} className="student-section-nav">
     <ul>{group.items.map(item => {
       const active = current === item.key || (current === "salary" && item.key === "kpi");
@@ -1310,11 +1310,26 @@ export default function AppShell() {
      user khi đó là null, trả về null thay vì crash đọc user.role. */
   if (!user) return null;
 
+  function followWorkspaceLink(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
+    if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    const hashPrefix = `#/${user!.role}/`;
+    const next = url.hash.startsWith(hashPrefix) ? url.hash.slice(hashPrefix.length)
+      : url.pathname.startsWith(`/${user!.role}/`) ? workspaceEntryRoute(url.pathname) : undefined;
+    if (!next) return;
+    event.preventDefault();
+    navigate(next, url.pathname + url.search + url.hash);
+  }
+
   return (
     <ShellNotifContext.Provider value={notif}>
       <div
         className="workspace-ui flex min-h-screen bg-[var(--paper)] text-[var(--ink)]"
         data-role={user.role}
+        data-current-section={route.split("/")[0]}
       >
         <a
           href="#workspace-content"
@@ -1329,7 +1344,7 @@ export default function AppShell() {
         {/* Sidebar desktop (thu gọn icon-only hoặc mở rộng) */}
         <aside
           className={cn(
-            "no-print fixed inset-y-0 left-0 z-40 hidden border-r-2 border-[var(--ink)] bg-[var(--sidebar)] transition-[width] duration-200 lg:block",
+            "no-print fixed inset-y-0 left-0 z-40 hidden border-r-2 border-[var(--ink)] bg-[var(--sidebar)] transition-[width] duration-200 motion-reduce:transition-none lg:block",
             sidebarCollapsed ? "w-[4.5rem]" : "w-60",
           )}
         >
@@ -1341,7 +1356,7 @@ export default function AppShell() {
         {/* Vùng nội dung */}
         <div
           className={cn(
-            "flex min-w-0 flex-1 flex-col transition-[padding] duration-200",
+            "flex min-w-0 flex-1 flex-col lg:transition-[padding] lg:duration-200 motion-reduce:transition-none",
             sidebarCollapsed ? "lg:pl-[4.5rem]" : "lg:pl-60",
           )}
         >
@@ -1350,25 +1365,25 @@ export default function AppShell() {
             ref={mainRef}
             id="workspace-content"
             tabIndex={-1}
+            onClick={followWorkspaceLink}
             className={cn(
               "mx-auto w-full flex-1 scroll-mt-16 px-4 py-6 sm:px-6 lg:px-8",
-              sidebarCollapsed ? "max-w-[84rem]" : "max-w-[76rem]",
+              user.role === "intern" && route === "mentor" ? "max-w-none" : sidebarCollapsed ? "max-w-[84rem]" : "max-w-[76rem]",
             )}
           >
-            <AnimatePresence mode="wait">
+            {user.role === "intern" && <StudentSectionNavigation route={route} user={user} />}
+            <AnimatePresence initial={false}>
               <motion.div
                 key={`${user.role}-${route}`}
                 data-workspace-route={route}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.26, ease: [0.21, 0.47, 0.32, 0.98] }}
+                initial={false}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0 }}
               >
                 {/* Lật trang: class re-key theo route, không đụng transform
                     của motion.div cha (chuyển trang vẫn fade mượt). */}
                 {user.role === "admin" && !route.includes("/") && <AdminSectionNavigation route={route}
                   onNavigate={target => navigate(target, workspaceHref(user.role, target))} />}
-                {user.role === "intern" && <StudentSectionNavigation route={route} user={user} />}
                 <WorkspaceRouteContext.Provider value={{ role: user.role, route }}>
                   <WorkspacePage user={user} route={route} />
                 </WorkspaceRouteContext.Provider>

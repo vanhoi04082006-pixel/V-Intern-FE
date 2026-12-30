@@ -1,420 +1,147 @@
 "use client";
 
-import { SystemPageIcon } from "@/ui-ux/components/icons/system-icons";
-
-/* =====================================================================
- * STUDENT SPRINT — "Sprint Board": kanban cá nhân 4 cột kéo–thả bằng
- * @dnd-kit/core, có nút mũi tên thay thế cho bàn phím + bảng tóm tắt.
- * ===================================================================== */
-
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { toast } from "sonner";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  TouchSensor,
-  closestCorners,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { motion } from "framer-motion";
-import { listMyTasks } from "@/ui-ux/lib/api/work";
-import { getOwnSprints, getTask, updateOwnTask } from "@/lib/api/work";
-import { getWorkspace } from "@/lib/api/workspace";
-import { InkLink, useLiveAction, ActionError } from "@/ui-ux/components/workspace/live-actions";
+import { getTask, listTasks, priorityLabels, updateOwnTask, type Task, type TaskStatus } from "@/lib/api/work";
+import { InkBadge, formatDateVN } from "@/ui-ux/components/notebook/ui";
+import { InkButton } from "@/ui-ux/components/notebook/reveal";
+import { EmptyState, PencilLines, SectionError, SketchInput, StaffPageHeader } from "@/ui-ux/components/staff/staff-kit";
+import { ActionError, InkLink, selectStyle, useLiveAction } from "@/ui-ux/components/workspace/live-actions";
 import { useApi } from "@/ui-ux/lib/use-api";
-import type { Task, TaskStatus } from "@/ui-ux/lib/types";
+import { useApp } from "@/ui-ux/lib/store";
 import { cn } from "@/ui-ux/lib/utils";
-import {
-  Eyebrow,
-  InkBadge,
-  PRIORITY_META,
-  SketchCard,
-  Tape,
-} from "@/ui-ux/components/notebook/ui";
-import {
-  VColumns,
-  VHourglass,
-  VLock,
-} from "@/ui-ux/components/icons/v-icons";
-import {
-  ErrorNote,
-  LoadingBlocks,
-  MiniBar,
-  PRIORITY_SPINE,
-  PointsChip,
-  STATUS_ORDER,
-  CodeChip,
-  daysUntil,
-} from "./student-shared";
 
-const COLUMNS: { key: TaskStatus; label: string; tape: "slate" | "blue" | "warm" | "mint" }[] = [
-  { key: "todo", label: "Cần làm", tape: "slate" },
-  { key: "doing", label: "Đang làm", tape: "blue" },
-  { key: "review", label: "Chờ duyệt", tape: "warm" },
-  { key: "done", label: "Hoàn thành", tape: "mint" },
-];
+const columns = [
+  { key: "todo", label: "Cần làm" }, { key: "doing", label: "Đang làm" },
+  { key: "review", label: "Đã nộp" }, { key: "done", label: "Hoàn thành" },
+] as const;
+const evaluationLabels: Record<string, string> = {
+  failed: "Chấm gặp sự cố", inconclusive: "Cần kiểm tra bằng chứng", queued: "Đang chờ chấm",
+  waiting_ai: "Chờ dịch vụ chấm", running: "Đang chấm", awaiting_instructor: "Chờ giảng viên duyệt",
+  needs_changes: "Cần sửa bài",
+};
 
-async function loadSprints() {
-  const first = await getOwnSprints(1);
-  const items = [...first.items];
-  for (let page = 2; page <= first.totalPages; page++) items.push(...(await getOwnSprints(page)).items);
-  return items;
+async function loadTasks() {
+  const tasks: Task[] = [];
+  for (let page = 1; ; page++) {
+    const result = await listTasks(new URLSearchParams({ mine: "true", reviewStage: "all", page: String(page), pageSize: "50" }));
+    tasks.push(...result.items);
+    if (page >= result.totalPages) return tasks;
+  }
 }
 
-export default function StudentSprint() {
-  const router = useRouter();
-  const workspace = useApi(getWorkspace, []);
-  const [choice, setChoice] = useState("");
-  const available = useApi(loadSprints);
-  const current = workspace.data?.currentSprint;
-  const sprint = available.data?.find(item => item.id === choice) ?? current ?? available.data?.[0];
-  const { data, loading, error, reload } = useApi<Task[]>(
-    () => sprint ? listMyTasks(sprint.id) : Promise.resolve([]),
-    [sprint?.id],
-  );
+function canEdit(task: Task) {
+  return task.workflow?.editable ?? task.sprint?.status === "active";
+}
 
-  const tasks = useMemo(() => data ?? [], [data]);
-  const action = useLiveAction(reload);
-  /* Trạng thái sprint đọc từ bảng chung (board sinh viên và giảng viên dùng
-   * BE) — chỉ cần trường `status` (codex: sprint terminal). */
-  const sprintStatus = sprint?.status;
-  const boardLocked = sprintStatus !== "active";
+export default function StudentSprint({ initialStatus = "" }: { initialStatus?: TaskStatus | "" } = {}) {
+  const source = useApi(loadTasks);
+  const navigate = useApp(state => state.navigate);
+  const [sprintId, setSprintId] = useState("");
+  const [filter, setFilter] = useState<TaskStatus | "">(initialStatus);
+  const [search, setSearch] = useState("");
+  const [dragged, setDragged] = useState<Task | null>(null);
+  const [changingId, setChangingId] = useState<string | null>(null);
+  const action = useLiveAction(source.reload);
+  const tasks = source.data ?? [];
+  const sprints = useMemo(() => [...new Map((source.data ?? []).flatMap(task => task.sprint ? [[task.sprint.id.toLowerCase(), task.sprint] as const] : [])).values()], [source.data]);
+  const query = search.trim().toLocaleLowerCase("vi");
+  const scoped = tasks.filter(task => (!sprintId || task.sprintId?.toLowerCase() === sprintId.toLowerCase())
+    && (!filter || task.status === filter) && (!query || `${task.code} ${task.title}`.toLocaleLowerCase("vi").includes(query)));
+  const done = tasks.filter(task => task.status === "done").length;
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }), useSensor(KeyboardSensor));
 
-  const [activeTask, setActiveTask] = useState<Task | null>(null);
-
-  /* Ba cảm biến: chuột (kéo 6px), cảm ứng (nhấn giữ 180ms), bàn phím. */
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const daysLeft = sprint ? daysUntil(sprint.endDate) : null;
-
-  const byStatus = useMemo(() => {
-    const map = new Map<TaskStatus, Task[]>([
-      ["todo", []],
-      ["doing", []],
-      ["review", []],
-      ["done", []],
-    ]);
-    for (const t of tasks) map.get(t.status)?.push(t);
-    return map;
-  }, [tasks]);
-
-  const moveTask = (task: Task, status: TaskStatus) => {
-    /* Sprint đã kết thúc/hủy — bảng chỉ đọc, lịch sử được giữ nguyên. */
-    if (boardLocked) {
-      toast.info("Bảng chỉ xem — lịch sử được giữ lại");
-      return;
-    }
-    if (task.status === status) return;
+  function move(task: Task, status: TaskStatus) {
+    if (action.busy || status === task.status) return;
+    if (!canEdit(task)) { toast.info("Đợt công việc đã đóng hoặc phân công đã kết thúc. Mở nhiệm vụ để xem lịch sử."); return; }
     if (task.status === "doing" && status === "review") {
-      router.push(`/intern/work/${task.id}`);
+      toast.info("Kiểm tra bài làm và nhập đường dẫn PR để xác nhận nộp bài.");
+      navigate(`work/${task.id}`, `/intern/work/${task.id}`);
       return;
     }
-    if (task.status !== "todo" || status !== "doing") return;
+    if (task.status !== "todo" || status !== "doing") {
+      toast.info(status === "done" ? "Nhiệm vụ hoàn thành sau khi giảng viên duyệt bài nộp." : "Chuyển việc Cần làm sang Đang làm, rồi mở nhiệm vụ để nộp bài.");
+      return;
+    }
+    if (task.workflow?.blockedBy.length) { toast.error(`Cần hoàn thành và duyệt ${task.workflow.blockedBy.join(", ")} trước khi bắt đầu việc này.`); return; }
+    setChangingId(task.id);
     void action.run(async () => {
       const current = await getTask(task.id);
       await updateOwnTask(task.id, { status: "doing", expectedVersion: current.version });
-    }, `Đã bắt đầu ${task.code}.`);
-  };
+    }, `Đã bắt đầu ${task.code}.`).finally(() => setChangingId(null));
+  }
 
-  const onDragStart = (e: DragStartEvent) => {
-    setActiveTask(tasks.find((t) => t.id === e.active.id) ?? null);
-  };
+  function drop(event: DragEndEvent) {
+    setDragged(null);
+    const column = columns.find(item => item.key === event.over?.id);
+    const task = tasks.find(item => item.id === event.active.id);
+    if (task && column) move(task, column.key);
+  }
 
-  const onDragEnd = (e: DragEndEvent) => {
-    setActiveTask(null);
-    if (boardLocked || action.busy) return;
-    const { active, over } = e;
-    if (!over) return;
-    const task = tasks.find((t) => t.id === active.id);
-    if (!task) return;
-    moveTask(task, over.id as TaskStatus);
-  };
-
-  const total = tasks.length;
-  const done = byStatus.get("done")?.length ?? 0;
-  const completion = total ? Math.round(done / total * 100) : 0;
-  const options = current && !available.data?.some(item => item.id === current.id) ? [current, ...(available.data ?? [])] : available.data ?? [];
-
-  return (
-    <div className="space-y-5">
-      <ActionError message={action.error} />
-      <header data-slot="student-page-header" className="nb-rise flex items-start gap-3.5">
-        <SystemPageIcon name="sprints" />
-        <div className="min-w-0">
-          <Eyebrow>Dự án và công việc</Eyebrow>
-          <h1 className="mt-1.5 text-2xl font-extrabold leading-tight text-[var(--ink)]">Bảng công việc</h1>
-          <p className="mt-2 text-sm text-[var(--ink-soft)]">Chọn đợt để xem nhiệm vụ của bạn. Mở thẻ công việc để nộp bài hoặc đọc phản hồi.</p>
-        </div>
-      </header>
-
-      {workspace.error && <ErrorNote message={workspace.error} onRetry={workspace.reload} />}
-      {available.error && <ErrorNote message={available.error} onRetry={available.reload} />}
-      <section aria-label="Tiến độ của đợt công việc" data-slot="collection-toolbar" className="student-sprint-scope sketch-card gap-4 p-4">
-        <label className="grid min-w-0 gap-1 text-sm font-bold" htmlFor="student-sprint-choice">Đợt công việc
-          <select id="student-sprint-choice" aria-label="Đợt công việc" className="focus-ink min-h-11 min-w-0 rounded-lg border border-[var(--ink)] bg-[var(--paper-raised)] px-3 py-2" value={sprint?.id ?? ""} disabled={!options.length} onChange={event => setChoice(event.target.value)}>
-            {!options.length && <option value="">{available.loading ? "Đang tải đợt công việc…" : "Chưa có đợt công việc"}</option>}
-            {options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-        {sprint && !loading && !error && <div className="space-y-1.5">
-          <p className="font-bold tabular-nums">{done}/{total} nhiệm vụ hoàn thành · {completion}%</p>
-          <progress aria-label="Tỷ lệ nhiệm vụ hoàn thành" className="student-progress" max={100} value={completion} />
-          {sprintStatus === "active" && daysLeft !== null && <p className="flex items-center gap-1 text-sm text-[var(--ink-soft)]"><VHourglass size={15} />{daysLeft < 0 ? "Đợt đã quá hạn" : daysLeft === 0 ? "Hết hạn hôm nay" : `Còn ${daysLeft} ngày`}</p>}
-        </div>}
-      </section>
-      {loading || (workspace.loading && !sprint) || (!sprint && available.loading) ? <LoadingBlocks label="Đang tải bảng công việc…" /> : error ? <ErrorNote message={error} onRetry={reload} /> : total === 0 ? (
-        <EmptyBoard selected={Boolean(sprint)} />
-      ) : (
-        <>
-          {/* Tem đầu bảng khi sprint đã khép lại (hoàn thành/hủy) */}
-          {boardLocked && (
-            <div
-              role="status"
-              className={cn(
-                "nb-rise flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px_15px_13px_14px] border-2 border-dashed p-3.5",
-                sprintStatus === "completed"
-                  ? "border-[color-mix(in_srgb,var(--success)_55%,transparent)] bg-[color-mix(in_srgb,var(--success)_7%,transparent)]"
-                  : "border-[color-mix(in_srgb,var(--danger)_55%,transparent)] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)]",
-              )}
-            >
-              <InkBadge tone={sprintStatus === "completed" ? "green" : "red"} dot>
-                {sprintStatus === "completed" ? "Sprint đã hoàn thành" : sprintStatus === "cancelled" ? "Sprint đã hủy" : "Chưa có Sprint đang chạy"}
-              </InkBadge>
-              <p className="min-w-0 flex-1 text-[0.82rem] font-semibold leading-relaxed text-[var(--ink-soft)]">
-                <VLock size={14} className="mr-1 -mt-0.5 inline" aria-hidden="true" />
-                Bạn có thể mở từng nhiệm vụ để xem lịch sử và bài đã nộp.
-              </p>
-            </div>
-          )}
-
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCorners}
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
-            onDragCancel={() => setActiveTask(null)}
-          >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {COLUMNS.map((col) => (
-                <BoardColumn
-                  key={col.key}
-                  columnKey={col.key}
-                  label={col.label}
-                  tape={col.tape}
-                  tasks={byStatus.get(col.key) ?? []}
-                  locked={boardLocked}
-                  onMove={(task, dir) => {
-                    const idx = STATUS_ORDER.indexOf(task.status);
-                    const next = STATUS_ORDER[Math.max(0, Math.min(STATUS_ORDER.length - 1, idx + dir))];
-                    moveTask(task, next);
-                  }}
-                />
-              ))}
-            </div>
-
-            <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 1, 0.8, 1)" }}>
-              {activeTask && (
-                <motion.div
-                  initial={{ scale: 0.92, rotate: 0 }}
-                  animate={{ scale: 1.05, rotate: 3 }}
-                  className="glow-ring w-64 rotate-3"
-                >
-                  <BoardCardBody task={activeTask} shadow />
-                </motion.div>
-              )}
-            </DragOverlay>
-          </DndContext>
-
-        </>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------ Cột kanban ------------------------------ */
-
-function BoardColumn({
-  columnKey,
-  label,
-  tape,
-  tasks,
-  onMove,
-  locked,
-}: {
-  columnKey: TaskStatus;
-  label: string;
-  tape: "slate" | "blue" | "warm" | "mint";
-  tasks: Task[];
-  onMove: (task: Task, dir: -1 | 1) => void;
-  locked: boolean;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: columnKey });
-
-  return (
-    <section
-      ref={setNodeRef}
-      aria-label={`Cột ${label}`}
-      className={cn(
-        "sketch-card relative flex min-h-56 min-w-0 flex-col p-3 pt-7 transition-colors",
-        isOver && "bg-[color-mix(in_srgb,var(--blue-mist)_40%,transparent)]",
-      )}
-    >
-      <Tape variant={tape} rotate={-3} className="-top-2.5 left-1/2 !h-5 !w-24 opacity-75" />
-      <header className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[0.85rem] font-extrabold uppercase tracking-wide text-[var(--ink)]">
-          <VColumns size={14} className="text-[var(--ink-soft)]" aria-hidden="true" />
-          {label}
-        </h2>
-        <span className="tabular grid h-6 min-w-6 place-items-center rounded-full border-2 border-[var(--ink)] bg-[var(--paper-raised)] px-1.5 text-[0.68rem] font-bold">
-          {tasks.length}
-        </span>
-      </header>
-
-      <div className="paper-lined mt-3 min-h-24 flex-1 space-y-2.5 rounded-[8px_10px_9px_10px] p-2">
-        {tasks.length === 0 && (
-          <p className="pt-6 text-center font-hand text-[0.95rem] text-[var(--ink-faint)]">
-            {locked ? "trống" : "trống — thả thẻ vào đây"}
-          </p>
-        )}
-        {tasks.map((t) => (
-          <BoardCard key={t.id} task={t} onMove={onMove} locked={locked} />
-        ))}
+  return <div className="student-workspace-board space-y-5">
+    <StaffPageHeader eyebrow="Dự án và công việc" title="Công việc của tôi" sub="Bắt đầu việc trên bảng, mở nhiệm vụ để nộp bài và theo dõi phản hồi."
+      actions={<InkButton variant="outline" disabled={source.loading || action.busy} onClick={source.reload}>Làm mới</InkButton>} />
+    <section className="student-board-toolbar" aria-label="Lọc công việc">
+      <div className="student-board-summary"><strong>{tasks.length}</strong><span>nhiệm vụ</span><span className="student-board-completed">{done} hoàn thành</span></div>
+      <div className="student-board-filters">
+        <label className="grid min-w-0 gap-1 text-sm font-bold">Đợt công việc<select aria-label="Đợt công việc" className={selectStyle} value={sprintId} onChange={event => setSprintId(event.target.value)}>
+          <option value="">Tất cả đợt · gồm việc đã hoàn thành</option>{sprints.map(sprint => <option key={sprint.id} value={sprint.id}>{sprint.name}{sprint.status === "completed" ? " · Đã kết thúc" : ""}</option>)}
+        </select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold">Trạng thái<select aria-label="Trạng thái công việc" className={selectStyle} value={filter} onChange={event => setFilter(event.target.value as TaskStatus | "")}>
+          <option value="">Tất cả trạng thái</option>{columns.map(column => <option key={column.key} value={column.key}>{column.label}</option>)}
+        </select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold">Tìm nhiệm vụ<SketchInput type="search" placeholder="Tên hoặc mã nhiệm vụ" value={search} onChange={event => setSearch(event.target.value)} /></label>
       </div>
+      {(sprintId || filter || search) && <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Hiện {scoped.length}/{tasks.length} nhiệm vụ</span><button type="button" className="focus-ink font-bold underline" onClick={() => { setSprintId(""); setFilter(""); setSearch(""); }}>Xóa bộ lọc</button></div>}
     </section>
-  );
+    <ActionError message={action.error} />
+    {source.loading && !source.data ? <PencilLines rows={4} /> : source.error ? <SectionError message={source.error} onRetry={source.reload} /> : !tasks.length ? <EmptyState title="Chưa có nhiệm vụ" note="Công việc sẽ xuất hiện khi giảng viên hoàn tất phân công." /> : <>
+      <p className="text-sm text-[var(--ink-soft)]">Dùng tay nắm để kéo thẻ hoặc bấm Bắt đầu. Các việc chờ nhiệm vụ trước có ghi rõ mã cần hoàn thành.</p>
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={event => setDragged(tasks.find(task => task.id === event.active.id) ?? null)} onDragEnd={drop} onDragCancel={() => setDragged(null)}>
+        <div className="student-kanban">
+          {columns.map(column => <BoardColumn key={column.key} column={column} tasks={scoped.filter(task => task.status === column.key)} busy={action.busy} changingId={changingId} onMove={move} />)}
+        </div>
+        <DragOverlay>{dragged && <div className="student-task-card student-task-overlay"><p className="text-xs font-bold">{dragged.code}</p><p className="mt-2 font-bold">{dragged.title}</p></div>}</DragOverlay>
+      </DndContext>
+    </>}
+  </div>;
 }
 
-/* ------------------------------ Thẻ nhiệm vụ ------------------------------ */
-
-function BoardCard({
-  task,
-  onMove,
-  locked,
-}: {
-  task: Task;
-  onMove: (task: Task, dir: -1 | 1) => void;
-  locked: boolean;
+function BoardColumn({ column, tasks, busy, changingId, onMove }: {
+  column: (typeof columns)[number]; tasks: Task[]; busy: boolean; changingId: string | null; onMove: (task: Task, status: TaskStatus) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: task.id,
-    disabled: locked,
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...(locked ? {} : listeners)}
-      {...attributes}
-      className={cn(
-        "sketch-border-thin group relative bg-[var(--paper-raised)] p-3 shadow-ink-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-        locked
-          ? "cursor-default"
-          : "cursor-grab hover:-translate-y-0.5 hover:shadow-ink-3 active:cursor-grabbing",
-        isDragging && "opacity-40",
-      )}
-      style={{ borderLeft: `4px solid ${PRIORITY_SPINE[task.priority]}` }}
-      aria-label={
-        locked
-          ? `Thẻ nhiệm vụ ${task.code}: ${task.title}. Bảng chỉ xem.`
-          : `Thẻ nhiệm vụ ${task.code}: ${task.title}. Dùng các nút mũi tên để chuyển cột.`
-      }
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <CodeChip code={task.code} />
-        <InkBadge tone={PRIORITY_META[task.priority].tone} className="!px-1.5 !py-0 !text-[0.62rem]">
-          {PRIORITY_META[task.priority].label}
-        </InkBadge>
-        <span className="tabular ml-auto min-w-0 text-[0.68rem] font-semibold wrap-anywhere text-[var(--ink-soft)]">{task.sprint.replace("Sprint ", "SP")}</span>
-      </div>
-      <p
-        className={cn(
-          "mt-1.5 line-clamp-2 text-[0.8rem] font-semibold leading-snug text-[var(--ink)]",
-          task.status === "done" && "strikethrough-ink",
-        )}
-      >
-        {task.title}
-      </p>
-      <div className="mt-2.5 flex items-center gap-2">
-        <PointsChip points={task.points} />
-        <MiniBar
-          value={task.progress}
-          tone={task.status === "done" ? "green" : "royal"}
-          className="min-w-0 flex-1"
-          label={`Tiến độ ${task.code}`}
-        />
-      </div>
-
-        <div className="mt-2 flex flex-wrap gap-2" onPointerDown={event => event.stopPropagation()}>
-        <InkLink href={`/intern/work/${task.id}`} className="min-h-8 px-2 text-xs">Mở nhiệm vụ</InkLink>
-        {!locked && task.status === "todo" && <button type="button" className="link-chip focus-ink" onClick={() => onMove(task, 1)}>Bắt đầu</button>}
-      </div>
-    </div>
-  );
+  const { setNodeRef, isOver } = useDroppable({ id: column.key });
+  return <section ref={setNodeRef} className={cn("student-kanban-column", isOver && "student-kanban-over")} data-column={column.key} aria-label={`Cột ${column.label}`}>
+    <header><h2>{column.label}</h2><span>{tasks.length}</span></header>
+    <div className="student-kanban-cards">{tasks.length ? tasks.map(task => <BoardCard key={task.id} task={task} busy={busy} changing={changingId === task.id} onMove={onMove} />)
+      : <p className="student-column-empty">Chưa có nhiệm vụ</p>}</div>
+  </section>;
 }
 
-/** Thân thẻ dùng lại cho lớp phủ khi kéo (không gắn listeners). */
-function BoardCardBody({ task, shadow }: { task: Task; shadow?: boolean }) {
-  return (
-    <div
-      className={cn("sketch-border-thin bg-[var(--paper-raised)] p-3", shadow ? "shadow-ink-6" : "shadow-ink-2")}
-      style={{ borderLeft: `4px solid ${PRIORITY_SPINE[task.priority]}` }}
-    >
-      <div className="flex items-center gap-2">
-        <CodeChip code={task.code} />
-        <InkBadge tone={PRIORITY_META[task.priority].tone} className="!px-1.5 !py-0 !text-[0.62rem]">
-          {PRIORITY_META[task.priority].label}
-        </InkBadge>
-        <span className="tabular ml-auto shrink-0 whitespace-nowrap text-[0.68rem] font-semibold text-[var(--ink-soft)]">{task.sprint.replace("Sprint ", "SP")}</span>
-      </div>
-      <p
-        className={cn(
-          "mt-1.5 line-clamp-2 text-[0.8rem] font-semibold leading-snug text-[var(--ink)]",
-          task.status === "done" && "strikethrough-ink",
-        )}
-      >
-        {task.title}
-      </p>
-      <div className="mt-2.5 flex items-center gap-2">
-        <PointsChip points={task.points} />
-        <MiniBar value={task.progress} tone={task.status === "done" ? "green" : "royal"} className="min-w-0 flex-1" label={`Tiến độ ${task.code}`} />
-      </div>
+function BoardCard({ task, busy, changing, onMove }: { task: Task; busy: boolean; changing: boolean; onMove: (task: Task, status: TaskStatus) => void }) {
+  const editable = canEdit(task) && ["todo", "doing"].includes(task.status);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: task.id, disabled: busy || !editable });
+  const blockers = task.workflow?.blockedBy ?? [];
+  const evaluation = task.review?.evaluationStatus;
+  const reviewLabel = task.review?.submissionStatus === "approved" ? "Giảng viên đã duyệt" : evaluationLabels[evaluation ?? ""] ?? "Đang xử lý bài nộp";
+  return <article ref={setNodeRef} data-task-id={task.id} className={cn("student-task-card", isDragging && "opacity-40")} aria-label={task.title}>
+    <div className="flex items-start justify-between gap-2">
+      <span className="min-w-0 break-all font-mono text-[.65rem] font-semibold text-[var(--ink-soft)]">{task.code}</span>
+      {editable && <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`Kéo thẻ ${task.code}`} className="student-drag-handle focus-ink" style={{ touchAction: "none" }}><span aria-hidden="true">⠿</span></button>}
     </div>
-  );
-}
-
-/* ------------------------------ Bảng tóm tắt ------------------------------ */
-
-/* ------------------------------ Trạng thái rỗng ------------------------------ */
-
-function EmptyBoard({ selected }: { selected: boolean }) {
-  return (
-    <SketchCard hover={false} className="relative p-8 text-center">
-      <Tape variant="slate" rotate={-4} className="-top-3 left-10 !h-5 !w-24" />
-      <Image unoptimized width={1024} height={1024}
-        src="/ui-ux/images/empty-states/open-notebook.png"
-        alt="Trang sổ tay mở trống chờ sprint đầu tiên"
-        className="mx-auto w-52 max-w-full select-none"
-        draggable={false}
-      />
-      <h2 className="mt-4 font-hand text-2xl leading-tight text-[var(--ink)]">{selected ? "Đợt này chưa có nhiệm vụ của bạn" : "Chưa có đợt công việc"}</h2>
-      <p className="mx-auto mt-2 max-w-sm text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">
-        Khi được phân công dự án, bốn cột <b>Cần làm → Đang làm → Chờ duyệt → Hoàn thành</b> sẽ mở
-        ngay tại đây.
-      </p>
-    </SketchCard>
-  );
+    <h3 className="mt-2 font-extrabold leading-snug"><a className="focus-ink hover:underline" href={`/intern/work/${task.id}`}>{task.title}</a></h3>
+    {task.sprint && <p className="mt-2 text-xs text-[var(--ink-soft)]">{task.sprint.name}</p>}
+    <div className="mt-3 flex flex-wrap items-center gap-2"><InkBadge tone={task.priority === "critical" || task.priority === "high" ? "amber" : "neutral"}>{priorityLabels[task.priority]}</InkBadge>
+      {task.dueDate && <span className="text-xs text-[var(--ink-soft)]">Hạn {formatDateVN(task.dueDate)}</span>}</div>
+    {task.status === "doing" && <p className="mt-2 text-xs text-[var(--ink-soft)]">Tiến độ đã lưu {task.progress}%</p>}
+    {task.status === "review" && <p className={cn("student-review-state", evaluation === "failed" ? "text-[var(--danger)]" : "text-[var(--royal-deep)]")}>{reviewLabel}</p>}
+    {!!blockers.length && task.status !== "done" && <p className="student-blocked-note">Đang chờ {blockers.join(", ")}</p>}
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {editable && task.status === "todo" && <InkButton variant="royal" size="sm" disabled={busy} onClick={() => onMove(task, "doing")}>{changing ? "Đang lưu…" : "Bắt đầu"}</InkButton>}
+      {editable && task.status === "doing" && <InkButton variant="royal" size="sm" disabled={busy} onClick={() => onMove(task, "review")}>Nộp bài</InkButton>}
+      <InkLink href={`/intern/work/${task.id}`} className="min-h-8 px-2.5 text-xs">{task.status === "done" ? "Xem kết quả" : task.status === "review" ? "Xem phản hồi" : "Chi tiết"}</InkLink>
+    </div>
+  </article>;
 }

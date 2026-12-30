@@ -1,6 +1,7 @@
 import { request } from "./client";
 import {
   array,
+  boolean,
   nullable,
   number,
   oneOf,
@@ -38,6 +39,7 @@ export function parseTask(value: unknown) {
   const sprint = v.sprint == null ? null : record(v.sprint);
   const repository = v.repository == null ? null : record(v.repository);
   const review = v.review == null ? null : record(v.review);
+  const workflow = v.workflow == null ? null : record(v.workflow);
   return {
     ...parseBoardTask(v),
     description: nullable(v.description, string),
@@ -45,6 +47,7 @@ export function parseTask(value: unknown) {
     sprintId: nullable(v.sprintId, string),
     storyPoints: nullable(v.storyPoints, number),
     version: number(v.version),
+    ...(workflow ? { workflow: { editable: boolean(workflow.editable), blockedBy: array(workflow.blockedBy, string) } } : {}),
     ...(sprint ? { sprint: { id: string(sprint.id), code: string(sprint.code), name: string(sprint.name), status: string(sprint.status) } } : {}),
     ...(v.repository !== undefined ? { repository: repository ? { status: oneOf(repository.status, ['provisioning', 'ready', 'failed'] as const), fullName: string(repository.fullName) } : null } : {}),
     ...(review ? { review: {

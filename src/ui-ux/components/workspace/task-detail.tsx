@@ -204,6 +204,12 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
   const [validationError, setValidationError] = useState<string | null>(null);
   const formId = useId();
   const latest = reviews.data?.[0];
+  const statusText: Record<string, string> = {
+    failed: "Chấm gặp sự cố kỹ thuật. Bài nộp đã được lưu và đang cần quản trị viên xử lý lại lượt chấm.",
+    inconclusive: "Bài nộp còn thiếu bằng chứng hoặc kết quả kiểm thử để giảng viên xác nhận điểm.",
+    needs_changes: "Bài cần chỉnh sửa theo các nhận xét dưới đây.", cancelled: "Lượt chấm đã dừng. Bài nộp và lịch sử vẫn được lưu.",
+    queued: "Bài nộp đang chờ chấm.", waiting_ai: "Đang chờ dịch vụ chấm kết nối lại.", running: "Đang phân tích mã và chạy kiểm thử.",
+  };
   const canConfirm = Boolean(entry.headSha && latest?.headSha === entry.headSha && latest?.status === 'awaiting_instructor' && !reviews.loading && !reviews.error);
   const { reload: reloadReviews, error: reviewError } = reviews;
   useEffect(() => {
@@ -219,7 +225,9 @@ export function ReviewSubmission({ entry, version, reload }: { entry: TaskSubmis
     {reviews.loading ? <PencilLines rows={1} /> : reviews.error ? <SectionError message={reviews.error} onRetry={reviews.reload} /> : latest && <div className="space-y-1 text-sm">
       {canConfirm && <p role="status" className="font-bold">Chấm sơ bộ đạt · Chờ giảng viên duyệt</p>}
       {typeof latest.result?.score === 'number' && latest.headSha === entry.headSha && <p className="font-bold">Điểm sơ bộ {latest.result.score}/100</p>}
-      <p>{latest.result?.summary ?? "Đang kiểm tra bài nộp."}</p>
+      {!canConfirm && <p role="status" className={latest.status === "failed" ? "rounded-lg border border-[var(--danger)] bg-[var(--note-pink)] p-3 font-semibold text-[var(--danger)]" : "rounded-lg bg-[var(--blue-mist)] p-3"}>{statusText[latest.status] ?? "Đang cập nhật kết quả."}</p>}
+      {latest.result?.summary && <p>{latest.result.summary}</p>}
+      {!!latest.result?.limitations.length && <ul className="list-disc pl-5">{latest.result.limitations.map(item => <li key={item}>{item}</li>)}</ul>}
       {latest.evidence?.tests && <p>Kiểm thử {latest.evidence.tests.summary} · {latest.evidence.tests.passed} đạt · {latest.evidence.tests.failed} lỗi</p>}
       {!!latest.result?.findings.length && <details className="sketch-border-thin mt-2 p-2"><summary className="cursor-pointer font-bold">Xem phát hiện theo tệp</summary>
         {latest.result.findings.map((finding, index) => <p key={index}>{finding.file}:{finding.line} · {finding.message}</p>)}
